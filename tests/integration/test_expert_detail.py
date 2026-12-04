@@ -59,7 +59,10 @@ def test_public_detail_with_guest_returns_same_public_identity_and_summary(
     maria = cedar_dataset.users_by_username["mrodriguez"]
     assert "email" not in response.context["person"]
     assert maria.email.encode() not in response.content
-    assert b"mailto:" not in response.content
+    from tests.support.experts_guest_contact import assert_guest_mailto_policy
+
+    assert_guest_mailto_policy(response.content.decode())
+    find_by_test_id(response.content, "experts-recommend-mrodriguez")
 
 
 def test_public_detail_with_html_summary_escapes_untrusted_markup(

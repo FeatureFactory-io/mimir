@@ -316,10 +316,13 @@ def _assert_native_explanations(
     expect(button).to_be_disabled()
     expect(wrapper).to_have_accessible_description(GUEST_CONTACT_EXPLANATION)
     for activation in ("hover", "keyboard"):
-        if activation == "keyboard" and container_test_id is not None:
-            tab_to_guest_control(
-                page, page.get_by_test_id(f"experts-view-profile-{_MARIA}")
+        if activation == "keyboard":
+            focus_before_reach_out = (
+                page.get_by_test_id(f"experts-view-profile-{_MARIA}")
+                if container_test_id is not None
+                else page.get_by_test_id(f"experts-recommend-{_MARIA}")
             )
+            tab_to_guest_control(page, focus_before_reach_out)
         tooltip = activate_guest_tooltip(page, wrapper, activation)
         _settle_native_tooltip(tooltip)
         assert_guest_tooltip_in_viewport(page, tooltip, viewport)
