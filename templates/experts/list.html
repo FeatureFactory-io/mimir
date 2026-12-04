@@ -17,7 +17,7 @@
   <a href="{% url 'register' %}" data-testid="experts-guest-register">Register</a>
 </div>
 {% endif %}
-<nav class="nav nav-pills flex-wrap gap-2 mb-4 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
+<nav class="nav nav-pills flex-wrap mb-3 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
   {% for category in categories %}
   <a class="nav-link{% if category.current %} active{% endif %}" href="{{ category.url }}"
      {% if category.current %}aria-current="page"{% endif %} data-testid="experts-category-{{ category.slug }}">{{ category.label }}</a>

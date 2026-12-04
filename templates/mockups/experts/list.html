@@ -3,7 +3,7 @@
 {% block experts_content %}
 <header class="hg-page-header mb-4"><h1 class="hg-page-title d-flex align-items-center gap-2"><i class="fa-solid fa-user-graduate hg-page-title-icon text-primary" aria-hidden="true"></i><span>Experts</span></h1><p class="text-muted mb-0">Top contributors by playbook category</p></header>
 {% if not mock_authenticated %}<div class="alert alert-info" data-testid="guest-auth-banner">Sign in to reach out to a contributor. <a href="{% url 'login' %}">Sign In</a> · <a href="{% url 'register' %}">Register</a></div>{% endif %}
-<nav class="nav nav-pills flex-wrap gap-2 mb-4 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
+<nav class="nav nav-pills flex-wrap mb-3 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
 {% for slug, label in categories %}<a class="nav-link {% if label == selected_category %}active{% endif %}" href="?category={{ slug }}{% if not mock_authenticated %}&amp;guest=1{% endif %}" {% if label == selected_category %}aria-current="page"{% endif %} data-testid="experts-category-{{ slug }}">{{ label }}</a>{% endfor %}
 </nav>
 <section data-testid="experts-leaderboard" aria-label="Ranked contributors">
