@@ -9,7 +9,9 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db.models import Sum
 from django.test import override_settings
+from django.utils import timezone
 
 from methodology.models import (
     Activity,
@@ -330,3 +332,65 @@ def test_backfill_expert_profiles_summaries_with_scripted_port_stores_paragraph(
     assert not KarmaAward.objects.filter(
         recipient=author, source_kind__in=("consumption", "learning")
     ).exists()
+
+
+def test_backfill_updates_karma_and_profile_for_existing_contributions() -> None:
+    """A contributor who already published work gets Karma and an extended profile.
+
+    :return: None. Example: None.
+    :raises AssertionError: If Karma stays empty or the stored paragraph is unchanged.
+    """
+    author = get_user_model().objects.create_user(
+        username="backfill_existing",
+        password="backfill-test-pass",
+        first_name="Alex",
+    )
+    playbook = _released_playbook(
+        author, name="Workshop starter", snapshot_category="product"
+    )
+    playbook.visibility = "public"
+    playbook.save(update_fields=["visibility"])
+    add, alter = _accepted_changes(author)
+    prior = "Alex's contributions cover workshop facilitation."
+    ExpertProfile.objects.create(
+        user=author,
+        contribution_summary=prior,
+        summary_status=ExpertProfile.SummaryStatus.SUCCESS,
+        summary_updated_at=timezone.now(),
+        last_summary_correlation_id="prior-alex",
+    )
+    updated = (
+        "Alex's contributions cover workshop facilitation and design review, "
+        "demonstrating a structured way to check work before release."
+    )
+    llm = ScriptedLLM([updated])
+
+    assert _karma(author.pk) == 0
+    with override_settings(CONTRIBUTION_SUMMARY_LLM=llm, GALDR_USE_ANTHROPIC=False):
+        output = _run(usernames=author.username, apply=True, summaries=True)
+
+    assert "points_to_create=5600" in output
+    assert _karma(author.pk) == 5600
+    assert KarmaAward.objects.filter(
+        recipient=author, event_identity=f"first_release:{playbook.pk}", points=5000
+    ).exists()
+    assert KarmaAward.objects.filter(
+        recipient=author, event_identity=f"accepted_change:{add.pk}", points=500
+    ).exists()
+    assert KarmaAward.objects.filter(
+        recipient=author, event_identity=f"accepted_change:{alter.pk}", points=100
+    ).exists()
+    profile = ExpertProfile.objects.get(user=author)
+    assert profile.contribution_summary == updated
+    assert profile.summary_status == ExpertProfile.SummaryStatus.SUCCESS
+    assert profile.last_summary_correlation_id == f"backfill-{author.username}"
+
+
+def _karma(user_id: int) -> int:
+    """Sum stored Karma for one account.
+
+    :param user_id: Account id. Example: 4.
+    :return: Point total. Example: 5600.
+    """
+    total = KarmaAward.objects.filter(recipient_id=user_id).aggregate(total=Sum("points"))
+    return int(total["total"] or 0)
