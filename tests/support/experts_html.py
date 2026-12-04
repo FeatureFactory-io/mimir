@@ -154,26 +154,36 @@ def assert_karma_source_rows(
         for points in (*expected.values(), expected_total)
     ), "Expected Karma amounts must be nonnegative integers"
     assert sum(expected.values()) == expected_total
-    table = find_by_test_id(html, table_id)
-    assert table.name == "table"
-    groups = [
-        node
-        for node in table.children
-        if isinstance(node, Element) and node.name != "caption"
-    ]
-    assert tuple(group.name for group in groups) == _SOURCE_ROW_GROUPS
+    chart = find_by_test_id(html, table_id)
     displayed_total = f"{expected_total:,}"
-    body_rows = [
-        (label, format(points, points_format)) for label, points in expected.items()
+    expected_spokes = [
+        f"{label} {format(points, points_format)}" for label, points in expected.items()
     ]
-    expected_rows = ([("Source", "Karma")], body_rows, [("Total", displayed_total)])
-    for group, expected_group in zip(groups, expected_rows, strict=True):
-        _assert_source_row_group(group, expected_group)
+    actual_spokes = spoke_texts(chart)
+    assert actual_spokes == expected_spokes, (
+        f"Expected {expected_spokes!r}, found {actual_spokes!r}"
+    )
     total = find_by_test_id(html, total_test_id)
-    assert total not in _walk_elements(table), (
-        "The score must be separate from the table"
+    assert total not in _walk_elements(chart), (
+        "The score must be separate from the chart"
     )
     assert element_text(total) == displayed_total
+
+
+def spoke_texts(section: Element) -> list[str]:
+    """Read spoke name-and-amount lines in chart order.
+
+    :param section: Parsed radar container. Example: karma-source-breakdown.
+    :return: Visible spoke lines. Example: ["Released playbooks 5,000"].
+    :raises AssertionError: If the container has no spoke labels.
+    """
+    labels = [
+        element_text(node)
+        for node in _walk_elements(section)
+        if node.name == "p" and ("class", "karma-radar-label") in node.attributes
+    ]
+    assert labels, "Expected karma radar spoke labels."
+    return labels
 
 
 def _assert_source_row_group(

@@ -32,6 +32,7 @@ from accounts.models import (
 )
 from accounts.services.email_service import EmailService
 from methodology.expert_views import _request_correlation_id
+from methodology.karma_radar import radar_chart_for_rows
 from methodology.services.expert_profile_preferences import (
     read_privacy_preferences,
     save_privacy_preferences,
@@ -350,6 +351,10 @@ def profile_view(request: HttpRequest) -> HttpResponse:
         "show_on_experts": show_on_experts,
         "share_email": share_email,
         **contributions,
+        "source_chart": radar_chart_for_rows(contributions["contributions"]["source_rows"]),
+        "category_chart": radar_chart_for_rows(
+            contributions["contributions"]["category_rows"]
+        ),
     }
     return render(request, "accounts/profile.html", context)
 
@@ -1221,11 +1226,12 @@ def _profile_contribution_context(
     )
     contributions = _profile_contribution_display(projection, summary)
     logger.info(
-        "%s | beat=exit total_points=%s primary_category=%s source_count=%s request_id=%s",
+        "%s | beat=exit total_points=%s primary_category=%s source_count=%s category_count=%s request_id=%s",
         _PROFILE_CONTEXT_LOG,
         contributions["total_karma"],
         contributions["primary_category"],
         len(contributions["source_rows"]),
+        len(contributions["category_rows"]),
         request_id,
     )
     return {"contributions": contributions}

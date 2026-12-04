@@ -86,8 +86,12 @@ def _assert_maria_contribution_markup(html: bytes, summary_text: str) -> None:
         ("aria-controls", "own-contribution-summary"),
     }.issubset(toggle.attributes)
     assert element_text(toggle) == "Show more"
-    assert find_by_test_id(html, "profile-karma-source-breakdown").name == "table"
-    assert find_by_test_id(html, "profile-karma-category-breakdown").name == "dl"
+    assert element_text(find_by_test_id(html, "profile-karma-source-breakdown")).startswith(
+        "Released"
+    )
+    assert "Design" in element_text(
+        find_by_test_id(html, "profile-karma-category-breakdown")
+    )
 
 
 def test_profile_view_with_maria_preserves_account_controls(
@@ -312,6 +316,7 @@ def test_profile_contribution_context_with_maria_log_story_happy(
                 "total_points=8200",
                 "primary_category=Design",
                 "source_count=4",
+                "category_count=2",
                 "request_id=s10-profile-happy",
             ),
         },

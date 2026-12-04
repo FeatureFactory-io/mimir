@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.views.decorators.http import require_safe
 
+from methodology.karma_radar import radar_chart_for_rows
 from methodology.models import ExpertProfile
 from methodology.services.expert_card_presentation import (
     ExpertCardPresentation,
@@ -274,6 +275,8 @@ def _detail_context(
     )
     return {
         "person": detail,
+        "source_chart": radar_chart_for_rows(detail["source_rows"]),
+        "category_chart": radar_chart_for_rows(detail["category_rows"]),
         "contact_person": contact_person,
         "recommend_href": build_expert_recommend_mailto(detail, profile_absolute_url=profile_url),
         "nav_section": "experts",

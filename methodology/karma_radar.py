@@ -11,6 +11,18 @@ _RADAR_RINGS = (0.25, 0.5, 0.75, 1.0)
 _RADAR_FLOOR = 0.34
 
 
+def radar_chart_for_rows(rows: tuple[Mapping[str, object], ...] | list[Mapping[str, object]]) -> dict:
+    """Build a radar from breakdown rows that already exist on the profile.
+
+    :param rows: Label and points. Example: ({"label": "Design", "points": 7200},)
+    :return: Plot geometry. Example: {"empty": False, "spokes": [{"label": "Design", "points": "7200"}]}
+    :raises ValueError: When a points value is not numeric text.
+    """
+    return radar_chart(
+        [{"label": str(row["label"]), "points": str(row["points"])} for row in rows]
+    )
+
+
 def radar_chart(rows: list[Mapping[str, str]]) -> dict:
     """Map display rows onto one radar plot.
 

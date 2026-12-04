@@ -15,6 +15,7 @@ from tests.support.experts_html import (
     assert_karma_source_rows,
     element_text,
     find_by_test_id,
+    spoke_texts,
 )
 
 logger = logging.getLogger(__name__)
@@ -201,7 +202,8 @@ def source_rows_show(
         sum(expected_sources.values()),
     )
     category = find_by_test_id(response.content, "profile-karma-category-breakdown")
-    assert category.name == "dl" and element_text(category) == _CEDAR_CATEGORY_BREAKDOWN
+    assert spoke_texts(category) == ["Design 7200", "Development 1000"]
+    assert element_text(category) == _CEDAR_CATEGORY_BREAKDOWN
     context.s12_source_points = tuple(expected_sources.values())
     logger.info("S12 rows | exit | user_id=%s request_id=%s", maria.pk, request_id)
 

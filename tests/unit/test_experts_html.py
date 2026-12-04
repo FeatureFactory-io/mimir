@@ -10,16 +10,12 @@ from tests.support.experts_html import (
 
 _PUBLIC_SOURCE_TABLE = """
 <span data-testid="expert-karma-total">8,200</span>
-<table data-testid="karma-source-breakdown">
-  <thead><tr><th scope="col">Source</th><th scope="col">Karma</th></tr></thead>
-  <tbody>
-    <tr><th scope="row">Released playbooks</th><td>{released}</td></tr>
-    <tr><th scope="row">PIP contributions</th><td>1,600</td></tr>
-    <tr><th scope="row">Consumption</th><td>1,200</td></tr>
-    <tr><th scope="row">Learning</th><td>400</td></tr>
-  </tbody>
-  <tfoot><tr><th scope="row">Total</th><td>8,200</td></tr></tfoot>
-</table>
+<div data-testid="karma-source-breakdown">
+  <p class="karma-radar-label"><span class="karma-radar-name">Released playbooks</span><span class="karma-radar-value">{released}</span></p>
+  <p class="karma-radar-label"><span class="karma-radar-name">PIP contributions</span><span class="karma-radar-value">1,600</span></p>
+  <p class="karma-radar-label"><span class="karma-radar-name">Consumption</span><span class="karma-radar-value">1,200</span></p>
+  <p class="karma-radar-label"><span class="karma-radar-name">Learning</span><span class="karma-radar-value">400</span></p>
+</div>
 """
 _PUBLIC_SOURCES = {
     "Released playbooks": 5000,

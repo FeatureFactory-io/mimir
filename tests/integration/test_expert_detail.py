@@ -346,6 +346,8 @@ def test_public_detail_log_story_happy(
                 f"subject_id={maria.pk}",
                 "summary_present=True",
                 "public_playbook_count=1",
+                "source_spokes=4",
+                "category_spokes=2",
                 correlation,
             )
         },

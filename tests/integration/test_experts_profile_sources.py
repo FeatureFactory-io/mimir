@@ -8,7 +8,6 @@ from http import HTTPStatus
 import pytest
 from django.db.models import Sum
 from django.test import Client, TestCase
-from django.test.html import Element
 from django.urls import reverse
 
 from methodology.models import AgentInteraction, EventChannel, ExpertProfile, KarmaAward
@@ -17,6 +16,7 @@ from tests.support.experts_html import (
     assert_karma_source_rows,
     element_text,
     find_by_test_id,
+    spoke_texts,
 )
 
 _CEDAR_SOURCES = {"Released": 5000, "PIP": 1600, "Consumption": 1200, "Learning": 400}
@@ -91,12 +91,7 @@ def test_profile_sources_with_cedar_ledger_reconcile(
     assert "accounts/profile.html" in [template.name for template in response.templates]
     assert_karma_source_rows(response.text, sources, _TOTAL_TEST_ID, _CEDAR_TOTAL)
     category = find_by_test_id(response.content, "profile-karma-category-breakdown")
-    assert category.name == "dl"
-    assert [
-        (child.name, element_text(child))
-        for child in category.children
-        if isinstance(child, Element)
-    ] == [("dt", "Design"), ("dd", "7200"), ("dt", "Development"), ("dd", "1000")]
+    assert spoke_texts(category) == ["Design 7200", "Development 1000"]
 
 
 @pytest.mark.django_db

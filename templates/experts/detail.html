@@ -49,7 +49,7 @@
 
   <aside class="col-md-4 d-flex flex-column gap-3" aria-label="Contribution evidence" data-testid="expert-context-rail">
     {% if person.source_rows or person.category_rows %}
-    {% include "experts/_breakdown.html" with person=person only %}
+    {% include "experts/_breakdown.html" with person=person source_chart=source_chart category_chart=category_chart only %}
     {% endif %}
     <section class="card hg-card" aria-labelledby="expert-public-playbooks-title" data-testid="expert-public-playbooks">
       <div class="card-body">

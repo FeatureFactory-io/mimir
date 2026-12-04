@@ -722,12 +722,14 @@ class ExpertsService:
         :return: None. Example: no value.
         """
         logger.info(
-            "%s | processing | correlation_id=%s subject_id=%s summary_present=%s public_playbook_count=%s",
+            "%s | processing | correlation_id=%s subject_id=%s summary_present=%s public_playbook_count=%s source_spokes=%s category_spokes=%s",
             _DETAIL_LOG,
             correlation_id,
             detail["subject_id"],
             bool(detail["summary"].strip()),
             len(detail["public_playbooks"]),
+            len(detail["source_rows"]),
+            len(detail["category_rows"]),
         )
 
 

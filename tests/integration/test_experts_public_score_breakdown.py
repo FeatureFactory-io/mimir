@@ -11,7 +11,6 @@ from django.core.mail import EmailMessage
 from django.db import connection
 from django.http import HttpResponse
 from django.test import Client
-from django.test.html import Element
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
@@ -27,10 +26,10 @@ from methodology.models.karma_award import EventChannel
 from methodology.services.expert_text import format_karma
 from tests.support.experts_data import CedarDataset
 from tests.support.experts_html import (
-    _walk_elements,
     assert_karma_source_rows,
     element_text,
     find_by_test_id,
+    spoke_texts,
 )
 from tests.support.experts_privacy import (
     _assert_private_markers_absent,
@@ -235,20 +234,11 @@ def _assert_categories(
     """
     assert sum(expected.values()) == total
     section = find_by_test_id(response.content, "karma-category-breakdown")
-    assert section.name == "dl"
-    actual = [(node.name, element_text(node)) for node in _walk_elements(section)]
-    assert actual[1:] == [
-        item
-        for label, points in expected.items()
-        for item in (("dt", label), ("dd", format_karma(points)))
+    assert spoke_texts(section) == [
+        f"{label} {format_karma(points)}" for label, points in expected.items()
     ]
-    source_table = find_by_test_id(response.content, "karma-source-breakdown")
-    body = next(
-        child
-        for child in source_table.children
-        if isinstance(child, Element) and child.name == "tbody"
-    )
-    assert all(label not in element_text(body) for label in expected)
+    source_chart = find_by_test_id(response.content, "karma-source-breakdown")
+    assert all(label not in element_text(source_chart) for label in expected)
     assert response.context["person"]["category_rows"] == tuple(
         {"label": label, "points": format_karma(points)}
         for label, points in expected.items()

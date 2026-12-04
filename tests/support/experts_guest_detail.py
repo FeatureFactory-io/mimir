@@ -8,7 +8,6 @@ from typing import Any, cast
 
 from django.http import HttpResponse
 from django.test import Client
-from django.test.html import Element
 from django.urls import reverse
 
 from methodology.models import ExpertProfile, Playbook, Workflow
@@ -22,6 +21,7 @@ from tests.support.experts_html import (
     assert_karma_source_rows,
     element_text,
     find_by_test_id,
+    spoke_texts,
 )
 from tests.support.experts_privacy import (
     assert_public_projection,
@@ -113,12 +113,8 @@ def _assert_summary_and_totals(response: HttpResponse, dataset: CedarDataset) ->
         8200,
     )
     category = find_by_test_id(response.content, "karma-category-breakdown")
-    rows = [node for node in category.children if isinstance(node, Element)]
-    expected = [
-        (label, f"{points:,}") for label, points in oracle["karma_by_category"].items()
-    ]
-    assert [element_text(node) for node in rows] == [
-        value for pair in expected for value in pair
+    assert spoke_texts(category) == [
+        f"{label} {points:,}" for label, points in oracle["karma_by_category"].items()
     ]
 
 
