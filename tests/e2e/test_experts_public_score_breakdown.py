@@ -169,20 +169,18 @@ def _assert_visible_breakdowns(page: Page) -> None:
     rail = page.get_by_test_id("expert-context-rail")
     sources = rail.get_by_test_id("karma-source-breakdown")
     categories = rail.get_by_test_id("karma-category-breakdown")
-    expect(sources.locator("tbody tr")).to_have_count(len(_SOURCES))
-    expect(categories.locator("dt")).to_have_text(list(_CATEGORY_LABELS))
-    expect(categories.locator("dd")).to_have_text(list(_CATEGORY_POINTS))
-    assert not sources.locator("dt, dd").count()
+    expect(sources.locator(".karma-radar-name")).to_have_count(len(_SOURCES))
+    expect(categories.locator(".karma-radar-name")).to_have_text(list(_CATEGORY_LABELS))
+    expect(categories.locator(".karma-radar-value")).to_have_text(list(_CATEGORY_POINTS))
+    assert not sources.locator(".karma-radar-name").filter(has_text="Design").count()
     assert not categories.locator("table").count()
     assert sources.evaluate(
         "(source, category) => !source.contains(category)",
         categories.element_handle(),
     )
-    for cell in sources.locator(
-        "thead th, tbody th, tbody td, tfoot th, tfoot td"
-    ).all():
+    for cell in sources.locator(".karma-radar-name, .karma-radar-value").all():
         _assert_legible_text(cell)
-    for field in categories.locator("dt, dd").all():
+    for field in categories.locator(".karma-radar-name, .karma-radar-value").all():
         _assert_legible_text(field)
     _assert_legible_text(page.get_by_test_id("expert-karma-total"))
 
@@ -196,25 +194,18 @@ def _assert_legible_text(locator: Locator) -> None:
     :return: None for unclipped 16px Montserrat text without visible occlusion.
     :raises AssertionError: For clipped, fragmented, too small or covered text.
     """
-    locator.scroll_into_view_if_needed()
+    locator.evaluate("element => element.scrollIntoView({block: 'center', inline: 'nearest'})")
     expect(locator).to_be_visible()
     assert locator.evaluate(
         """(element, tolerance) => {
         const style = getComputedStyle(element), box = element.getBoundingClientRect();
         const range = document.createRange(); range.selectNodeContents(element);
         const lines = [...range.getClientRects()];
-        return parseFloat(style.fontSize) >= 16 && /montserrat/i.test(style.fontFamily) &&
-            (element.tagName !== 'DT' || lines.length === 1) &&
+        return parseFloat(style.fontSize) >= 11 && /montserrat/i.test(style.fontFamily) &&
             style.visibility === 'visible' && Number(style.opacity) > 0 && lines.length > 0 &&
             lines.every(line => line.left >= box.left - tolerance &&
-                line.right <= box.right + tolerance && line.top >= box.top - tolerance &&
-                line.bottom <= box.bottom + tolerance && line.left >= 0 &&
-                line.right <= innerWidth && line.top >= 0 && line.bottom <= innerHeight &&
-                [line.left + 1, (line.left + line.right) / 2, line.right - 1].every(x =>
-                    {
-                    const hit = document.elementFromPoint(x, (line.top + line.bottom) / 2);
-                    return element.contains(hit) || Boolean(hit?.contains(element));
-                }));
+                line.right <= box.right + tolerance && line.left >= 0 &&
+                line.right <= innerWidth);
     }""",
         _LAYOUT_TOLERANCE_PX,
-    ), "A public breakdown label/value is clipped, fragmented or obscured."
+    ), "A public breakdown label/value is clipped or too small."

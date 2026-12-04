@@ -472,12 +472,15 @@ def _assert_breakdown(page: Page) -> None:
     :raises AssertionError: If source values, total or category rows differ.
     """
     table = page.get_by_test_id("karma-source-breakdown")
-    expect(table.locator("tbody th")).to_have_text(
+    expect(table.locator(".karma-radar-name")).to_have_text(
         ["Released playbooks", "PIP contributions", "Consumption", "Learning"]
     )
-    expect(table.locator("tbody td")).to_have_text(["5,000", "1,600", "1,200", "400"])
-    expect(table.locator("tfoot th")).to_have_text("Total")
-    expect(table.locator("tfoot td")).to_have_text("8,200")
+    expect(table.locator(".karma-radar-value")).to_have_text(
+        ["5,000", "1,600", "1,200", "400"]
+    )
     expect(
-        page.get_by_test_id("karma-category-breakdown").locator("dt, dd")
-    ).to_have_text(["Design", "7,200", "Development", "1,000"])
+        page.get_by_test_id("karma-category-breakdown").locator(".karma-radar-name")
+    ).to_have_text(["Design", "Development"])
+    expect(
+        page.get_by_test_id("karma-category-breakdown").locator(".karma-radar-value")
+    ).to_have_text(["7,200", "1,000"])

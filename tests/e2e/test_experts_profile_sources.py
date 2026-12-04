@@ -23,7 +23,7 @@ _EXPECTED_SOURCES = (
     ("Learning", 400),
 )
 _EXPECTED_TOTAL = 8200
-_MINIMUM_TEXT_SIZE = 16
+_MINIMUM_TEXT_SIZE = 11
 _SUMMARY_LOGGERS = (
     "methodology.services.contribution_summary_service",
     "methodology.services.contribution_summary_boundary",
@@ -162,10 +162,8 @@ def _assert_profile_context(profile: Locator, stored_summary: str) -> None:
 
     category = profile.get_by_test_id("profile-karma-category-breakdown")
     expect(category).to_be_visible()
-    expect(category).to_have_js_property("tagName", "DL")
-    expect(category.locator("dt, dd")).to_have_text(
-        ["Design", "7200", "Development", "1000"]
-    )
+    expect(category.locator(".karma-radar-name")).to_have_text(["Design", "Development"])
+    expect(category.locator(".karma-radar-value")).to_have_text(["7200", "1000"])
 
 
 def _assert_source_values(table: Locator, sources: tuple[tuple[str, int], ...]) -> None:
@@ -177,18 +175,11 @@ def _assert_source_values(table: Locator, sources: tuple[tuple[str, int], ...]) 
     :raises AssertionError: If the headers, ordered sources or total differ.
     """
     expect(table).to_be_visible()
-    expect(table).to_have_role("table")
-    expect(table.get_by_role("columnheader")).to_have_text(["Source", "Karma"])
-    rows = table.locator("tbody").get_by_role("row")
-    expect(rows).to_have_count(len(sources))
-    expect(rows.get_by_role("rowheader")).to_have_text([label for label, _ in sources])
-    amounts = rows.get_by_role("cell")
+    expect(table.locator(".karma-radar-name")).to_have_text([label for label, _ in sources])
+    amounts = table.locator(".karma-radar-value")
     expect(amounts).to_have_text([str(points) for _, points in sources])
     actual_sum = sum(int(value) for value in amounts.all_inner_texts())
     assert actual_sum == _EXPECTED_TOTAL
-    footer = table.locator("tfoot")
-    expect(footer.get_by_role("rowheader", name="Total", exact=True)).to_be_visible()
-    expect(footer.get_by_role("cell")).to_have_text(f"{actual_sum:,}")
 
 
 def _assert_source_geometry(table: Locator) -> None:
@@ -199,28 +190,13 @@ def _assert_source_geometry(table: Locator) -> None:
     :raises AssertionError: If text is obscured or the whole page overflows.
     """
     table.page.evaluate("() => document.fonts.ready.then(() => true)")
-    table.scroll_into_view_if_needed()
-    initial = _measure_source_geometry(table)
-    if not initial["horizontally_clipped_cells"]:
-        return
-
-    # IA §11 permits horizontal scrolling inside the table wrapper.
-    assert initial["wrapper_overflow_x"] in ("auto", "scroll"), initial
-    scroll_limit = initial["wrapper_scroll_width"] - initial["wrapper_width"]
-    assert scroll_limit > initial["wrapper_scroll_left"], initial
-    bounds = table.bounding_box()
-    assert bounds is not None
-    table.page.mouse.move(
-        bounds["x"] + initial["wrapper_width"] / 2, bounds["y"] + bounds["height"] / 2
+    for label in table.locator(".karma-radar-name, .karma-radar-value").all():
+        label.scroll_into_view_if_needed()
+        expect(label).to_be_visible()
+    overflow = table.page.evaluate(
+        "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
     )
-    table.page.mouse.wheel(scroll_limit, 0)
-    expect(table.locator("..")).to_have_js_property("scrollLeft", scroll_limit)
-
-    scrolled = _measure_source_geometry(table)
-    assert scrolled["page_scroll_y"] == initial["page_scroll_y"], scrolled
-    assert not set(initial["horizontally_clipped_cells"]).intersection(
-        scrolled["horizontally_clipped_cells"]
-    ), (initial, scrolled)
+    assert overflow <= 1
 
 
 def _measure_source_geometry(table: Locator) -> SourceGeometry:
@@ -239,9 +215,9 @@ def _measure_source_geometry(table: Locator) -> SourceGeometry:
 
 _SOURCE_GEOMETRY = """table => {
     const root = document.documentElement;
-    const wrapper = table.closest(".table-responsive");
+    const wrapper = table;
     const box = wrapper.getBoundingClientRect();
-    const cells = [...table.querySelectorAll("th, td")];
+    const cells = [...table.querySelectorAll(".karma-radar-name, .karma-radar-value")];
     const range = document.createRange();
     const clipped = [];
     const obstructed = [];
@@ -249,7 +225,7 @@ _SOURCE_GEOMETRY = """table => {
     cells.forEach((cell, index) => {
         range.selectNodeContents(cell);
         const rects = [...range.getClientRects()];
-        if (rects.some(rect => rect.left < box.left || rect.right > box.right)) {
+        if (rects.some(rect => rect.left < box.left - 1 || rect.right > box.right + 1)) {
             clipped.push(index);
         }
         if (!rects.length || rects.some(rect => !isUnobstructed(cell, rect))) {

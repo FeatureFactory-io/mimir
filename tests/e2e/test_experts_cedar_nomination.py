@@ -345,22 +345,24 @@ def _assert_maria_breakdown(page: Page) -> None:
     rail = page.get_by_test_id("expert-context-rail")
     table = rail.get_by_test_id("karma-source-breakdown")
     expect(table).to_be_visible()
-    rows = table.locator("tbody").get_by_role("row")
-    expect(rows.get_by_role("rowheader")).to_have_text([label for label, _ in _SOURCES])
-    amounts = rows.get_by_role("cell")
+    expect(table.locator(".karma-radar-name")).to_have_text(
+        [label for label, _ in _SOURCES]
+    )
+    amounts = table.locator(".karma-radar-value")
     expect(amounts).to_have_text([f"{points:,}" for _, points in _SOURCES])
     actual_total = sum(
         int(amount.replace(",", "")) for amount in amounts.all_inner_texts()
     )
     assert actual_total == _MARIA_TOTAL
-    expect(table.locator("tfoot").get_by_role("cell")).to_have_text(f"{actual_total:,}")
     categories = rail.get_by_test_id("karma-category-breakdown")
     expect(categories).to_be_visible()
-    expect(categories.locator("dt, dd")).to_have_text(list(_CATEGORY_ROWS))
+    expect(categories.locator(".karma-radar-name, .karma-radar-value")).to_have_text(
+        list(_CATEGORY_ROWS)
+    )
     assert (
         sum(
             int(amount.replace(",", ""))
-            for amount in categories.locator("dd").all_inner_texts()
+            for amount in categories.locator(".karma-radar-value").all_inner_texts()
         )
         == actual_total
     )

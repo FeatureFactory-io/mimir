@@ -201,7 +201,9 @@ def _assert_sources(page: Page, total: int, *, own: bool) -> None:
     expected = ["Design", "7200", "Development", str(1000 + total - _BASE_TOTAL)]
     if not own:
         expected = [expected[0], "7,200", expected[2], f"{int(expected[3]):,}"]
-    expect(category.locator("dt, dd")).to_have_text(expected)
+    expect(category.locator(".karma-radar-name, .karma-radar-value")).to_have_text(
+        expected
+    )
 
 
 def _copy_in_browser(

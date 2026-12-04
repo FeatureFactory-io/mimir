@@ -142,16 +142,15 @@ def _assert_own_profile(profile: Locator, pip_points: int, design_points: int) -
     expect(profile.get_by_test_id("profile-karma-total")).to_have_text(f"{total:,}")
     expect(profile.get_by_test_id("profile-primary-category")).to_have_text("Design")
     sources = profile.get_by_test_id("profile-karma-source-breakdown")
-    expect(sources.get_by_role("rowheader")).to_have_text(
-        ["Released", "PIP", "Consumption", "Learning", "Total"]
+    expect(sources.locator(".karma-radar-name")).to_have_text(
+        ["Released", "PIP", "Consumption", "Learning"]
     )
-    cells = sources.get_by_role("cell").all_inner_texts()
+    cells = sources.locator(".karma-radar-value").all_inner_texts()
     assert [int(cell.replace(",", "")) for cell in cells] == [
         5_000,
         pip_points,
         1_200,
         400,
-        total,
     ]
     _assert_categories(
         profile.get_by_test_id("profile-karma-category-breakdown"), design_points
@@ -167,8 +166,10 @@ def _assert_categories(categories: Locator, design_points: int) -> None:
     :raises AssertionError: If another category or a wrong subtotal appears.
     """
     expect(categories).to_be_visible()
-    expect(categories.get_by_role("term")).to_have_text(["Design", "Development"])
-    amounts = categories.get_by_role("definition").all_inner_texts()
+    expect(categories.locator(".karma-radar-name")).to_have_text(
+        ["Design", "Development"]
+    )
+    amounts = categories.locator(".karma-radar-value").all_inner_texts()
     assert [int(amount.replace(",", "")) for amount in amounts] == [
         design_points,
         _DEVELOPMENT,
