@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,6 +26,9 @@ SOURCE_LABELS = {
     "Consumption": "Consumption",
     "Learning": "Learning",
 }
+_RADAR_CENTER = 50.0
+_RADAR_RADIUS = 26.0
+_RADAR_RINGS = (0.25, 0.5, 0.75, 1.0)
 
 
 def _data() -> dict:
@@ -56,7 +60,100 @@ def _person(person: dict) -> dict:
         {"label": key, "points": f"{value:,}"}
         for key, value in person.get("karma_by_category", {}).items()
     ]
+    result["source_chart"] = _radar_chart(result["source_rows"])
+    result["category_chart"] = _radar_chart(result["category_rows"])
     return result
+
+
+def _radar_chart(rows: list[dict]) -> dict:
+    """Map the same breakdown rows onto one radar plot.
+
+    :param rows: Label and formatted points. Example: [{"label": "Design", "points": "13,900"}]
+    :return: Geometry for the shared radar include. Example: {"spokes": [{"label": "Design", "points": "13,900", "place": "top"}], "empty": False}
+    """
+    amounts = [_radar_amount(row["points"]) for row in rows]
+    peak = max(amounts) if amounts else 0
+    spokes = [
+        _radar_spoke(index, len(rows), row, amounts[index], peak)
+        for index, row in enumerate(rows)
+    ]
+    summary = ", ".join(f"{row['label']} {row['points']}" for row in rows)
+    return {
+        "spokes": spokes,
+        "polygon": " ".join(spoke["point"] for spoke in spokes),
+        "rings": [f"{_RADAR_RADIUS * step:.2f}" for step in _RADAR_RINGS],
+        "axes": [_radar_axis(index, len(rows)) for index in range(len(rows))],
+        "summary": summary or "No karma in this breakdown",
+        "empty": not rows,
+    }
+
+
+def _radar_amount(points: str) -> int:
+    """Parse a formatted Karma amount.
+
+    :param points: Display amount. Example: "13,900"
+    :return: Integer amount. Example: 13900
+    """
+    return int(str(points).replace(",", ""))
+
+
+def _radar_spoke(index: int, count: int, row: dict, amount: int, peak: int) -> dict:
+    """Place one labeled value on the radar.
+
+    :param index: Zero-based spoke. Example: 0
+    :param count: Spoke count. Example: 2
+    :param row: Display row. Example: {"label": "Design", "points": "13,900"}
+    :param amount: Numeric points. Example: 13900
+    :param peak: Largest amount in this chart. Example: 13900
+    :return: Spoke geometry. Example: {"label": "Design", "place": "top", "point": "50.00,24.00"}
+    """
+    angle = _radar_angle(index, count)
+    scale = (amount / peak) if peak else 0.0
+    x = _RADAR_CENTER + math.cos(angle) * _RADAR_RADIUS * scale
+    y = _RADAR_CENTER + math.sin(angle) * _RADAR_RADIUS * scale
+    return {
+        "label": row["label"],
+        "points": row["points"],
+        "place": _radar_place(angle),
+        "point": f"{x:.2f},{y:.2f}",
+        "x": f"{x:.2f}",
+        "y": f"{y:.2f}",
+    }
+
+
+def _radar_axis(index: int, count: int) -> dict:
+    """Draw one full spoke out to the outer ring.
+
+    :param index: Zero-based spoke. Example: 1
+    :param count: Spoke count. Example: 4
+    :return: Outer end of the axis. Example: {"x2": "76.00", "y2": "50.00"}
+    """
+    angle = _radar_angle(index, count)
+    return {
+        "x2": f"{_RADAR_CENTER + math.cos(angle) * _RADAR_RADIUS:.2f}",
+        "y2": f"{_RADAR_CENTER + math.sin(angle) * _RADAR_RADIUS:.2f}",
+    }
+
+
+def _radar_angle(index: int, count: int) -> float:
+    """Space spokes evenly, starting at the top.
+
+    :param index: Zero-based spoke. Example: 0
+    :param count: Spoke count. Example: 4
+    :return: Radians. Example: -1.5708
+    """
+    return -math.pi / 2 + (2 * math.pi * index / count)
+
+
+def _radar_place(angle: float) -> str:
+    """Choose the label side from the dominant axis.
+
+    :param angle: Spoke angle in radians. Example: -1.5708
+    :return: top, right, bottom, or left. Example: "top"
+    """
+    if abs(math.cos(angle)) > abs(math.sin(angle)):
+        return "right" if math.cos(angle) > 0 else "left"
+    return "top" if math.sin(angle) < 0 else "bottom"
 
 
 def _context(request: HttpRequest, screen_id: str) -> dict:
@@ -159,6 +256,12 @@ def expert_detail(request: HttpRequest, username: str) -> HttpResponse:
         raise Http404("Expert not found")
     context = _context(request, "FOB-EXPERT-VIEW-1")
     context["person"] = _person(person)
+    logger.info(
+        "Experts mockup detail username=%s source_spokes=%s category_spokes=%s",
+        username,
+        len(context["person"]["source_chart"]["spokes"]),
+        len(context["person"]["category_chart"]["spokes"]),
+    )
     return render(request, "mockups/experts/detail.html", context)
 
 
@@ -171,6 +274,12 @@ def expert_own_profile(request: HttpRequest) -> HttpResponse:
     person = next(p for p in _data()["people"] if p["username"] == "mrodriguez")
     context = _context(request, "FOB-PROFILE-VIEW-1")
     context["person"] = _person(person)
+    logger.info(
+        "Experts mockup own profile username=%s source_spokes=%s category_spokes=%s",
+        person["username"],
+        len(context["person"]["source_chart"]["spokes"]),
+        len(context["person"]["category_chart"]["spokes"]),
+    )
     context["user"] = SimpleNamespace(
         is_authenticated=True,
         is_staff=False,

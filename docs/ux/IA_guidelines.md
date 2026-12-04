@@ -1178,8 +1178,8 @@ only for layout or controlled truncation; derive colors from existing variables.
 | Screen ID | Recipe | Main content and controls |
 | --- | --- | --- |
 | FOB-EXPERTS-LIST+FIND-1 | Full-width ranked cards | Existing page header; category pills; five vertically ordered cards; initials circle beside each name; View profile and Reach out per card |
-| FOB-EXPERT-VIEW-1 | 8+4 read and context rail (§3.7) | Same initials circle in the page header beside the name; full public contribution body first; score-source breakdown and public released playbooks in rail; contact toolbar |
-| FOB-PROFILE-VIEW-1 | Existing account profile with contributions section | Same initials circle beside **My profile**; existing account functions retained; Karma/source rows; four-line summary preview with accessible expansion; Show me on Experts and Share my email, both checked by default |
+| FOB-EXPERT-VIEW-1 | 8+4 read and context rail (§3.7) | Same initials circle in the page header beside the name; full public contribution body first; two Karma radar charts and public released playbooks in rail; contact toolbar |
+| FOB-PROFILE-VIEW-1 | Existing account profile with contributions section | Same initials circle beside **My profile**; existing account functions retained; the same two Karma radar charts; four-line summary preview with accessible expansion; Show me on Experts and Share my email, both checked by default |
 | FOB-EXPERTS-REACH-OUT-1 | Existing list/detail action cluster | Authenticated mailto; disabled guest button; disabled hidden-email button with no mailto |
 
 ### Exact display contract
@@ -1242,4 +1242,4 @@ any defect in `docs/ux/experts-responsive-evidence.json`. Empty, guest, long tex
 initials, missing summary and missing public evidence are actual design states,
 not paragraphs standing in for unrendered screens. ESM-06 must inspect them.
 
-Profiles display a separate **Karma by playbook category** section in the context rail, in addition to the four source rows. Mike’s missing-summary state displays **2 released playbooks · 47 copies** on his public profile and leaderboard hint; the 47 GUI-copy events are a subset of his 470 total author-consumption awards.
+Profiles display **Karma by source** and **Karma by playbook category** as two radar charts in the context rail. Both charts are the same include. Labels and amounts stay as they are: Released playbooks, PIP contributions, Consumption, and Learning on the source chart; the category names and subtotals that already exist on the category chart. The experts list does not show these charts. Mike’s missing-summary state displays **2 released playbooks · 47 copies** on his public profile and leaderboard hint; the 47 GUI-copy events are a subset of his 470 total author-consumption awards.

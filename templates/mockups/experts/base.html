@@ -11,6 +11,27 @@
   .expert-identity { min-width: 0; flex: 1 1 15rem; overflow-wrap: anywhere; }
   .expert-rank { flex: 0 0 1.5rem; }
   .expert-summary-collapsed { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .karma-radar-plot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.75rem minmax(0, 1fr);
+    grid-template-areas: "north north north" "west plot east" "south south south";
+    align-items: center;
+    justify-items: center;
+    gap: 0.35rem 0.5rem;
+  }
+  .karma-radar-svg { grid-area: plot; width: 7.75rem; height: 7.75rem; overflow: visible; }
+  .karma-radar-ring { fill: none; stroke: var(--hg-border); stroke-width: 0.8; }
+  .karma-radar-axis { stroke: #d5dbe3; stroke-width: 0.6; }
+  .karma-radar-shape { fill: rgba(31, 58, 95, 0.16); stroke: var(--hg-primary); stroke-width: 1.15; stroke-linejoin: round; }
+  .karma-radar-arm { stroke: var(--hg-primary); stroke-width: 1.6; stroke-linecap: round; }
+  .karma-radar-dot { fill: var(--hg-accent); stroke: var(--hg-primary); stroke-width: 0.45; }
+  .karma-radar-label { margin: 0; line-height: 1.25; }
+  .karma-radar-label[data-place="top"] { grid-area: north; text-align: center; }
+  .karma-radar-label[data-place="bottom"] { grid-area: south; text-align: center; }
+  .karma-radar-label[data-place="left"] { grid-area: west; text-align: right; justify-self: end; max-width: 7.5rem; }
+  .karma-radar-label[data-place="right"] { grid-area: east; text-align: left; justify-self: start; max-width: 7.5rem; }
+  .karma-radar-name { display: block; font-size: 0.8125rem; color: var(--hg-ink); }
+  .karma-radar-value { display: block; font-size: 0.875rem; font-weight: 600; color: var(--hg-primary); }
 </style>
 {% endblock %}
 {% block content %}

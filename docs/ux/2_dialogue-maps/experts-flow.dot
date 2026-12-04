@@ -11,7 +11,7 @@ digraph ExpertsFlow {
   nomination [label="Elena's nomination note\nexternal case prop"];
   guest [label="Bob: public discovery\nno authenticated account"];
   disabled [label="FOB-EXPERTS-REACH-OUT-1\nguest disabled + focus/hover explanation"];
-  own [label="FOB-PROFILE-VIEW-1\nMaria: 8200 + four source rows\nexpand/collapse summary"];
+  own [label="FOB-PROFILE-VIEW-1\nMaria: 8200, same figures as two radars\nexpand/collapse summary"];
   processing [label="FOB-GALDR-CONTRIBUTION-SUMMARY-1\nsubmit/resubmit refresh\nno acceptance points yet"];
   points [label="FOB-KARMA-ACCRUAL-1\naccepted ADD: 8200 → 8700\nHana v2.0 → v3.0"];
   brief -> list [label="JTD CEDAR 01"];
