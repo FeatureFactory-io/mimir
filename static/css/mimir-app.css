@@ -1008,3 +1008,87 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
     flex-basis: 100%;
   }
 }
+
+/* Profile — static surfaces. hg-card is a clickable plot card; these panels are not. */
+.profile-grid {
+  min-width: 0;
+}
+
+.profile-grid > [class*="col-"] {
+  min-width: 0;
+}
+
+.profile-surface {
+  background: var(--hg-bg-surface);
+  border: 1px solid var(--hg-border);
+  border-radius: 8px;
+  box-shadow: none;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.profile-token-pane .input-group {
+  max-width: 100%;
+}
+
+.profile-token-pane .input-group > .form-control,
+.profile-token-pane .d-flex > .form-control {
+  flex: 1 1 12rem;
+  min-width: 0;
+  width: auto;
+}
+
+.profile-surface > .profile-surface-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem var(--hg-card-padding-x);
+  background: var(--hg-bg-surface);
+  border-bottom: 1px solid var(--hg-border);
+}
+
+.profile-surface > .card-body {
+  padding: var(--hg-card-padding-y) var(--hg-card-padding-x);
+}
+
+.profile-surface > .card-body.p-0 {
+  padding: 0;
+}
+
+.profile-surface dt.hg-label-caps {
+  font-weight: 600;
+}
+
+.profile-token-pane {
+  border-top: 1px solid var(--hg-border);
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+}
+
+@media (min-width: 992px) {
+  .profile-account-pane {
+    padding-right: 1.5rem;
+  }
+
+  .profile-token-pane {
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 0;
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--hg-border);
+  }
+}
+
+.profile-rail .hg-card,
+.profile-rail .hg-card:hover {
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
+
+.profile-rail .table th,
+.profile-rail .table td {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
