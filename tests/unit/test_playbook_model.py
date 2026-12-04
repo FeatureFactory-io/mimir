@@ -14,6 +14,19 @@ from methodology.models.workflow import Workflow
 User = get_user_model()
 
 
+def test_playbook_category_choices_include_extended_domains():
+    """Extended domains stay on the playbook choice list, with Other last."""
+    values = dict(Playbook.CATEGORY_CHOICES)
+    assert values["data_science"] == "Data Science"
+    assert values["creative"] == "Creative"
+    assert values["business"] == "Business"
+    assert values["investment"] == "Investment"
+    assert values["management"] == "Management"
+    assert list(values)[-1] == "other"
+    assert Playbook.label_for_category("data_science") == "Data Science"
+    assert Playbook.label_for_category("unknown-slug") == "unknown-slug"
+
+
 @pytest.mark.django_db
 class TestPlaybookQuickStats:
     """Test Playbook.get_quick_stats() method."""

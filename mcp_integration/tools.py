@@ -112,7 +112,7 @@ async def create_playbook(
     
     :param name: Playbook name. Example: "React Development"
     :param description: Description. Example: "Modern React patterns"
-    :param category: Category. Example: "development"
+    :param category: Category slug. Example: "data_science"
     :return: Created playbook dict with id, name, version, status
     :raises ValueError: if name empty or duplicate
     

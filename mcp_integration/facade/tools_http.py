@@ -38,7 +38,7 @@ def create_playbook(
 
     :param name: Playbook name. Example: "React Development"
     :param description: Description. Example: "Modern React patterns"
-    :param category: Category. Example: "development"
+    :param category: Category slug. Example: "data_science"
     :param visibility: private or public (default private)
     :return: Created playbook dict
     """
