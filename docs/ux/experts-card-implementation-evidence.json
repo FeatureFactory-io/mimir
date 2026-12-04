@@ -7,7 +7,7 @@
   "source_sha256": {
     "docs/ux/IA_guidelines.md": "f0d8b041647b48af5610e5f747c91e1134dab681a49d26aae9c7105c88b9abea",
     "docs/ux/experts-responsive-evidence.json": "2711f4c5451b98d21f6530fd3469ea694f38105bfd11944d301512fca09b12e4",
-    "methodology/expert_views.py": "6891fcb9f843856929e7ccebc76c0d79382a453c099df7501c372f6d67468f01",
+    "methodology/expert_views.py": "312750dbca856ab58d078484791fcd4372b5f5c2765014af3e283aa191aa3ddf",
     "methodology/services/expert_card_presentation.py": "c5126e211a1d250298eb35d91af4fc49a9eb70aa0f25b9013beacb0489081a2a",
     "static/css/design-system.css": "e6bd6d9f2e5edc45920639647688dbfcada2cc04d10a14dfcfab5646d7913285",
     "static/css/mimir-app.css": "a55a4f6672e6a24c76e0885d85a7fc91c9ab89e51f28f8ceeeef4e7f42c1f981",
@@ -15,7 +15,7 @@
     "templates/base.html": "53aec3356c79826635c1a902f06427153e3264607a3eecab42f6a30940806224",
     "templates/experts/_reach_out.html": "307ea182df0f5f126d15b6b182256b4c38795ba073c10c1172f18aeb4a7e3f9e",
     "templates/experts/detail.html": "adca139ade1388f1bced1525d8d8161e8920da0728f2bb19fbaeafab625d1780",
-    "templates/experts/list.html": "8ae446540bd125a833d69cfc7e0674027f61fe0acc3a9679e55cf3e0952778c2",
+    "templates/experts/list.html": "488319ab757fcc1ee23df65d9572316b270187d6cc05107baf0ed517818f1222",
     "templates/mockups/experts/base.html": "e28060ad89d826db283cdf4257131d62080828d5a357f99f68556bd4058dc2db",
     "templates/mockups/experts/list.html": "538fec8820d4b8ffe25b2611cb26d1f5ae3971fc43a75c75b009469c159a843e",
     "test-data/experts/cedar-rfp-01.json": "ecac2f4494984eecd7216e94d3dcd3d75512359f8d50d06f712c4cd7d47dfbfb",

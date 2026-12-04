@@ -167,12 +167,11 @@ def category_is_current(context: Context, category: str) -> None:
     :return: None. Example: None.
     :raises AssertionError: If the category lacks aria-current="page".
     """
-    select = find_by_test_id(context.response.content, "experts-category-select")
+    tabs = find_by_test_id(context.response.content, _CATEGORY_TABS_TEST_ID)
     current = [
-        element_text(option)
-        for option in _walk_elements(select)
-        if option.name == "option"
-        and any(name == "selected" for name, _ in option.attributes)
+        element_text(link)
+        for link in _walk_elements(tabs)
+        if link.name == "a" and ("aria-current", "page") in link.attributes
     ]
     assert current == [category], f"Expected {category!r} as current, got {current!r}."
 

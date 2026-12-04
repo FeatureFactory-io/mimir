@@ -65,9 +65,9 @@ def _assert_experts_page(html: str) -> None:
     find_by_test_id(str(realm_navbar), "logout-link")
     sidebar = find_by_test_id(html, "app-sidebar")
     _assert_current_link(sidebar, "nav-experts")
-    select = find_by_test_id(html, "experts-category-select")
-    development = find_by_test_id(str(select), "experts-category-development")
-    assert any(name == "selected" for name, _ in development.attributes)
+    tabs = find_by_test_id(html, "experts-category-tabs")
+    _assert_current_link(tabs, "experts-category-development")
+    development = find_by_test_id(str(tabs), "experts-category-development")
     assert element_text(development) == "Development"
     _assert_development_ranking(find_by_test_id(html, "experts-leaderboard"))
 

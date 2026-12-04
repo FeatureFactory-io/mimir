@@ -17,19 +17,12 @@
   <a href="{% url 'register' %}" data-testid="experts-guest-register">Register</a>
 </div>
 {% endif %}
-<div class="mb-3" data-testid="experts-category-tabs">
-  <label class="form-label hg-label-caps mb-1" for="experts-category-select">Category</label>
-  <select id="experts-category-select"
-          class="form-select form-select-sm bg-body-secondary border-0 rounded-2"
-          data-testid="experts-category-select"
-          aria-label="Filter by playbook category"
-          onchange="if (this.value) { window.location.href = this.value; }">
-    {% for option in category_options %}
-    <option value="{{ option.url }}" {% if option.current %}selected{% endif %}
-            data-testid="{{ option.test_id }}">{{ option.label }}</option>
-    {% endfor %}
-  </select>
-</div>
+<nav class="nav nav-pills flex-wrap justify-content-center mb-3 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
+  {% for category in category_options %}
+  <a class="nav-link{% if category.current %} active{% endif %}" href="{{ category.url }}"
+     {% if category.current %}aria-current="page"{% endif %} data-testid="{{ category.test_id }}">{{ category.label }}</a>
+  {% endfor %}
+</nav>
 <section data-testid="experts-leaderboard" aria-label="Ranked contributors">
   {% for person in people %}
   <article class="card hg-card experts-card mb-3" data-testid="experts-card-{{ person.username }}"

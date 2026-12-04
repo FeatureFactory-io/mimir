@@ -18,7 +18,7 @@ class CategoryAnchor:
 
 
 def category_anchors(html: str) -> tuple[CategoryAnchor, ...]:
-    """Extract category options from the compact select control.
+    """Extract category links from the compact pill navigation.
 
     :param html: Response HTML as str. Example: response.content.decode().
     :return: Immutable anchors in DOM order. Example: All categories then Design.
@@ -27,28 +27,22 @@ def category_anchors(html: str) -> tuple[CategoryAnchor, ...]:
     """
     if not isinstance(html, str):
         raise TypeError("Category navigation HTML must be text.")
-    select = find_by_test_id(html, "experts-category-select")
-    assert select.name == "select", "Expected a category select element."
+    navigation = find_by_test_id(html, "experts-category-tabs")
+    assert navigation.name == "nav", "Expected a category navigation element."
 
     anchors: list[CategoryAnchor] = []
-    for element in _walk_elements(select):
-        if element.name != "option":
+    for element in _walk_elements(navigation):
+        if element.name != "a":
             continue
         attributes = dict(element.attributes)
         label = element_text(element)
-        href = attributes.get("value")
+        href = attributes.get("href")
         test_id = attributes.get("data-testid")
-        selected = any(name == "selected" for name, _ in element.attributes)
-        assert label and href and test_id, "Expected labeled category option hooks."
+        assert label and href and test_id, "Expected a labeled category link and hook."
         anchors.append(
-            CategoryAnchor(
-                label,
-                href,
-                test_id,
-                "page" if selected else None,
-            )
+            CategoryAnchor(label, href, test_id, attributes.get("aria-current"))
         )
-    assert anchors, "Expected at least one category option."
+    assert anchors, "Expected at least one category link."
     return tuple(anchors)
 
 
@@ -59,12 +53,10 @@ def selected_category_test_id(html: str) -> str:
     :return: Option test id. Example: "experts-category-design".
     :raises AssertionError: If no selected option exists.
     """
-    select = find_by_test_id(html, "experts-category-select")
-    for element in _walk_elements(select):
-        if element.name == "option" and any(
-            name == "selected" for name, _ in element.attributes
-        ):
+    navigation = find_by_test_id(html, "experts-category-tabs")
+    for element in _walk_elements(navigation):
+        if element.name == "a" and ("aria-current", "page") in element.attributes:
             test_id = dict(element.attributes).get("data-testid")
-            assert test_id, "Selected category option needs a test id."
+            assert test_id, "Current category link needs a test id."
             return test_id
-    raise AssertionError("No selected category option was found.")
+    raise AssertionError("No current category link was found.")

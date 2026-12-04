@@ -179,10 +179,10 @@ def _ranked_people_context(
                 if category == LIST_CATEGORY_ALL
                 else dict(person.category_points)[category]
             ),
-            "recommend_href": recommend_hrefs[person.user_id],
             "formatted_karma": card.formatted_karma,
             "primary_category": card.primary_category,
             "hint": card.hint,
+            "recommend_href": recommend_hrefs[person.user_id],
         }
         for person, card in zip(projections, cards, strict=True)
     )
