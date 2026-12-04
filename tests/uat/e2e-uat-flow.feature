@@ -800,7 +800,7 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
   # ACTORS: Elena esvensson; Maria mrodriguez; anonymous Bob; separate Administrator.
   # These comments are operator instructions, not executable AT bindings.
 
-  @manual @uat @wip @experts @cedar
+  @manual @uat @experts @cedar
   Scenario: UAT-18-01 Elena supplies a defensible Cedar nomination
     # E01 DO: Start authenticated as Elena with Noor's brief; start timer on Experts navigation.
     # E01 SEE: Existing Mimir app sidebar offers Experts; no developer guidance is needed.
@@ -821,7 +821,7 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     # RECORD: elapsed time, nomination text, screenshot/clip, fixture hash, commit and actual viewport. Proposed target <=5 minutes.
     # IF DIFFER: File UAT-18-01 + E-step, expected and observed; do not replace evidence with the scripted success.
 
-  @manual @uat @wip @experts @guest
+  @manual @uat @experts @guest
   Scenario: UAT-18-02 Bob can inspect evidence but contact requires sign-in
     # G01 DO: In fresh anonymous context, open Design and Maria's public profile.
     # G01 SEE: Same public ranks, complete contribution text and public released playbook.
@@ -833,7 +833,7 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     # G04 SEE: Honest empty Other; both ineligible/missing public profiles return 404.
     # IF DIFFER: File UAT-18-02 + G-step with actual evidence.
 
-  @manual @uat @wip @experts @profile
+  @manual @uat @experts @profile
   Scenario: UAT-18-03 Maria understands her record and the proposal/acceptance distinction
     # C01 DO: Restore baseline, sign in as Maria and open her own profile.
     # C01 SEE: 8,200, Design. How you contribute shows Released 5000, PIP 1600, Consumption 1200, Learning 400, each name on its spoke. Where you contribute shows Design 7200 and Development 1000, each name on its spoke. Existing account controls remain. Both privacy checkboxes are on: Show me on Experts, and Share my email for Reach out.
@@ -848,7 +848,7 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     # C05 SEE: Both radar charts show the current amounts. Stable cached prose remains valid without an additional refresh.
     # IF DIFFER: File UAT-18-03 + C-step with actual evidence.
 
-  @manual @uat @wip @experts @copy
+  @manual @uat @experts @copy
   Scenario: UAT-18-04 Signed-in consumption and guest consumption differ only in awards
     # A01 DO: Restore baseline; sign in as Maria; copy Mike's activity 6203.
     # A01 SEE: Actual prompt in clipboard; Maria 8,205 and Mike 12,455; Development attribution.
@@ -859,7 +859,7 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     # IF DIFFER: File UAT-18-04 + A-step with actual evidence.
     # Leave UAT-18-04 consumption awards unchanged.
 
-  @manual @uat @wip @experts @privacy
+  @manual @uat @experts @privacy
   Scenario: UAT-18-05 Maria controls board listing and email sharing
     # P01 DO: Restore baseline. Sign in as Maria. Turn off Show me on Experts and save.
     # P01 SEE: Karma remains. Elena no longer sees Maria on Design, and /experts/mrodriguez/ is the generic 404.
