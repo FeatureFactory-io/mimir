@@ -18,7 +18,7 @@ Replace the profile Karma table and category list with two radar charts from one
 
 Spoke labels and amounts stay as they are. Released playbooks, PIP contributions, Consumption, and Learning stay four separate spokes. Category spokes stay the category names that already have points. The experts list is unchanged. The ledger is unchanged. Authoring, Field Improver, and Builder are not headings or spoke names. Consumption and Learning are not combined.
 
-The chart fills the card. Amounts sit on the spokes. Spoke names are one line under the chart, in spoke order, starting at the top and going clockwise. The outer ring is the largest amount on that chart. Shorter spokes are drawn long enough to stay separate. The printed amounts are the ledger figures.
+The chart fills the card. Each spoke shows its name with its amount. The outer ring is the largest amount on that chart. Shorter spokes are drawn long enough to stay separate. The printed amounts are the ledger figures.
 
 ## Reconciliation matrix
 
@@ -61,7 +61,7 @@ None.
 - [x] Two charts only, one include (2026-12-04)
 - [x] Headings: How they contribute / Where they contribute; My profile uses you (2026-12-04)
 - [x] Spoke labels and amounts unchanged (2026-12-04)
-- [x] Chart fills the card; amounts on the spokes; names on one line under the chart (2026-12-04)
+- [x] Chart fills the card; each spoke shows its name with its amount (2026-12-04)
 - [x] Public expert profile and My profile; experts list unchanged (2026-12-04)
 - [x] Production template waits for Plan Feature (2026-12-04)
 - [ ] Close this reconciliation

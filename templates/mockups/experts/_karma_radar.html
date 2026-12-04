@@ -22,10 +22,12 @@
         {% endfor %}
       </svg>
       {% for spoke in chart.spokes %}
-      <p class="karma-radar-label" data-place="{{ spoke.place }}">{{ spoke.points }}</p>
+      <p class="karma-radar-label" data-place="{{ spoke.place }}">
+        <span class="karma-radar-name">{{ spoke.label }}</span>
+        <span class="karma-radar-value">{{ spoke.points }}</span>
+      </p>
       {% endfor %}
     </div>
-    <p class="karma-radar-key">{% for spoke in chart.spokes %}<span>{{ spoke.label }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
     {% endif %}
   </div>
 </figure>

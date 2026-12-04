@@ -3158,8 +3158,7 @@ include. **How they contribute** plots Released playbooks **5,000**, PIP
 contributions **1,600**, Consumption **1,200** and Learning **400**. They sum
 to 8,200. **Where they contribute** plots Design 7,200 and Development 1,000.
 The two charts stay separate; neither is used in place of the other. Each chart
-fills its card. Amounts sit on the spokes. Spoke names are one line under the
-chart, in spoke order, starting at the top and going clockwise. The outer ring
+fills its card. Each spoke shows its name with its amount. The outer ring
 is the largest amount on that chart. Shorter spokes are drawn long enough to
 stay separate. The printed amounts are the ledger figures.
 
