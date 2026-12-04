@@ -18,8 +18,8 @@ from saga_contract import (
 )
 
 CASES = ("long_identity_and_prose", "missing_summary")
-SOURCE_SHA256 = "896285a8b9281e28cda5f66515c7e09a5c3bbcab96caa0d3f5e712046abac379"
-SOURCE_BLOB = "5993562e018f62cff3d8973bc20c54756dbf5ba8"
+SOURCE_SHA256 = "1854ab4bc0bfd5eb366b7dd8d5fd04fc84b111df5fa1bbdcaa92d67dfd26f131"
+SOURCE_BLOB = "0bbe0cb95a48e9cb999965e48ecd810468ddb89e"
 FIXTURE_SHA256 = "ecac2f4494984eecd7216e94d3dcd3d75512359f8d50d06f712c4cd7d47dfbfb"
 _LITERALS = frozenset(
     {
@@ -28,7 +28,6 @@ _LITERALS = frozenset(
         "_LONG_LAST",
         "_LONG_SUMMARY",
         "_MIKE_FALLBACK",
-        "_CATEGORIES",
     }
 )
 _ORDERS = {

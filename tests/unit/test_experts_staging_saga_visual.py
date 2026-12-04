@@ -77,7 +77,7 @@ def test_source_constants_with_exact_candidate_reads_checked_literals() -> None:
     assert values["_LONG_FIRST"] == "MaríaFernandaAlejandraCatalinaValentina"
     assert (
         values["source_sha256"]
-        == "896285a8b9281e28cda5f66515c7e09a5c3bbcab96caa0d3f5e712046abac379"
+        == "1854ab4bc0bfd5eb366b7dd8d5fd04fc84b111df5fa1bbdcaa92d67dfd26f131"
     )
 
 
