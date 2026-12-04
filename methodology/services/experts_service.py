@@ -558,6 +558,19 @@ class ExpertsService:
         return listed, omitted
 
     @classmethod
+    def is_publicly_linkable(cls, user_id: int) -> bool:
+        """Whether FOB may link playbook metadata to the public Experts profile.
+
+        Matches ``public_detail`` eligibility: listed on Experts and Karma > 0.
+
+        :param user_id: Author account primary key. Example: 42.
+        :return: True when ``/experts/<username>/`` is a public profile. Example: True.
+        :raises ValueError: For invalid or nonexistent account identifiers.
+        """
+        projection = cls().project_user(user_id)
+        return projection.total_points > 0 and is_listed_on_experts(user_id)
+
+    @classmethod
     def public_detail(cls, username: str, *, correlation_id: str) -> PublicExpertDetail:
         """Read an eligible public profile without writes or generation.
 

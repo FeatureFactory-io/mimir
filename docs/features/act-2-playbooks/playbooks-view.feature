@@ -61,6 +61,17 @@ Feature: FOB-PLAYBOOKS-VIEW_PLAYBOOK-1 View Playbook Details
       | Created  |                            3 months ago |
       | Source   | Downloaded from Usability family        |
 
+  # Experts cross-link — public author only (listed + Karma > 0)
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-04f Metadata author links to public Experts profile
+    Given a Public Released playbook authored by a listed Experts contributor with positive Karma
+    When a viewer opens that playbook detail page
+    Then the Metadata Author links to /experts/<username>/
+
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-04g Metadata author stays plain text when not public on Experts
+    Given a playbook whose author is unlisted on Experts or has zero Karma
+    When a viewer opens that playbook detail page
+    Then the Metadata Author is plain text with no Experts profile link
+
   # MVP simplified: public playbooks are readable by any authenticated non-owner (Maria logged in).
   Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-04b Non-owner views Public playbook read-only
     Given Mike owns a Public Released playbook "React Frontend Development"

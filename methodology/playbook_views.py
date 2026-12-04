@@ -371,7 +371,16 @@ def playbook_detail(request, pk):
         pk,
     )
 
+    from django.urls import reverse
+
+    from methodology.services.experts_service import ExpertsService
     from methodology.services.playbook_history_service import list_playbook_version_rows
+
+    author_expert_url = None
+    if ExpertsService.is_publicly_linkable(playbook.author_id):
+        author_expert_url = reverse(
+            "expert_detail", kwargs={"username": playbook.author.username}
+        )
 
     context = {
         "playbook": playbook,
@@ -382,6 +391,7 @@ def playbook_detail(request, pk):
         "phases": phases,
         "version_history": list_playbook_version_rows(playbook),
         "is_guest_browse": not request.user.is_authenticated,
+        "author_expert_url": author_expert_url,
     }
     if request.GET.get("embed") == "1":
         return render(request, "playbooks/_embed.html", context)
