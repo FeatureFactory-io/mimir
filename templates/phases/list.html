@@ -70,8 +70,8 @@
                             {% endif %}
                         </td>
                         <td>
-                            <span class="badge bg-secondary">
-                                <i class="fa-solid fa-list-check"></i> {{ phase.activity_count }}
+                            <span class="badge bg-secondary" data-testid="phase-activity-count-{{ phase.id }}">
+                                <i class="fa-solid fa-list-check"></i> {{ phase.get_activity_count }}
                             </span>
                         </td>
                         <td>
