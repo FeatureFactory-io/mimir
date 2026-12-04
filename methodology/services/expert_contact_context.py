@@ -16,6 +16,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpRequest
 
+from methodology.services.expert_profile_preferences import load_share_email_by_username
 from methodology.services.experts_service import _CORRELATION_ID
 
 logger = logging.getLogger(__name__)
@@ -29,8 +30,14 @@ _UNAVAILABLE_LOG = (
 _EXIT_LOG = f"{_LOG} | exit | available_count=%s disabled_count=%s %s"
 _SIGN_IN_EXPLANATION = "You need to be logged in to reach out to the expert"
 _UNAVAILABLE_EXPLANATION = "Contact information is unavailable"
+_HIDDEN_EXPLANATION = "Expert chose not to share contact information."
+_HIDDEN_LOG = (
+    f"{_LOG} | branch | reason=contact_hidden email_lookup=false unavailable_count=%s %s"
+)
 
-ContactState = Literal["available", "authentication_required", "unavailable"]
+ContactState = Literal[
+    "available", "authentication_required", "unavailable", "contact_hidden"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,20 +74,30 @@ def build_expert_contact_context(
     authenticated = request.user.is_authenticated
     actor_id = request.user.pk if authenticated else "anonymous"
     logger.info(_ENTRY_LOG, actor_id, len(usernames), tag)
+    share_flags = load_share_email_by_username(tuple(usernames))
     contacts: dict[str, ExpertContactContext] = {}
+    hidden_count = 0
+    for username in usernames:
+        if not share_flags.get(username, True):
+            contacts[username] = ExpertContactContext(
+                username, "contact_hidden", None, _HIDDEN_EXPLANATION
+            )
+            hidden_count += 1
+    if hidden_count:
+        logger.info(_HIDDEN_LOG, hidden_count, tag)
+    remaining = tuple(username for username in usernames if username not in contacts)
     if not authenticated:
         logger.info(_GUEST_LOG, tag)
-        contacts = {username: _guest_contact(username) for username in usernames}
-    elif usernames:
-        emails = _load_target_emails(usernames, tag=tag)
-        contacts = {
-            username: _contact_for_email(username, emails.get(username))
-            for username in usernames
-        }
+        for username in remaining:
+            contacts[username] = _guest_contact(username)
+    elif remaining:
+        emails = _load_target_emails(remaining, tag=tag)
+        for username in remaining:
+            contacts[username] = _contact_for_email(username, emails.get(username))
     available_count = sum(contact.state == "available" for contact in contacts.values())
     disabled_count = len(contacts) - available_count
-    if authenticated and disabled_count:
-        logger.info(_UNAVAILABLE_LOG, disabled_count, tag)
+    if authenticated and disabled_count and hidden_count < disabled_count:
+        logger.info(_UNAVAILABLE_LOG, disabled_count - hidden_count, tag)
     logger.info(_EXIT_LOG, available_count, disabled_count, tag)
     return MappingProxyType(contacts)
 

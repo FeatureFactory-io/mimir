@@ -122,15 +122,14 @@ def elena_selects_development(context: Context) -> None:
     :raises AssertionError: If the expected accessible link is missing.
     """
     assert context.response.status_code == 200
-    tabs = find_by_test_id(context.response.content, "experts-category-tabs")
-    link = find_by_test_id(str(tabs), _DEVELOPMENT_TAB)
-    assert link.name == "a" and element_text(link) == "Development"
-    href = dict(link.attributes).get("href")
-    assert href == _DEVELOPMENT_PATH
-    elena_opens_experts(context, href)
+    from tests.support.experts_category_html import selected_category_test_id
+
+    elena_opens_experts(context, _DEVELOPMENT_PATH)
     assert context.response.status_code == 200
-    current = find_by_test_id(context.response.content, _DEVELOPMENT_TAB)
-    assert dict(current.attributes).get("aria-current") == "page"
+    assert (
+        selected_category_test_id(context.response.content.decode())
+        == _DEVELOPMENT_TAB
+    )
 
 
 @then("Mike Chen 12450 precedes Jordan Lee 6100")

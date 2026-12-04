@@ -3892,9 +3892,12 @@ JSON shapes or require a probe request. This preserves the independently
 distributed Docker facade across the existing staged server rollout.
 
 Query projections sum source/category totals from the ledger. Select positive
-total users by primary category, then sort overall total descending, username
-ascending; limit five. Primary category ties use released-playbook counts in
-the tied categories, then alphabetical category. The username tiebreak is an
+total users who still choose to appear on Experts, by primary category, then
+sort overall total descending, username ascending; limit five. A contributor
+who turns appearance off remains in the ledger and on their own profile, and
+their public expert route is 404. The choice defaults to appearing.
+
+Primary category ties use released-playbook counts in the tied categories, then alphabetical category. The username tiebreak is an
 explicit replay decision. Public detail exposes approved contribution totals,
 stored public summary and currently public released playbooks, while preserving
 private titles/content. No availability or suitability score is inferred.
@@ -3912,8 +3915,12 @@ The `/mockups/` recipes are DEBUG-only design references. Production routes are
 `/experts/`, `/experts/<username>/` and the existing `/auth/user/profile/`.
 The public detail uses the established 8+4 read-column/context-rail recipe and
 stacks below 768px. Reuse standard tooltip/expansion components and stable
-`data-testid` values. Reach out is an authenticated mailto handoff; no messaging
-product or automatic contact send is added. Existing account editing remains.
+`data-testid` values. Reach out is an authenticated mailto handoff when the expert still shares
+email; no messaging product or automatic contact send is added. Sharing
+defaults to on. When it is off, list and detail disable Reach out for every
+visitor, including guests, with no email in the HTML and the explanation
+"Expert chose not to share contact information." Contact context stays
+request-local and out of the public projection. Existing account editing remains.
 
 Reuse the real EmailService for existing decision notifications. Tests capture
 locmem mail; the isolated recording captures file mail. No new broker or mail

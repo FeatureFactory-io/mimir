@@ -60,8 +60,12 @@ def assert_expert_precedes(
 
     response = context.response
     assert response.status_code == HTTPStatus.OK, "The Design leaderboard did not load."
-    category = find_by_test_id(response.content, "experts-category-design")
-    assert ("aria-current", "page") in category.attributes
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(response.content.decode())
+        == "experts-category-design"
+    )
     leaderboard = find_by_test_id(response.content, "experts-leaderboard")
     usernames = tuple(
         value.removeprefix(_CARD_PREFIX)

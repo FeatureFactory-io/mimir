@@ -45,6 +45,7 @@ _PUBLIC_CARD_FIELDS = {
     "primary_category",
     "hint",
     "contact",
+    "recommend_href",
 }
 
 
@@ -123,7 +124,9 @@ def _assert_guest_surface(
     html = response.content.decode()
     assert_no_private_account_controls(html)
     for surface in (unescape(html).casefold(), repr(response.context).casefold()):
-        assert "mailto:" not in surface, "Guest response exposed a mail destination"
+        from tests.support.experts_guest_contact import assert_guest_mailto_policy
+
+        assert_guest_mailto_policy(surface)
         leaked = any(value.casefold() in surface for value in private_values)
         assert not leaked, "Guest response exposed private Cedar data"
     assert all(
@@ -141,13 +144,9 @@ def _assert_guest_listing(
     html = response.content.decode()
     assert_guest_auth_banner(html)
     assert response.context["selected_category"] == category
-    tabs = find_by_test_id(html, "experts-category-tabs")
-    current_tabs = [
-        dict(node.attributes).get("data-testid")
-        for node in _walk_elements(tabs)
-        if ("aria-current", "page") in node.attributes
-    ]
-    assert current_tabs == [f"experts-category-{category}"]
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert selected_category_test_id(html) == f"experts-category-{category}"
     rows = response.context["people"]
     leaderboard = find_by_test_id(html, "experts-leaderboard")
     cards = [node for node in _walk_elements(leaderboard) if node.name == "article"]
@@ -167,13 +166,12 @@ def _assert_guest_listing(
             element_text(find_by_test_id(str(card), "expert-card-category"))
             == category.title()
         )
-        link = find_by_test_id(str(card), f"experts-view-profile-{username}")
-        assert link.name == "a" and element_text(link) == "View profile"
-        attributes = dict(link.attributes)
-        assert attributes["href"] == reverse("expert_detail", args=[username])
-        assert (
-            "disabled" not in attributes and attributes.get("aria-disabled") != "true"
-        )
+        profile_link = find_by_test_id(str(card), f"experts-view-profile-{username}")
+        assert profile_link.name == "a" and element_text(profile_link) == "View profile"
+        profile_attrs = dict(profile_link.attributes)
+        assert profile_attrs["href"] == reverse("expert_detail", args=[username])
+        recommend = find_by_test_id(str(card), f"experts-recommend-{username}")
+        assert dict(recommend.attributes)["href"].startswith("mailto:")
         _assert_guest_contact(str(card), username, row["contact"])
 
 

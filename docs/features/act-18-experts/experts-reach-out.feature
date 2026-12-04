@@ -11,6 +11,16 @@ Feature: FOB-EXPERTS-REACH-OUT-1 Hand off contact with an expert
     Then both destinations are "mailto:maria.rodriguez@example.com"
     And the action does not imply that availability is confirmed
 
+  @wip
+  Scenario: EXPERTS-REACH-04 Explain a listed expert who hides email
+    Given Maria is listed on Experts and has turned off "Share my email for Reach out"
+    When Elena inspects Maria's Reach out action on list and public detail
+    And Bob inspects the same actions as an anonymous visitor
+    Then Reach out is disabled for both visitors
+    And neither action has a mailto destination
+    And the page contains no email address for Maria
+    And the focusable wrapper explains "Expert chose not to share contact information."
+
   Scenario: EXPERTS-REACH-03 Apply the same guest restriction on public detail
     Given Bob is an anonymous visitor
     When he opens "/experts/mrodriguez/"

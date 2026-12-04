@@ -116,10 +116,13 @@ def category_links_show_all_categories(context: Context) -> None:
     links = category_anchors(response.content.decode(response.charset))
     actual = [(link.label, urljoin(path, link.href), link.test_id) for link in links]
     expected = [
-        (label, f"{_EXPERTS_LIST_PATH}?category={slug}", f"experts-category-{slug}")
-        for label, slug in _EXPECTED_CATEGORIES
+        ("All categories", f"{_EXPERTS_LIST_PATH}?category=all", "experts-category-all"),
+        *[
+            (label, f"{_EXPERTS_LIST_PATH}?category={slug}", f"experts-category-{slug}")
+            for label, slug in _EXPECTED_CATEGORIES
+        ],
     ]
-    assert actual == expected, f"Expected category links {expected!r}, got {actual!r}."
+    assert actual == expected, f"Expected category options {expected!r}, got {actual!r}."
 
 
 @then('the Design link has aria-current "{value}"')

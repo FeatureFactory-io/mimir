@@ -34,6 +34,8 @@ class ExpertProfile(models.Model):
     last_summary_correlation_id = models.CharField(
         max_length=100, blank=True, default=""
     )
+    show_on_experts = models.BooleanField(default=True)
+    share_email = models.BooleanField(default=True)
 
     def clean(self) -> None:
         """Validate summary metadata without changing last good prose.

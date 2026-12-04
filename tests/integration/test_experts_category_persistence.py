@@ -52,13 +52,16 @@ def test_category_links_with_design_query_show_every_category_and_one_current(
         )
         for anchor in anchors
     ] == [
-        (
-            label,
-            f"{_LIST_PATH}?category={slug}",
-            f"experts-category-{slug}",
-            "page" if slug == "design" else None,
-        )
-        for slug, label in _CATEGORIES
+        ("All categories", f"{_LIST_PATH}?category=all", "experts-category-all", None),
+        *[
+            (
+                label,
+                f"{_LIST_PATH}?category={slug}",
+                f"experts-category-{slug}",
+                "page" if slug == "design" else None,
+            )
+            for slug, label in _CATEGORIES
+        ],
     ]
 
 

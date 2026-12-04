@@ -10,6 +10,7 @@ from uuid import uuid4
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.contrib.auth import get_user_model
 from django.views.decorators.http import require_safe
 
 from methodology.models import ExpertProfile
@@ -18,9 +19,15 @@ from methodology.services.expert_card_presentation import (
     ExpertCardPresentationService,
 )
 from methodology.services.expert_contact_context import build_expert_contact_context
+from methodology.services.expert_profile_preferences import is_listed_on_experts
+from methodology.services.expert_recommend import (
+    build_expert_recommend_mailto,
+    build_expert_recommend_mailto_from_projection,
+)
 from methodology.services.expert_text import CATEGORY_LABELS, category_label
 from methodology.services.experts_service import (
     _CORRELATION_ID,
+    LIST_CATEGORY_ALL,
     ExpertProjection,
     ExpertsService,
     PublicExpertDetail,
@@ -74,6 +81,8 @@ def _selected_category(request: HttpRequest) -> str:
     if not isinstance(request, HttpRequest):
         raise ValueError("An Experts HTTP request is required.")  # noqa: TRY004
     category = request.GET.get("category")
+    if category == LIST_CATEGORY_ALL:
+        return LIST_CATEGORY_ALL
     if category in CATEGORY_LABELS:
         return category
     if category is not None:
@@ -85,24 +94,38 @@ def _selected_category(request: HttpRequest) -> str:
     return _DEFAULT_CATEGORY
 
 
-def _category_links(selected_category: str) -> tuple[dict[str, object], ...]:
-    """Build existing category labels, canonical URLs and selected-state flags.
+def _category_select_options(
+    selected_category: str,
+) -> tuple[dict[str, object], ...]:
+    """Build compact category select options including All categories.
 
-    :param selected_category: Recognized category. Example: "design".
-    :return: Ordered category links. Example: ({"slug": "product", "label": "Product"}, ...).
+    :param selected_category: Recognized slug or ``all``. Example: "design".
+    :return: Ordered option dicts. Example: All categories plus ten slugs.
     :raises ValueError: For an unsupported category.
     """
-    category_label(selected_category)
+    if selected_category != LIST_CATEGORY_ALL:
+        category_label(selected_category)
     list_path = reverse("experts_list")
-    return tuple(
+    options: list[dict[str, object]] = [
+        {
+            "slug": LIST_CATEGORY_ALL,
+            "label": "All categories",
+            "url": f"{list_path}?{urlencode({'category': LIST_CATEGORY_ALL})}",
+            "current": selected_category == LIST_CATEGORY_ALL,
+            "test_id": "experts-category-all",
+        }
+    ]
+    options.extend(
         {
             "slug": slug,
             "label": label,
             "url": f"{list_path}?{urlencode({'category': slug})}",
             "current": slug == selected_category,
+            "test_id": f"experts-category-{slug}",
         }
         for slug, label in CATEGORY_LABELS.items()
     )
+    return tuple(options)
 
 
 def _request_correlation_id(request: HttpRequest) -> str:
@@ -134,18 +157,28 @@ def _ranked_people_context(
     :raises ValueError: For invalid service inputs.
     """
     projections = ExpertsService().list_leaders(category, correlation_id=correlation_id)
-    label = category_label(category)
+    label = (
+        "All categories"
+        if category == LIST_CATEGORY_ALL
+        else category_label(category)
+    )
     summaries = _stored_expert_card_summaries(tuple(row.user_id for row in projections))
     cards = _build_expert_card_presentations(
         projections, summaries, correlation_id=correlation_id
     )
+    recommend_hrefs = _batch_recommend_hrefs(request, projections, summaries)
     people = tuple(
         {
             "username": card.username,
             "name": card.display_name,
             "initials": card.initials,
             "total_points": person.total_points,
-            "category_subtotal": dict(person.category_points)[category],
+            "category_subtotal": (
+                person.total_points
+                if category == LIST_CATEGORY_ALL
+                else dict(person.category_points)[category]
+            ),
+            "recommend_href": recommend_hrefs[person.user_id],
             "formatted_karma": card.formatted_karma,
             "primary_category": card.primary_category,
             "hint": card.hint,
@@ -156,7 +189,7 @@ def _ranked_people_context(
         "nav_section": "experts",
         "selected_category": category,
         "selected_category_label": label,
-        "categories": _category_links(category),
+        "category_options": _category_select_options(category),
         "count": len(people),
         "people": tuple(_with_expert_contacts(request, people)),
     }
@@ -181,9 +214,11 @@ def expert_detail(request: HttpRequest, username: str) -> HttpResponse:
     try:
         detail = ExpertsService.public_detail(username, correlation_id=correlation_id)
     except LookupError, ValueError:
+        reason = _detail_unavailable_reason(username)
         logger.info(
-            "%s | branch | reason=expert_unavailable correlation_id=%s",
+            "%s | branch | reason=%s correlation_id=%s",
             _DETAIL_LOG,
+            reason,
             correlation_id,
         )
         response = render(
@@ -234,9 +269,13 @@ def _detail_context(
     if category is None:
         raise ValueError("Public expert breadcrumb requires a recognized category.")
     [contact_person] = _with_expert_contacts(request, [detail])
+    profile_url = request.build_absolute_uri(
+        reverse("expert_detail", kwargs={"username": detail["username"]})
+    )
     return {
         "person": detail,
         "contact_person": contact_person,
+        "recommend_href": build_expert_recommend_mailto(detail, profile_absolute_url=profile_url),
         "nav_section": "experts",
         "back_url": f"{reverse('experts_list')}?{urlencode({'category': category})}",
     }
@@ -312,3 +351,47 @@ def _build_expert_card_presentations(
         )
         for projection in projections
     )
+
+
+def _batch_recommend_hrefs(
+    request: HttpRequest,
+    projections: Sequence[ExpertProjection],
+    summaries: Mapping[int, str | None],
+) -> dict[int, str]:
+    """Build recommend mailto links for each listed leaderboard row.
+
+    :param request: Actual request for absolute URL building. Example: list GET.
+    :param projections: Ranked projections. Example: five design leaders.
+    :param summaries: Stored summary paragraphs keyed by user id. Example: {13: "..."}.
+    :return: User id to href mapping. Example: {13: "mailto:?subject=..."}.
+    """
+    hrefs: dict[int, str] = {}
+    for projection in projections:
+        books = ExpertsService._detail_public_books(projection.user_id)
+        profile_url = request.build_absolute_uri(
+            reverse("expert_detail", kwargs={"username": projection.username})
+        )
+        hrefs[projection.user_id] = build_expert_recommend_mailto_from_projection(
+            projection,
+            summary=summaries.get(projection.user_id),
+            public_books=books,
+            profile_absolute_url=profile_url,
+        )
+    return hrefs
+
+
+def _detail_unavailable_reason(username: str) -> str:
+    """Classify a missing public expert response for logging.
+
+    :param username: Route username. Example: "mrodriguez".
+    :return: Log reason token. Example: "unlisted".
+    """
+    user_model = get_user_model()
+    try:
+        subject = user_model.objects.only("id").get(username=username)
+    except user_model.DoesNotExist:
+        return "expert_unavailable"
+    projection = ExpertsService().project_user(subject.pk)
+    if projection.total_points > 0 and not is_listed_on_experts(subject.pk):
+        return "unlisted"
+    return "expert_unavailable"

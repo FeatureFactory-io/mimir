@@ -214,8 +214,12 @@ def _rendered_design_ranking(client: Client) -> list[tuple[str, str]]:
     """
     response = client.get(_DESIGN_PATH)
     assert response.status_code == HTTPStatus.OK
-    category = find_by_test_id(response.content, "experts-category-design")
-    assert ("aria-current", "page") in category.attributes
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(response.content.decode())
+        == "experts-category-design"
+    )
     leaderboard = find_by_test_id(response.content, "experts-leaderboard")
     cards: list[tuple[str, Element]] = [
         (test_id.removeprefix(_CARD_PREFIX), node)

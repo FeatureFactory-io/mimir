@@ -23,8 +23,14 @@ from methodology.services.expert_text import (
     format_numeric_fallback,
 )
 
+from methodology.services.expert_profile_preferences import (
+    is_listed_on_experts,
+    load_listing_flags,
+)
+
 logger = logging.getLogger(__name__)
 LEADERBOARD_LIMIT = 5
+LIST_CATEGORY_ALL = "all"
 SOURCE_BUCKETS = ("Released", "PIP", "Consumption", "Learning")
 SOURCE_BUCKET_BY_KIND = {
     KarmaAward.SourceKind.RELEASE: "Released",
@@ -146,11 +152,19 @@ class ExpertsService:
             people = self._project_candidates(totals, releases, identities, counts)
         finally:
             _LEADERBOARD_CORRELATION_ID.reset(token)
-        eligible_count = sum(person.primary_category == category for person in people)
+        listed_people, omitted = self._omit_unlisted(people, request_tag)
+        if category == LIST_CATEGORY_ALL:
+            eligible_count = sum(
+                person.total_points > 0 for person in listed_people
+            )
+        else:
+            eligible_count = sum(
+                person.primary_category == category for person in listed_people
+            )
         logger.info(
             f"{_LIST_LOG} | branch | primary_category={category} eligible_count={eligible_count} {request_tag}"
         )
-        result = self._select_leaders(people, category)
+        result = self._select_leaders(listed_people, category)
         logger.info(
             f"{_LIST_LOG} | exit | returned_count={len(result)} order=total_desc_username_asc {request_tag}"
         )
@@ -207,15 +221,16 @@ class ExpertsService:
         ):
             logger.info("%s | validation | rejected=invalid_correlation_id", _LIST_LOG)
             raise ValueError("A safe request correlation ID is required.")
-        try:
-            category_label(category)
-        except ValueError:
-            logger.info(
-                "%s | validation | rejected=invalid_category correlation_id=%s",
-                _LIST_LOG,
-                correlation_id,
-            )
-            raise
+        if category != LIST_CATEGORY_ALL:
+            try:
+                category_label(category)
+            except ValueError:
+                logger.info(
+                    "%s | validation | rejected=invalid_category correlation_id=%s",
+                    _LIST_LOG,
+                    correlation_id,
+                )
+                raise
 
     def _load_award_totals(
         self, user_ids: Sequence[int] | None = None
@@ -437,16 +452,110 @@ class ExpertsService:
         :return: At most five ordered projections. Example: ().
         :raises ValueError: For invalid category or projection data.
         """
-        category_label(category)
-        eligible = (
-            person
-            for person in people
-            if person.total_points > 0 and person.primary_category == category
-        )
+        if category == LIST_CATEGORY_ALL:
+            eligible = (person for person in people if person.total_points > 0)
+        else:
+            category_label(category)
+            eligible = (
+                person
+                for person in people
+                if person.total_points > 0 and person.primary_category == category
+            )
         ranked = sorted(
             eligible, key=lambda person: (-person.total_points, person.username)
         )
         return tuple(ranked[:LEADERBOARD_LIMIT])
+
+    def list_listed_experts(
+        self, category: str, *, correlation_id: str
+    ) -> tuple[ExpertProjection, ...]:
+        """Return every listed expert in a category without the web five-person cap.
+
+        :param category: Canonical slug or ``all``. Example: "design".
+        :param correlation_id: Safe request identity. Example: "mcp-list-01".
+        :return: Total-descending projections. Example: six Design experts.
+        :raises ValueError: For invalid category or correlation identity.
+        """
+        self._validate_query(category, correlation_id)
+        totals = self._load_award_totals()
+        user_ids = tuple(totals)
+        people = self._project_candidates(
+            totals,
+            self._load_released_counts(user_ids),
+            self._load_identities(user_ids),
+            self._load_live_counts(user_ids),
+        )
+        listed_people, _ = self._omit_unlisted(
+            people, f"correlation_id={correlation_id}"
+        )
+        if category == LIST_CATEGORY_ALL:
+            eligible = (
+                person for person in listed_people if person.total_points > 0
+            )
+        else:
+            category_label(category)
+            eligible = (
+                person
+                for person in listed_people
+                if person.total_points > 0 and person.primary_category == category
+            )
+        return tuple(
+            sorted(eligible, key=lambda person: (-person.total_points, person.username))
+        )
+
+    def search_listed_experts(
+        self, query: str, *, category: str = LIST_CATEGORY_ALL, correlation_id: str
+    ) -> tuple[ExpertProjection, ...]:
+        """Search listed experts by name, username, or stored public summary.
+
+        :param query: Case-insensitive needle. Example: "accessibility".
+        :param category: Optional filter slug or ``all``. Example: "design".
+        :param correlation_id: Safe request identity. Example: "mcp-search-01".
+        :return: Matching listed projections in Karma order. Example: (maria,).
+        :raises ValueError: For blank query, invalid category, or correlation id.
+        """
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Search query must be a nonblank string.")
+        needle = query.strip().casefold()
+        candidates = self.list_listed_experts(category, correlation_id=correlation_id)
+        if not candidates:
+            return ()
+        summaries = dict(
+            ExpertProfile.objects.filter(
+                user_id__in=tuple(person.user_id for person in candidates)
+            ).values_list("user_id", "contribution_summary")
+        )
+
+        def matches(person: ExpertProjection) -> bool:
+            summary = (summaries.get(person.user_id) or "").casefold()
+            return (
+                needle in person.username.casefold()
+                or needle in person.display_name.casefold()
+                or needle in summary
+            )
+
+        return tuple(person for person in candidates if matches(person))
+
+    def _omit_unlisted(
+        self, people: Sequence[ExpertProjection], request_tag: str
+    ) -> tuple[tuple[ExpertProjection, ...], int]:
+        """Drop contributors who turned off Show me on Experts.
+
+        :param people: Candidate projections. Example: full leaderboard candidates.
+        :param request_tag: Safe log suffix. Example: "correlation_id=cedar-s03".
+        :return: Listed people and omitted count. Example: ((person,), 1).
+        """
+        user_ids = tuple(person.user_id for person in people)
+        flags = load_listing_flags(user_ids)
+        listed = tuple(
+            person for person in people if flags.get(person.user_id, True)
+        )
+        omitted = len(people) - len(listed)
+        if omitted:
+            logger.info(
+                f"{_LIST_LOG} | branch | omitted_unlisted={omitted} {request_tag}"
+            )
+        return listed, omitted
 
     @classmethod
     def public_detail(cls, username: str, *, correlation_id: str) -> PublicExpertDetail:
@@ -465,7 +574,7 @@ class ExpertsService:
         try:
             subject = cls._detail_subject(username)
             projection = cls().project_user(subject.pk)
-            if projection.total_points <= 0:
+            if projection.total_points <= 0 or not is_listed_on_experts(subject.pk):
                 raise LookupError("Public expert unavailable.")
         except LookupError:
             logger.info(

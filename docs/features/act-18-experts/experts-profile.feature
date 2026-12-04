@@ -18,6 +18,22 @@ Feature: FOB-PROFILE-VIEW-1 Understand my contribution record
     Then the source rows show 5000, 1600, 1200 and 400
     And their sum equals the displayed total 8200
 
+  @wip
+  Scenario: EXPERTS-PROFILE-05 Offer board and contact choices on the Karma card
+    Given Maria is authenticated
+    When she opens "/auth/user/profile/"
+    Then "profile-show-on-experts" is checked
+    And "profile-share-email" is checked
+    And her Karma total remains "8,200"
+
+  @wip
+  Scenario: EXPERTS-PROFILE-06 Keep Karma when Maria leaves the Experts board
+    Given Maria is authenticated
+    And she turns off "Show me on Experts"
+    When she opens "/auth/user/profile/"
+    Then "profile-karma-total" reads "8,200"
+    And a later public award still increases that total
+
   Scenario: EXPERTS-PROFILE-04 Keep own-profile account controls authenticated
     Given Bob is an anonymous visitor
     When he opens "/auth/user/profile/"

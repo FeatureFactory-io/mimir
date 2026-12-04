@@ -59,6 +59,36 @@ class _LocalExportPlan(NamedTuple):
 
 
 # ============================================================================
+# EXPERT DIRECTORY TOOLS (3)
+# ============================================================================
+
+
+def list_experts(category: str = "development") -> list:
+    """List every listed expert in a category without the web cap."""
+    logger.info(f"HTTP Tool: list_experts category={category}")
+    r = get_client().get("/api/experts/", params={"category": category})
+    data = check_response(r, "list_experts")
+    return data if isinstance(data, list) else data.get("results", data)
+
+
+def search_experts(query: str, category: str = "all") -> list:
+    """Search listed experts by public text."""
+    logger.info(f"HTTP Tool: search_experts category={category}")
+    r = get_client().get(
+        "/api/experts/search/", params={"q": query, "category": category}
+    )
+    data = check_response(r, "search_experts")
+    return data if isinstance(data, list) else data.get("results", data)
+
+
+def get_expert(username: str) -> dict:
+    """Load one public expert profile."""
+    logger.info(f"HTTP Tool: get_expert username={username}")
+    r = get_client().get(f"/api/experts/{username}/")
+    return check_response(r, "get_expert")
+
+
+# ============================================================================
 # PLAYBOOK TOOLS (5)
 # ============================================================================
 

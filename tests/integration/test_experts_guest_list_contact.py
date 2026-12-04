@@ -163,9 +163,9 @@ def _assert_guest_design(response: HttpResponse, dataset: CedarDataset) -> _Publ
     assert_guest_auth_banner(html)
     assert_no_private_account_controls(html)
     assert_public_design_ranking(html)
-    assert ("aria-current", "page") in find_by_test_id(
-        html, "experts-category-design"
-    ).attributes
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert selected_category_test_id(html) == "experts-category-design"
     usernames = tuple(dataset.oracle["expected_design_order"])
     assert len(usernames) == _DESIGN_CARD_COUNT
     assert response.context["count"] == _DESIGN_CARD_COUNT

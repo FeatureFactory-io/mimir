@@ -158,6 +158,9 @@ def _build_mcp() -> FastMCP:
     mcp.tool()(tools.move_playbook_from_team)
     mcp.tool()(tools.invite_to_team)
     mcp.tool()(tools.manage_team_invite)
+    mcp.tool()(tools.list_experts)
+    mcp.tool()(tools.search_experts)
+    mcp.tool()(tools.get_expert)
 
     logger.info("MCP Facade: All tools registered (59 tools: 58 previous + revert_pip_to_draft)")
     return mcp

@@ -59,8 +59,12 @@ def same_design_contributors(context: Context) -> None:
     default = context.client.get(reverse("experts_list"))
     assert default.status_code == HTTPStatus.OK
     assert not default.wsgi_request.user.is_authenticated
-    current_tab = find_by_test_id(default.content, "experts-category-development")
-    assert ("aria-current", "page") in current_tab.attributes
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(default.content.decode())
+        == "experts-category-development"
+    )
     leaderboard = find_by_test_id(default.content, "experts-leaderboard")
     cards = [node for node in _walk_elements(leaderboard) if node.name == "article"]
     assert len(cards) == len(_DEVELOPMENT_RANKING)

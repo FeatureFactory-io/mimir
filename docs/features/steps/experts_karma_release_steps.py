@@ -119,8 +119,12 @@ def product_ranking_after_nora_release(context: Context) -> None:
     case: NoraReleaseCase = context.release_case
     response = case.client.get(reverse("experts_list"), {"category": _PRODUCT})
     assert response.status_code == 200
-    tab = find_by_test_id(response.content, "experts-category-product")
-    assert dict(tab.attributes)["aria-current"] == "page"
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(response.content.decode())
+        == "experts-category-product"
+    )
     leaderboard = find_by_test_id(response.content, "experts-leaderboard")
     ranked_cards = [
         (

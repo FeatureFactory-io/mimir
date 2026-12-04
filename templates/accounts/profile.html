@@ -106,6 +106,26 @@
                         <span class="h3 text-primary" data-testid="profile-karma-total">{{ contributions.formatted_karma }}</span> Karma ·
                         <span class="badge text-bg-light border" data-testid="profile-primary-category">{{ contributions.primary_category|default:"No primary category" }}</span>
                     </p>
+                    <form method="post" action="{% url 'profile' %}" class="mb-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="privacy_form" value="1">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="show_on_experts" id="profile-show-on-experts"
+                                   data-testid="profile-show-on-experts" {% if show_on_experts %}checked{% endif %}>
+                            <label class="form-check-label" for="profile-show-on-experts">Show me on Experts</label>
+                            <div class="form-text">Karma still accrues when this is off.</div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" name="share_email" id="profile-share-email"
+                                   data-testid="profile-share-email" {% if share_email %}checked{% endif %}>
+                            <label class="form-check-label" for="profile-share-email">Share my email for Reach out</label>
+                            <div class="form-text">Reach out stays disabled for everyone when this is off.</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm" data-testid="profile-privacy-save"
+                                title="Save your Experts visibility and contact preferences">
+                            <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save
+                        </button>
+                    </form>
                     {% if contributions.summary %}
                     <p id="own-contribution-summary" class="text-break" data-testid="profile-contribution-summary">{{ contributions.summary }}</p>
                     <button type="button" class="btn btn-outline-secondary btn-sm"

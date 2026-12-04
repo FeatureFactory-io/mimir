@@ -20,11 +20,17 @@
     <span class="text-primary fw-semibold" data-testid="expert-karma-total">{{ person.formatted_karma }}</span>
     <span class="text-muted">Karma</span>
   </div>
-  {% if contact_person.contact %}
-  <div role="toolbar" aria-label="Expert contact">
+  <div class="d-flex flex-wrap gap-2" role="toolbar" aria-label="Expert actions">
+    <a class="btn btn-outline-primary" href="{% url 'expert_detail' person.username %}"
+       title="View public contribution evidence for {{ person.name }}"
+       data-testid="experts-view-profile-{{ person.username }}"><i class="fa-solid fa-user-graduate me-1" aria-hidden="true"></i>View profile</a>
+    <a class="btn btn-outline-primary" href="{{ recommend_href }}"
+       title="Recommend {{ person.name }} via your email client"
+       data-testid="experts-recommend-{{ person.username }}"><i class="fa-solid fa-share me-1" aria-hidden="true"></i>Recommend</a>
+    {% if contact_person.contact %}
     {% include "experts/_reach_out.html" with person=contact_person only %}
+    {% endif %}
   </div>
-  {% endif %}
 </header>
 
 <div class="row g-4">

@@ -17,12 +17,19 @@
   <a href="{% url 'register' %}" data-testid="experts-guest-register">Register</a>
 </div>
 {% endif %}
-<nav class="nav nav-pills flex-wrap mb-3 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
-  {% for category in categories %}
-  <a class="nav-link{% if category.current %} active{% endif %}" href="{{ category.url }}"
-     {% if category.current %}aria-current="page"{% endif %} data-testid="experts-category-{{ category.slug }}">{{ category.label }}</a>
-  {% endfor %}
-</nav>
+<div class="mb-3" data-testid="experts-category-tabs">
+  <label class="form-label hg-label-caps mb-1" for="experts-category-select">Category</label>
+  <select id="experts-category-select"
+          class="form-select form-select-sm bg-body-secondary border-0 rounded-2"
+          data-testid="experts-category-select"
+          aria-label="Filter by playbook category"
+          onchange="if (this.value) { window.location.href = this.value; }">
+    {% for option in category_options %}
+    <option value="{{ option.url }}" {% if option.current %}selected{% endif %}
+            data-testid="{{ option.test_id }}">{{ option.label }}</option>
+    {% endfor %}
+  </select>
+</div>
 <section data-testid="experts-leaderboard" aria-label="Ranked contributors">
   {% for person in people %}
   <article class="card hg-card experts-card mb-3" data-testid="experts-card-{{ person.username }}"
@@ -42,10 +49,13 @@
         <div class="h4 text-primary mb-0" data-testid="expert-card-karma">{{ person.formatted_karma }}</div>
         <div class="small text-muted">Karma</div>
       </div>
-      <div class="expert-card-actions d-flex flex-wrap gap-2" role="group" aria-label="Actions for {{ person.name }}">
-        <a class="btn btn-primary" href="{% url 'expert_detail' person.username %}"
+      <div class="expert-card-actions d-flex flex-wrap gap-2" role="toolbar" aria-label="Actions for {{ person.name }}">
+        <a class="btn btn-outline-primary" href="{% url 'expert_detail' person.username %}"
            title="View public contribution evidence for {{ person.name }}"
            data-testid="experts-view-profile-{{ person.username }}"><i class="fa-solid fa-user-graduate me-1" aria-hidden="true"></i>View profile</a>
+        <a class="btn btn-outline-primary" href="{{ person.recommend_href }}"
+           title="Recommend {{ person.name }} via your email client"
+           data-testid="experts-recommend-{{ person.username }}"><i class="fa-solid fa-share me-1" aria-hidden="true"></i>Recommend</a>
         {% include "experts/_reach_out.html" with person=person only %}
       </div>
     </div>

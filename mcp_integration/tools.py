@@ -3780,6 +3780,117 @@ async def manage_team_invite(
     return result
 
 
+async def list_experts(category: str = "development") -> list:
+    """
+    List every listed expert in a playbook category without the web five-person cap.
+
+    :param category: Canonical slug or ``all``. Example: "design"
+    :return: Expert summary dicts ordered by Karma descending.
+    """
+    from uuid import uuid4
+
+    from methodology.api.experts import _serialize_projection_row, _summaries_for
+    from methodology.services.experts_service import ExpertsService
+
+    correlation_id = str(uuid4())
+    logger.info(f"MCP Tool: list_experts category={category}")
+    await sync_to_async(get_current_user)()
+    projections = await sync_to_async(ExpertsService().list_listed_experts)(
+        category, correlation_id=correlation_id
+    )
+    summaries = await sync_to_async(_summaries_for)(projections)
+    payload = [
+        _serialize_projection_row(projection, summaries=summaries)
+        for projection in projections
+    ]
+    logger.info(f"MCP Tool: list_experts returned_count={len(payload)}")
+    return payload
+
+
+async def search_experts(query: str, category: str = "all") -> list:
+    """
+    Search listed experts by display name, username, or public summary.
+
+    :param query: Case-insensitive needle. Example: "accessibility"
+    :param category: Optional category slug or ``all``. Example: "design"
+    :return: Matching experts in Karma order.
+    """
+    from uuid import uuid4
+
+    from methodology.api.experts import _serialize_projection_row, _summaries_for
+    from methodology.services.experts_service import ExpertsService
+
+    correlation_id = str(uuid4())
+    logger.info(f"MCP Tool: search_experts query_len={len(query)} category={category}")
+    await sync_to_async(get_current_user)()
+    projections = await sync_to_async(ExpertsService().search_listed_experts)(
+        query, category=category, correlation_id=correlation_id
+    )
+    summaries = await sync_to_async(_summaries_for)(projections)
+    payload = [
+        _serialize_projection_row(projection, summaries=summaries)
+        for projection in projections
+    ]
+    logger.info(f"MCP Tool: search_experts returned_count={len(payload)}")
+    return payload
+
+
+async def get_expert(username: str) -> dict:
+    """
+    Load one public expert profile with Recommend mailto and optional email.
+
+    :param username: Account username. Example: "mrodriguez"
+    :return: Public expert dict; email only when sharing is enabled.
+    """
+    from uuid import uuid4
+
+    from django.urls import reverse
+
+    from methodology.api.experts import _json_safe_detail
+    from methodology.services.expert_recommend import build_expert_recommend_mailto
+    from methodology.services.expert_profile_preferences import read_privacy_preferences
+    from methodology.services.experts_service import ExpertsService
+
+    correlation_id = str(uuid4())
+    logger.info(f"MCP Tool: get_expert username={username}")
+    await sync_to_async(get_current_user)()
+    try:
+        detail = await sync_to_async(ExpertsService.public_detail)(
+            username, correlation_id=correlation_id
+        )
+    except LookupError as exc:
+        raise ValueError("Expert not found.") from exc
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    profile_path = reverse("expert_detail", kwargs={"username": detail["username"]})
+    profile_url = f"http://localhost{profile_path}"
+    payload = dict(detail)
+    payload["recommend_mailto"] = build_expert_recommend_mailto(
+        detail, profile_absolute_url=profile_url
+    )
+    _, share_email = await sync_to_async(read_privacy_preferences)(detail["subject_id"])
+    if share_email:
+        email = await sync_to_async(
+            lambda: get_user_model()
+            .objects.filter(pk=detail["subject_id"])
+            .values_list("email", flat=True)
+            .first()
+        )()
+        if isinstance(email, str) and email.strip():
+            try:
+                validate_email(email)
+            except ValidationError:
+                pass
+            else:
+                payload["email"] = email
+    books = payload.pop("public_playbooks", ())
+    payload["public_playbook_titles"] = tuple(book["title"] for book in books)
+    logger.info("MCP Tool: get_expert status=ok")
+    return _json_safe_detail(payload)
+
+
 def initialize_mcp():
     """
     Initialize and return the FastMCP instance.
@@ -3789,7 +3900,7 @@ def initialize_mcp():
 
     :returns: FastMCP instance ready to run
     """
-    logger.info("MCP: Initializing FastMCP server with 50 tools")
+    logger.info("MCP: Initializing FastMCP server with 53 tools")
 
     # Register playbook tools
     mcp.tool()(create_playbook)
@@ -3885,8 +3996,12 @@ def initialize_mcp():
     mcp.tool()(invite_to_team)
     mcp.tool()(manage_team_invite)
 
+    mcp.tool()(list_experts)
+    mcp.tool()(search_experts)
+    mcp.tool()(get_expert)
+
     logger.info(
-        "MCP: All tools registered (58 tools: 57 previous + revert_pip_to_draft)"
+        "MCP: All tools registered (61 tools including expert directory reads)"
     )
     return mcp
 

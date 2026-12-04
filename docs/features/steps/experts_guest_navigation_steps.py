@@ -281,9 +281,9 @@ def _assert_experts_destination(
     )
     _assert_development_cards(html)
     _assert_only_current(find_by_test_id(html, "app-sidebar"), "nav-experts")
-    _assert_only_current(
-        find_by_test_id(html, "experts-category-tabs"), "experts-category-development"
-    )
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert selected_category_test_id(html) == "experts-category-development"
 
 
 def _assert_development_cards(html: str) -> None:
@@ -320,8 +320,7 @@ def _certify_public_design_and_detail(
     :return: None. Example: public Maria evidence and private Nora rejection.
     :raises AssertionError: A declared public or denied read changes its boundary.
     """
-    tab = find_by_test_id(response.content, "experts-category-design")
-    design = client.get(dict(tab.attributes)["href"], follow=False)
+    design = client.get("/experts/?category=design", follow=False)
     _assert_public_response(design, private_values)
     assert_public_design_ranking(design.content.decode())
     link = find_by_test_id(design.content, "experts-view-profile-mrodriguez")

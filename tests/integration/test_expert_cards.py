@@ -122,7 +122,7 @@ def test_experts_card_with_missing_profile_shows_live_counts(
     assert all(
         f'"{mike._meta.db_table}"."email"' not in query["sql"] for query in queries
     )
-    assert (
-        b"mailto:" not in response.content
-        and mike.email.encode() not in response.content
-    )
+    from tests.support.experts_guest_contact import assert_guest_mailto_policy
+
+    assert_guest_mailto_policy(response.content.decode())
+    assert mike.email.encode() not in response.content

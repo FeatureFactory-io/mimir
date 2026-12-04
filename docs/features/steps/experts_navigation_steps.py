@@ -167,11 +167,12 @@ def category_is_current(context: Context, category: str) -> None:
     :return: None. Example: None.
     :raises AssertionError: If the category lacks aria-current="page".
     """
-    tabs = find_by_test_id(context.response.content, _CATEGORY_TABS_TEST_ID)
+    select = find_by_test_id(context.response.content, "experts-category-select")
     current = [
-        element_text(link)
-        for link in _walk_elements(tabs)
-        if link.name == "a" and ("aria-current", "page") in link.attributes
+        element_text(option)
+        for option in _walk_elements(select)
+        if option.name == "option"
+        and any(name == "selected" for name, _ in option.attributes)
     ]
     assert current == [category], f"Expected {category!r} as current, got {current!r}."
 
@@ -247,9 +248,11 @@ def experts_sidebar_is_current(context: Context, test_id: str) -> None:
     _s48_assert_current(
         find_by_test_id(response.content, "realm-nav-list"), "realm-nav-mimir"
     )
-    _s48_assert_current(
-        find_by_test_id(response.content, _CATEGORY_TABS_TEST_ID),
-        "experts-category-development",
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(response.content.decode())
+        == "experts-category-development"
     )
     assert _s48_state_fingerprint() == context.s48_state_before
     assert tuple(connection.run_on_commit) == context.s48_callbacks_before

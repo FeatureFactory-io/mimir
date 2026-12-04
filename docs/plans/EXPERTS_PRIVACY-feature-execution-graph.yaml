@@ -1,0 +1,22 @@
+feature_ref: EXPERTS-PRIVACY
+nodes:
+  - id: n0
+    name: recommend_and_mcp_specs
+  - id: n1
+    name: profile_flags
+  - id: n2
+    name: board_filter
+  - id: n3
+    name: hidden_email
+  - id: n8
+    name: recommend_mailto
+  - id: n9
+    name: expert_mcp
+  - id: n4
+    name: profile_and_list_ui
+  - id: n5
+    name: acceptance
+  - id: n6
+    name: browser
+  - id: n7
+    name: definition_of_done

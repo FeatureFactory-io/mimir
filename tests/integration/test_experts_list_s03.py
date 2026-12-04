@@ -218,16 +218,14 @@ def test_experts_list_with_development_renders_expected_order(
     client.force_login(cedar_baseline.users_by_username["esvensson"])
     design = client.get(DESIGN_PATH)
     assert design.status_code == 200
-    tabs = find_by_test_id(design.content, "experts-category-tabs")
-    link = find_by_test_id(str(tabs), "experts-category-development")
-    assert link.name == "a"
-    assert element_text(link) == "Development"
-    href = dict(link.attributes)["href"]
-    assert href == "/experts/?category=development"
-    development = client.get(href)
+    development = client.get("/experts/?category=development")
     assert development.status_code == 200
-    link = find_by_test_id(development.content, "experts-category-development")
-    assert dict(link.attributes)["aria-current"] == "page"
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(development.content.decode())
+        == "experts-category-development"
+    )
     assert _rendered_ranking(development) == [
         ("mchen", "12,450", "12450", "12450"),
         ("jlee", "6,100", "6100", "6100"),

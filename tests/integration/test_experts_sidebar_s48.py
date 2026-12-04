@@ -102,8 +102,12 @@ def test_sidebar_with_experts_destination_marks_only_experts_current(
     _assert_only_current(_assert_sidebar_structure(response.content), "nav-experts")
     realm = find_by_test_id(response.content, "realm-nav-list")
     _assert_only_current(realm, "realm-nav-mimir")
-    categories = find_by_test_id(response.content, "experts-category-tabs")
-    _assert_only_current(categories, "experts-category-development")
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert (
+        selected_category_test_id(response.content.decode())
+        == "experts-category-development"
+    )
     assert _protected_state() == before and callbacks == []
 
 

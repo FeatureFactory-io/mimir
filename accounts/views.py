@@ -32,6 +32,10 @@ from accounts.models import (
 )
 from accounts.services.email_service import EmailService
 from methodology.expert_views import _request_correlation_id
+from methodology.services.expert_profile_preferences import (
+    read_privacy_preferences,
+    save_privacy_preferences,
+)
 from methodology.models import (
     ExpertProfile,
     Playbook,
@@ -308,6 +312,7 @@ def custom_logout_view(request):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def profile_view(request: HttpRequest) -> HttpResponse:
     """Render the current user's account profile and contribution context.
 
@@ -315,6 +320,9 @@ def profile_view(request: HttpRequest) -> HttpResponse:
     :return: Account profile HTML. Example: HTTP 200 for the signed-in owner.
     """
     user = request.user
+    if request.method == "POST" and request.POST.get("privacy_form") == "1":
+        _save_profile_privacy_preferences(request)
+        return redirect(reverse("profile"))
     contributions = _profile_contribution_context(request)
     token, _ = Token.objects.get_or_create(user=user)
     playbooks, pips = _profile_playbooks_for(user), _profile_pips_for(user)
@@ -326,6 +334,7 @@ def profile_view(request: HttpRequest) -> HttpResponse:
         len(pips),
         team_memberships.count(),
     )
+    show_on_experts, share_email = read_privacy_preferences(user.pk)
     context = {
         "first_name": user.first_name,
         "last_name": user.last_name,
@@ -335,9 +344,28 @@ def profile_view(request: HttpRequest) -> HttpResponse:
         "playbooks": playbooks,
         "pips": pips,
         "team_memberships": team_memberships,
+        "show_on_experts": show_on_experts,
+        "share_email": share_email,
         **contributions,
     }
     return render(request, "accounts/profile.html", context)
+
+
+def _save_profile_privacy_preferences(request: HttpRequest) -> None:
+    """Persist Experts privacy checkboxes from the Karma card form.
+
+    :param request: Authenticated POST. Example: Maria saves board-off.
+    :return: None. Example: None.
+    :raises PermissionDenied: If the caller is not the profile owner.
+    """
+    show_on_experts = request.POST.get("show_on_experts") == "on"
+    share_email = request.POST.get("share_email") == "on"
+    save_privacy_preferences(
+        request.user,
+        show_on_experts=show_on_experts,
+        share_email=share_email,
+        request_id=_request_correlation_id(request),
+    )
 
 
 def _validate_profile_edit(first_name, last_name, email, current_user):

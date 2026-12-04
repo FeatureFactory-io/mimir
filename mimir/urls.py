@@ -41,6 +41,7 @@ from methodology import (
 from methodology import views as methodology_views
 from methodology.api.bug_report_views import BugReportSubmitView
 from methodology.api.consumption_views import ConsumptionReceiptView
+from methodology.api.experts import ExpertDirectoryViewSet
 from methodology.api.viewsets import ActivityViewSet, PlaybookViewSet, WorkflowViewSet
 from methodology.api.viewsets_resources import (
     AgentViewSet,
@@ -67,6 +68,7 @@ router.register(r"phases", PhaseViewSet, basename="api-phase")
 router.register(r"rules", RuleViewSet, basename="api-rule")
 router.register(r"pips", PIPViewSet, basename="api-pip")
 router.register(r"teams", TeamViewSet, basename="api-team")
+router.register(r"experts", ExpertDirectoryViewSet, basename="api-expert")
 
 urlpatterns = [
     path("health/", health_views.health_check, name="health_check"),

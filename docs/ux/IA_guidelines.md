@@ -1161,8 +1161,8 @@ only for layout or controlled truncation; derive colors from existing variables.
 | --- | --- | --- |
 | FOB-EXPERTS-LIST+FIND-1 | Full-width ranked cards | Existing page header; category pills; five vertically ordered cards; View profile and Reach out per card |
 | FOB-EXPERT-VIEW-1 | 8+4 read and context rail (§3.7) | Full public contribution body first; score-source breakdown and public released playbooks in rail; contact toolbar |
-| FOB-PROFILE-VIEW-1 | Existing account profile with contributions section | Existing account functions retained; Karma/source rows; four-line summary preview with accessible expansion |
-| FOB-EXPERTS-REACH-OUT-1 | Existing list/detail action cluster | Authenticated mailto; disabled guest button inside a keyboard-focusable explanatory wrapper |
+| FOB-PROFILE-VIEW-1 | Existing account profile with contributions section | Existing account functions retained; Karma/source rows; four-line summary preview with accessible expansion; Show me on Experts and Share my email, both checked by default |
+| FOB-EXPERTS-REACH-OUT-1 | Existing list/detail action cluster | Authenticated mailto; disabled guest button; disabled hidden-email button with no mailto |
 
 ### Exact display contract
 
@@ -1183,12 +1183,19 @@ only for layout or controlled truncation; derive colors from existing variables.
   exact text **You need to be logged in to reach out to the expert** through
   `aria-describedby`, pointer hover and keyboard focus. Keep Sign In/Register
   reachable. Never expose an account API token on a public expert screen.
+- Own profile adds `profile-show-on-experts` and `profile-share-email` on the
+  Karma card. Both default checked. Unchecking the first removes that person
+  from every Experts list and makes `/experts/<username>/` a 404. Karma on the
+  own profile continues. Unchecking the second keeps the card and profile, and
+  disables Reach out for every visitor with the exact text **Expert chose not
+  to share contact information.** That state has no `mailto` and no email
+  address in the HTML, and it replaces the guest sign-in explanation.
 - Empty Other uses **No experts in Other yet — release a playbook to be the
   first**. Empty evidence says **No public released playbooks to show**. The
   missing/non-expert route is 404, not a success-shaped empty profile.
 - Stable hooks include `experts-leaderboard`, `experts-category-tabs`,
   `experts-card-<username>`, `expert-contribution-summary`, `expert-karma-total`,
-  `profile-karma-card` and `profile-contribution-summary`. Interactive controls
+  `profile-karma-card`, `profile-contribution-summary`, `profile-show-on-experts` and `profile-share-email`. Interactive controls
   receive their own stable `data-testid` and accessible names.
 
 ### Target CSS viewports

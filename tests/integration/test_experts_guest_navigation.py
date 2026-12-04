@@ -124,7 +124,9 @@ def _assert_public_response(
     html = response.content.decode()
     assert_no_private_account_controls(html)
     surface = unescape(html).casefold() + repr(response.context).casefold()
-    assert "mailto:" not in surface
+    from tests.support.experts_guest_contact import assert_guest_mailto_policy
+
+    assert_guest_mailto_policy(surface)
     assert not any(value.casefold() in surface for value in private_values)
     for hook, route in (("login-link", "login"), ("register-link", "register")):
         link = find_by_test_id(html, hook)
@@ -214,9 +216,9 @@ def _assert_experts_destination(
     html = response.content.decode()
     assert_guest_auth_banner(html)
     _assert_only_current(find_by_test_id(html, "app-sidebar"), "nav-experts")
-    _assert_only_current(
-        find_by_test_id(html, "experts-category-tabs"), "experts-category-development"
-    )
+    from tests.support.experts_category_html import selected_category_test_id
+
+    assert selected_category_test_id(html) == "experts-category-development"
 
 
 def _certify_public_design_and_detail(
@@ -230,8 +232,7 @@ def _certify_public_design_and_detail(
     :return: None. Example: public Maria evidence and private Nora rejection.
     :raises AssertionError: A declared public or denied read changes its boundary.
     """
-    tab = find_by_test_id(response.content, "experts-category-design")
-    design = client.get(dict(tab.attributes)["href"], follow=False)
+    design = client.get("/experts/?category=design", follow=False)
     _assert_public_response(design, private_values)
     assert_public_design_ranking(design.content.decode())
     link = find_by_test_id(design.content, "experts-view-profile-mrodriguez")
