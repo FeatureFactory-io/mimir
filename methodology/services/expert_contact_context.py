@@ -15,8 +15,10 @@ from django.contrib.sessions.backends.base import SessionBase
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpRequest
+from django.db.models import BooleanField, OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 
-from methodology.services.expert_profile_preferences import load_share_email_by_username
+from methodology.models import ExpertProfile
 from methodology.services.experts_service import _CORRELATION_ID
 
 logger = logging.getLogger(__name__)
@@ -74,30 +76,31 @@ def build_expert_contact_context(
     authenticated = request.user.is_authenticated
     actor_id = request.user.pk if authenticated else "anonymous"
     logger.info(_ENTRY_LOG, actor_id, len(usernames), tag)
-    share_flags = load_share_email_by_username(tuple(usernames))
     contacts: dict[str, ExpertContactContext] = {}
-    hidden_count = 0
-    for username in usernames:
-        if not share_flags.get(username, True):
-            contacts[username] = ExpertContactContext(
-                username, "contact_hidden", None, _HIDDEN_EXPLANATION
-            )
-            hidden_count += 1
-    if hidden_count:
-        logger.info(_HIDDEN_LOG, hidden_count, tag)
-    remaining = tuple(username for username in usernames if username not in contacts)
     if not authenticated:
         logger.info(_GUEST_LOG, tag)
-        for username in remaining:
+        for username in usernames:
             contacts[username] = _guest_contact(username)
-    elif remaining:
-        emails = _load_target_emails(remaining, tag=tag)
-        for username in remaining:
-            contacts[username] = _contact_for_email(username, emails.get(username))
+    else:
+        records = _load_targets_with_share_flag(usernames, tag=tag)
+        hidden_count = 0
+        for username in usernames:
+            email, share_email = records.get(username, (None, True))
+            if not share_email:
+                contacts[username] = ExpertContactContext(
+                    username, "contact_hidden", None, _HIDDEN_EXPLANATION
+                )
+                hidden_count += 1
+            else:
+                contacts[username] = _contact_for_email(username, email)
+        if hidden_count:
+            logger.info(_HIDDEN_LOG, hidden_count, tag)
     available_count = sum(contact.state == "available" for contact in contacts.values())
     disabled_count = len(contacts) - available_count
-    if authenticated and disabled_count and hidden_count < disabled_count:
-        logger.info(_UNAVAILABLE_LOG, disabled_count - hidden_count, tag)
+    if authenticated and disabled_count:
+        unavailable = sum(contact.state == "unavailable" for contact in contacts.values())
+        if unavailable:
+            logger.info(_UNAVAILABLE_LOG, unavailable, tag)
     logger.info(_EXIT_LOG, available_count, disabled_count, tag)
     return MappingProxyType(contacts)
 
@@ -153,14 +156,14 @@ def _validated_usernames(expert_usernames: Sequence[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(expert_usernames))
 
 
-def _load_target_emails(
+def _load_targets_with_share_flag(
     expert_usernames: tuple[str, ...], *, tag: str
-) -> Mapping[str, str]:
-    """Read target mailboxes in one query after authenticated authorization.
+) -> Mapping[str, tuple[str | None, bool]]:
+    """Read mailboxes and share-email flags in one query.
 
     :param expert_usernames: Already eligible names. Example: ("mrodriguez",).
     :param tag: Safe log context. Example: "correlation_id=cedar-s14".
-    :return: Target mailbox mapping. Example: Maria's configured account mailbox.
+    :return: Target mailbox and share flag mapping keyed by username.
     :raises DatabaseError: If the target mailbox query fails.
     """
     logger.info(
@@ -169,11 +172,21 @@ def _load_target_emails(
         len(expert_usernames),
         tag,
     )
-    return dict(
+    share_flag = Subquery(
+        ExpertProfile.objects.filter(user_id=OuterRef("pk")).values("share_email")[:1]
+    )
+    rows = (
         get_user_model()
         .objects.filter(username__in=expert_usernames)
-        .values_list("username", "email")
+        .annotate(
+            share_email=Coalesce(share_flag, Value(True), output_field=BooleanField())
+        )
+        .values_list("username", "email", "share_email")
     )
+    return {
+        username: (email, bool(share_email))
+        for username, email, share_email in rows
+    }
 
 
 def _safe_mailto(email: str | None) -> str | None:

@@ -12,7 +12,8 @@ from typing import TypedDict
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Count, Sum
+from django.db.models import BooleanField, Count, OuterRef, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 
 from methodology.models import EventChannel, ExpertProfile, KarmaAward, Playbook
 from methodology.services.expert_text import (
@@ -25,7 +26,6 @@ from methodology.services.expert_text import (
 
 from methodology.services.expert_profile_preferences import (
     is_listed_on_experts,
-    load_listing_flags,
 )
 
 logger = logging.getLogger(__name__)
@@ -145,14 +145,16 @@ class ExpertsService:
         )
         user_ids = tuple(totals)
         releases = self._load_released_counts(user_ids)
-        identities = self._load_identities(user_ids)
+        identities, listing_flags = self._load_identities_with_listing(user_ids)
         counts = self._load_live_counts(user_ids)
         token = _LEADERBOARD_CORRELATION_ID.set(correlation_id)
         try:
             people = self._project_candidates(totals, releases, identities, counts)
         finally:
             _LEADERBOARD_CORRELATION_ID.reset(token)
-        listed_people, omitted = self._omit_unlisted(people, request_tag)
+        listed_people, omitted = self._omit_unlisted(
+            people, request_tag, listing_flags=listing_flags
+        )
         if category == LIST_CATEGORY_ALL:
             eligible_count = sum(
                 person.total_points > 0 for person in listed_people
@@ -342,6 +344,43 @@ class ExpertsService:
             for user_id, username, first, last in rows
         }
 
+    def _load_identities_with_listing(
+        self, user_ids: Sequence[int]
+    ) -> tuple[dict[int, tuple[str, str]], dict[int, bool]]:
+        """Bulk-load username/name and show-on-experts flag in one query.
+
+        :param user_ids: Candidate account IDs. Example: (42,).
+        :return: Identity pairs and listing flags keyed by account id.
+        :raises ValueError: For invalid account identifiers.
+        """
+        if any(type(user_id) is not int or user_id <= 0 for user_id in user_ids):
+            raise ValueError("Account IDs must be positive integers.")
+        profile_flag = Subquery(
+            ExpertProfile.objects.filter(user_id=OuterRef("pk")).values(
+                "show_on_experts"
+            )[:1]
+        )
+        rows = (
+            get_user_model()
+            .objects.filter(pk__in=user_ids)
+            .annotate(
+                show_on_experts=Coalesce(
+                    profile_flag, Value(True), output_field=BooleanField()
+                )
+            )
+            .values_list("pk", "username", "first_name", "last_name", "show_on_experts")
+        )
+        identities: dict[int, tuple[str, str]] = {}
+        listing_flags: dict[int, bool] = {}
+        for user_id, username, first, last, show_on_experts in rows:
+            identities[user_id] = (
+                username,
+                " ".join(part.strip() for part in (first, last) if part.strip())
+                or username,
+            )
+            listing_flags[user_id] = bool(show_on_experts)
+        return identities, listing_flags
+
     def _project_candidates(
         self,
         totals: Mapping[int, AwardTotals],
@@ -479,14 +518,17 @@ class ExpertsService:
         self._validate_query(category, correlation_id)
         totals = self._load_award_totals()
         user_ids = tuple(totals)
+        identities, listing_flags = self._load_identities_with_listing(user_ids)
         people = self._project_candidates(
             totals,
             self._load_released_counts(user_ids),
-            self._load_identities(user_ids),
+            identities,
             self._load_live_counts(user_ids),
         )
         listed_people, _ = self._omit_unlisted(
-            people, f"correlation_id={correlation_id}"
+            people,
+            f"correlation_id={correlation_id}",
+            listing_flags=listing_flags,
         )
         if category == LIST_CATEGORY_ALL:
             eligible = (
@@ -537,7 +579,11 @@ class ExpertsService:
         return tuple(person for person in candidates if matches(person))
 
     def _omit_unlisted(
-        self, people: Sequence[ExpertProjection], request_tag: str
+        self,
+        people: Sequence[ExpertProjection],
+        request_tag: str,
+        *,
+        listing_flags: Mapping[int, bool],
     ) -> tuple[tuple[ExpertProjection, ...], int]:
         """Drop contributors who turned off Show me on Experts.
 
@@ -545,10 +591,8 @@ class ExpertsService:
         :param request_tag: Safe log suffix. Example: "correlation_id=cedar-s03".
         :return: Listed people and omitted count. Example: ((person,), 1).
         """
-        user_ids = tuple(person.user_id for person in people)
-        flags = load_listing_flags(user_ids)
         listed = tuple(
-            person for person in people if flags.get(person.user_id, True)
+            person for person in people if listing_flags.get(person.user_id, True)
         )
         omitted = len(people) - len(listed)
         if omitted:
