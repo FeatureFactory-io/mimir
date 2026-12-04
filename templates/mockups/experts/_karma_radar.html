@@ -4,8 +4,9 @@
     {% if chart.empty %}
     <p class="text-muted mb-0">No karma in this breakdown yet</p>
     {% else %}
-    <div class="karma-radar-plot" role="img" aria-label="{{ title }}: {{ chart.summary }}">
+    <div class="karma-radar-plot" data-sides="{{ chart.has_sides|yesno:'true,false' }}" role="img" aria-label="{{ title }}: {{ chart.summary }}">
       <svg viewBox="0 0 100 100" class="karma-radar-svg" focusable="false" aria-hidden="true">
+        <circle cx="50" cy="50" r="{{ chart.radius }}" class="karma-radar-disk"></circle>
         {% for ring in chart.rings %}
         <circle cx="50" cy="50" r="{{ ring }}" class="karma-radar-ring"></circle>
         {% endfor %}
@@ -21,12 +22,10 @@
         {% endfor %}
       </svg>
       {% for spoke in chart.spokes %}
-      <p class="karma-radar-label" data-place="{{ spoke.place }}">
-        <span class="karma-radar-name">{{ spoke.label }}</span>
-        <span class="karma-radar-value">{{ spoke.points }}</span>
-      </p>
+      <p class="karma-radar-label" data-place="{{ spoke.place }}">{{ spoke.points }}</p>
       {% endfor %}
     </div>
+    <p class="karma-radar-key">{% for spoke in chart.spokes %}<span>{{ spoke.label }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
     {% endif %}
   </div>
 </figure>

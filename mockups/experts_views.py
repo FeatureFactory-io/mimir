@@ -27,8 +27,9 @@ SOURCE_LABELS = {
     "Learning": "Learning",
 }
 _RADAR_CENTER = 50.0
-_RADAR_RADIUS = 26.0
+_RADAR_RADIUS = 32.0
 _RADAR_RINGS = (0.25, 0.5, 0.75, 1.0)
+_RADAR_FLOOR = 0.34
 
 
 def _data() -> dict:
@@ -84,8 +85,22 @@ def _radar_chart(rows: list[dict]) -> dict:
         "rings": [f"{_RADAR_RADIUS * step:.2f}" for step in _RADAR_RINGS],
         "axes": [_radar_axis(index, len(rows)) for index in range(len(rows))],
         "summary": summary or "No karma in this breakdown",
+        "radius": f"{_RADAR_RADIUS:.2f}",
+        "has_sides": any(spoke["place"] in {"left", "right"} for spoke in spokes),
         "empty": not rows,
     }
+
+
+def _radar_scale(amount: int, peak: int) -> float:
+    """Keep smaller spokes apart while the largest still meets the outer ring.
+
+    :param amount: Spoke amount. Example: 400
+    :param peak: Largest amount on this chart. Example: 10000
+    :return: Radius fraction from 0 to 1. Example: 0.37
+    """
+    if peak <= 0 or amount <= 0:
+        return 0.0
+    return _RADAR_FLOOR + (1.0 - _RADAR_FLOOR) * (amount / peak)
 
 
 def _radar_amount(points: str) -> int:
@@ -108,7 +123,7 @@ def _radar_spoke(index: int, count: int, row: dict, amount: int, peak: int) -> d
     :return: Spoke geometry. Example: {"label": "Design", "place": "top", "point": "50.00,24.00"}
     """
     angle = _radar_angle(index, count)
-    scale = (amount / peak) if peak else 0.0
+    scale = _radar_scale(amount, peak)
     x = _RADAR_CENTER + math.cos(angle) * _RADAR_RADIUS * scale
     y = _RADAR_CENTER + math.sin(angle) * _RADAR_RADIUS * scale
     return {
