@@ -10,6 +10,7 @@ from django.utils.html import escape
 
 from methodology.models import AgentInteraction, ExpertProfile, KarmaAward, Playbook
 from tests.support.experts_data import CedarDataset
+from tests.support.experts_guest_contact import assert_guest_mailto_policy
 from tests.support.experts_html import element_text, find_by_test_id
 from tests.support.experts_logs import capture_experts_logs
 from tests.support.log_story import assert_log_story
@@ -59,10 +60,7 @@ def test_public_detail_with_guest_returns_same_public_identity_and_summary(
     maria = cedar_dataset.users_by_username["mrodriguez"]
     assert "email" not in response.context["person"]
     assert maria.email.encode() not in response.content
-    from tests.support.experts_guest_contact import assert_guest_mailto_policy
-
     assert_guest_mailto_policy(response.content.decode())
-    find_by_test_id(response.content, "experts-recommend-mrodriguez")
 
 
 def test_public_detail_with_html_summary_escapes_untrusted_markup(
@@ -117,6 +115,23 @@ def _assert_maria_identity_and_summary(
     paragraph = find_by_test_id(response.content, "expert-contribution-summary")
     assert paragraph.name == "p"
     assert paragraph.children == [stored]
+    _assert_detail_header_omits_view_profile(response, maria.username)
+
+
+def _assert_detail_header_omits_view_profile(
+    response: HttpResponse, username: str
+) -> None:
+    """Require Recommend and Reach out only; View profile belongs on list cards.
+
+    :param response: Rendered public detail. Example: GET /experts/mrodriguez/.
+    :param username: Expert username. Example: "mrodriguez".
+    :return: None after the redundant self-link is absent and Recommend remains.
+    :raises AssertionError: If View profile appears or Recommend is missing.
+    """
+    profile_test_id = f"experts-view-profile-{username}"
+    with pytest.raises(AssertionError, match=profile_test_id):
+        find_by_test_id(response.content, profile_test_id)
+    find_by_test_id(response.content, f"experts-recommend-{username}")
 
 
 @pytest.mark.parametrize("username", ["no-such-cedar-user", "nberg"])

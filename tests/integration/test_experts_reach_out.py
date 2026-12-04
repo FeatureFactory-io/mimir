@@ -14,6 +14,7 @@ from pytest import LogCaptureFixture
 
 from methodology.services.expert_contact_context import build_expert_contact_context
 from tests.support.experts_data import CEDAR_PASSWORD, CedarDataset
+from tests.support.experts_guest_contact import assert_guest_mailto_policy
 from tests.support.experts_html import element_text, find_by_test_id
 from tests.support.experts_logs import capture_experts_logs
 from tests.support.log_story import assert_log_story
@@ -81,18 +82,25 @@ def test_reach_out_with_guest_request_excludes_email_on_both_surfaces(
     assert listing.status_code == detail.status_code == 200
 
     for response in (listing, detail):
-        document = unescape(response.content.decode()).lower()
+        document = unescape(response.content.decode())
+        assert_guest_mailto_policy(document)
+        lowered = document.lower()
+        assert all(
+            account.email.lower() not in lowered
+            for account in cedar_dataset.users_by_username.values()
+            if account.email
+        )
         context = repr(response.context).lower()
-        for rendered in (document, context):
-            assert "mailto:" not in rendered
-            assert all(
-                account.email.lower() not in rendered
-                for account in cedar_dataset.users_by_username.values()
-                if account.email
-            )
+        assert all(
+            account.email.lower() not in context
+            for account in cedar_dataset.users_by_username.values()
+            if account.email
+        )
 
     card = find_by_test_id(listing.content, _MARIA_CARD)
     find_by_test_id(str(card), "experts-view-profile-mrodriguez")
+    with pytest.raises(AssertionError, match="experts-view-profile-mrodriguez"):
+        find_by_test_id(detail.content, "experts-view-profile-mrodriguez")
     assert element_text(find_by_test_id(detail.content, "expert-name")) == (
         "Maria Rodriguez"
     )
@@ -124,7 +132,7 @@ def test_reach_out_with_authenticated_unusable_email_renders_disabled_action(
     card = find_by_test_id(listing.content, _MARIA_CARD)
     for surface in (str(card), detail.content.decode()):
         document = unescape(surface)
-        assert "mailto:" not in document
+        assert_guest_mailto_policy(document)
         assert maria.email not in document
         assert _SIGN_IN not in document
         _assert_disabled_contact(surface, "unavailable", _UNAVAILABLE)
