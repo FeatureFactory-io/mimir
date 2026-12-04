@@ -45,7 +45,7 @@
       <div class="expert-card-actions d-flex flex-wrap gap-2" role="group" aria-label="Actions for {{ person.name }}">
         <a class="btn btn-primary" href="{% url 'expert_detail' person.username %}"
            title="View public contribution evidence for {{ person.name }}"
-           data-testid="experts-view-profile-{{ person.username }}"><i class="fa-solid fa-user me-1" aria-hidden="true"></i>View profile</a>
+           data-testid="experts-view-profile-{{ person.username }}"><i class="fa-solid fa-user-graduate me-1" aria-hidden="true"></i>View profile</a>
         {% include "experts/_reach_out.html" with person=person only %}
       </div>
     </div>
