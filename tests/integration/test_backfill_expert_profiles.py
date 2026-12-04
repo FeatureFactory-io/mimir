@@ -1,0 +1,332 @@
+"""Integration coverage for the one-off expert profile backfill command."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from io import StringIO
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import override_settings
+
+from methodology.models import (
+    Activity,
+    ExpertProfile,
+    KarmaAward,
+    PipChange,
+    Playbook,
+    PlaybookVersion,
+    ProcessImprovementProposal,
+    Workflow,
+    VersionSource,
+)
+from tests.support.scripted_llm import ScriptedLLM
+
+pytestmark = pytest.mark.django_db
+
+_PARAGRAPH = "Nora maintains the workshop starter."
+
+
+def _author(username: str):
+    """Create one named contributor.
+
+    :param username: Account name. Example: "backfill_release".
+    :return: Persisted user. Example: User(username="backfill_release").
+    """
+    return get_user_model().objects.create_user(
+        username=username, password="backfill-test-pass"
+    )
+
+
+def _released_playbook(author, *, name: str, snapshot_category: str) -> Playbook:
+    """Create a released playbook and its v1.0 publication receipt.
+
+    :param author: Playbook author. Example: nora.
+    :param name: Unique playbook name. Example: "Workshop starter".
+    :param snapshot_category: Category stored on the receipt. Example: "product".
+    :return: Released playbook. Example: Playbook(status="released").
+    """
+    playbook = Playbook.objects.create(
+        name=name,
+        description="Released before the expert ledger existed.",
+        category="product",
+        visibility="private",
+        status="released",
+        version=Decimal("1.0"),
+        author=author,
+    )
+    PlaybookVersion.objects.create(
+        playbook=playbook,
+        version_number=Decimal("1.0"),
+        snapshot_data={
+            "category": snapshot_category,
+            "before_release": {"status": "draft"},
+        },
+        change_summary="Initial release",
+        is_major=True,
+        source=VersionSource.RELEASE,
+        created_by=author,
+    )
+    return playbook
+
+
+def _accepted_changes(author) -> tuple[PipChange, PipChange]:
+    """Create one accepted ADD Activity and one accepted ALTER.
+
+    :param author: PIP creator and playbook author. Example: nora.
+    :return: ADD then ALTER changes. Example: (add_change, alter_change).
+    """
+    playbook = Playbook.objects.create(
+        name=f"Accepted changes {author.username}",
+        description="Released playbook with historical accepted changes.",
+        category="design",
+        visibility="private",
+        status="released",
+        version=Decimal("2.0"),
+        author=author,
+    )
+    workflow = Workflow.objects.create(
+        name="Delivery",
+        description="Deliver the change.",
+        playbook=playbook,
+        order=1,
+    )
+    activity = Activity.objects.create(
+        workflow=workflow,
+        name="Review the draft",
+        guidance="Read the draft.",
+        order=1,
+    )
+    pip = ProcessImprovementProposal.objects.create(
+        playbook=playbook,
+        title="Record accepted changes",
+        summary="Historical acceptance.",
+        status=ProcessImprovementProposal.STATUS_ACCEPTED,
+        created_by=author,
+    )
+    add = PipChange.objects.create(
+        pip=pip,
+        change_type=PipChange.CHANGE_ADD,
+        entity_type=PipChange.ENTITY_ACTIVITY,
+        order=1,
+        name="Confirm access",
+        content="Confirm access needs.",
+        admin_decision=PipChange.ADMIN_ACCEPT,
+    )
+    alter = PipChange.objects.create(
+        pip=pip,
+        change_type=PipChange.CHANGE_ALTER,
+        entity_type=PipChange.ENTITY_ACTIVITY,
+        order=2,
+        name="Review the draft",
+        content="Read the revised draft.",
+        target_id=activity.pk,
+        admin_decision=PipChange.ADMIN_ACCEPT,
+    )
+    receipt = PlaybookVersion.objects.create(
+        playbook=playbook,
+        pip=pip,
+        version_number=Decimal("2.0"),
+        snapshot_data={
+            "pip_id": pip.pk,
+            "playbook_name": playbook.name,
+            "version_before": "1.0",
+            "version_after": "2.0",
+            "accepted_change_ids": [add.pk, alter.pk],
+            "category": "design",
+        },
+        change_summary="Accepted historical changes",
+        is_major=True,
+        source=VersionSource.PIP_SOURCE,
+        created_by=author,
+    )
+    pip.decided_at = receipt.created_at
+    pip.save(update_fields=["decided_at"])
+    return add, alter
+
+
+def _run(**kwargs) -> str:
+    """Run the backfill command and return its stdout.
+
+    :param kwargs: call_command options. Example: usernames="nora".
+    :return: Captured stdout. Example: "nora released_playbooks=1 ...".
+    """
+    stdout = StringIO()
+    call_command("backfill_expert_profiles", stdout=stdout, **kwargs)
+    return stdout.getvalue()
+
+
+def test_backfill_expert_profiles_dry_run_writes_nothing() -> None:
+    """A default run reports the first-release award and inserts no rows.
+
+    :return: None. Example: None.
+    :raises AssertionError: If the dry-run writes karma or a profile.
+    """
+    author = _author("backfill_dry_run")
+    playbook = _released_playbook(
+        author, name="Dry-run workshop", snapshot_category="product"
+    )
+
+    output = _run(usernames=author.username)
+
+    assert f"{author.username} released_playbooks=1" in output
+    assert "accepted_major=0 accepted_minor=0" in output
+    assert "points_to_create=5000 points_present=0 summary=no" in output
+    assert not KarmaAward.objects.filter(
+        event_identity=f"first_release:{playbook.pk}"
+    ).exists()
+    assert not ExpertProfile.objects.filter(user=author).exists()
+
+
+def test_backfill_expert_profiles_apply_creates_one_first_release_award() -> None:
+    """Apply creates the 5000-point release award and an empty profile.
+
+    :return: None. Example: None.
+    :raises AssertionError: If the award, profile, or point total differs.
+    """
+    author = _author("backfill_release")
+    playbook = _released_playbook(
+        author, name="Released workshop", snapshot_category="product"
+    )
+
+    _run(usernames=author.username, apply=True)
+
+    award = KarmaAward.objects.get(recipient=author)
+    assert award.event_identity == f"first_release:{playbook.pk}"
+    assert award.points == 5000
+    assert award.source_kind == KarmaAward.SourceKind.RELEASE
+    assert award.category == "product"
+    profile = ExpertProfile.objects.get(user=author)
+    assert profile.summary_status == ExpertProfile.SummaryStatus.NEVER
+    assert profile.contribution_summary == ""
+    assert profile.summary_error_code == ""
+    assert not KarmaAward.objects.filter(
+        recipient=author, source_kind__in=("consumption", "learning")
+    ).exists()
+
+
+def test_backfill_expert_profiles_second_apply_does_not_add_another_award() -> None:
+    """A second apply keeps the original first-release row.
+
+    :return: None. Example: None.
+    :raises AssertionError: If a second award or profile is inserted.
+    """
+    author = _author("backfill_replay")
+    playbook = _released_playbook(
+        author, name="Replay workshop", snapshot_category="product"
+    )
+
+    _run(usernames=author.username, apply=True)
+    second = _run(usernames=author.username, apply=True)
+
+    assert "points_to_create=0 points_present=5000" in second
+    assert (
+        KarmaAward.objects.filter(
+            event_identity=f"first_release:{playbook.pk}"
+        ).count()
+        == 1
+    )
+    assert ExpertProfile.objects.filter(user=author).count() == 1
+
+
+def test_backfill_expert_profiles_apply_skips_blank_category_release() -> None:
+    """A legacy receipt with a blank category does not invent a product award.
+
+    :return: None. Example: None.
+    :raises AssertionError: If a release award is created from the current category.
+    """
+    author = _author("backfill_blank")
+    playbook = _released_playbook(
+        author, name="Blank category workshop", snapshot_category=""
+    )
+
+    _run(usernames=author.username, apply=True)
+
+    assert not KarmaAward.objects.filter(playbook_id_snapshot=playbook.pk).exists()
+    assert playbook.category == "product"
+
+
+def test_backfill_expert_profiles_apply_awards_accepted_add_and_alter() -> None:
+    """Accepted ADD Activity is 500 and accepted ALTER is 100, once each.
+
+    :return: None. Example: None.
+    :raises AssertionError: If identities, points, or consumption rows differ.
+    """
+    author = _author("backfill_changes")
+    add, alter = _accepted_changes(author)
+
+    _run(usernames=author.username, apply=True)
+
+    awards = {
+        award.event_identity: award
+        for award in KarmaAward.objects.filter(recipient=author)
+    }
+    assert set(awards) == {
+        f"accepted_change:{add.pk}",
+        f"accepted_change:{alter.pk}",
+    }
+    assert (awards[f"accepted_change:{add.pk}"].source_kind, awards[f"accepted_change:{add.pk}"].points) == (
+        KarmaAward.SourceKind.MAJOR,
+        500,
+    )
+    assert (
+        awards[f"accepted_change:{alter.pk}"].source_kind,
+        awards[f"accepted_change:{alter.pk}"].points,
+    ) == (KarmaAward.SourceKind.MINOR, 100)
+    assert awards[f"accepted_change:{add.pk}"].category == "design"
+    assert not KarmaAward.objects.filter(
+        recipient=author,
+        source_kind__in=(
+            KarmaAward.SourceKind.CONSUMPTION,
+            KarmaAward.SourceKind.LEARNING,
+        ),
+    ).exists()
+
+
+def test_backfill_expert_profiles_summaries_without_provider_writes_nothing() -> None:
+    """Missing Anthropic and override settings abort before any ledger write.
+
+    :return: None. Example: None.
+    :raises AssertionError: If the command writes or returns success.
+    """
+    author = _author("backfill_no_port")
+    playbook = _released_playbook(
+        author, name="No-port workshop", snapshot_category="product"
+    )
+
+    with (
+        override_settings(CONTRIBUTION_SUMMARY_LLM=None, GALDR_USE_ANTHROPIC=False),
+        pytest.raises(CommandError, match="Anthropic key or contribution summary override"),
+    ):
+        _run(usernames=author.username, apply=True, summaries=True)
+
+    assert not KarmaAward.objects.filter(
+        event_identity=f"first_release:{playbook.pk}"
+    ).exists()
+    assert not ExpertProfile.objects.filter(user=author).exists()
+
+
+def test_backfill_expert_profiles_summaries_with_scripted_port_stores_paragraph() -> None:
+    """A scripted port stores the validated paragraph and success status.
+
+    :return: None. Example: None.
+    :raises AssertionError: If the stored prose, status, or correlation differs.
+    """
+    author = _author("backfill_summary")
+    llm = ScriptedLLM([_PARAGRAPH])
+
+    with override_settings(CONTRIBUTION_SUMMARY_LLM=llm, GALDR_USE_ANTHROPIC=False):
+        _run(usernames=author.username, apply=True, summaries=True)
+
+    profile = ExpertProfile.objects.get(user=author)
+    assert profile.contribution_summary == _PARAGRAPH
+    assert profile.summary_status == ExpertProfile.SummaryStatus.SUCCESS
+    assert profile.summary_error_code == ""
+    assert profile.last_summary_correlation_id == f"backfill-{author.username}"
+    assert profile.summary_updated_at is not None
+    assert llm.calls
+    assert not KarmaAward.objects.filter(
+        recipient=author, source_kind__in=("consumption", "learning")
+    ).exists()

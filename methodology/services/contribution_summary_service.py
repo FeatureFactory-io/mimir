@@ -41,6 +41,7 @@ from methodology.services.public_contribution_evidence import (
 logger = logging.getLogger(__name__)
 
 _REFRESH = "ContributionSummaryService.refresh_for_submission"
+_SUBJECT_REFRESH = "ContributionSummaryService.refresh_for_subject"
 _WORKFLOW = "contribution_summary"
 _UNKNOWN_MODEL = "unknown"
 _MILLISECONDS_PER_SECOND = 1000
@@ -157,6 +158,127 @@ class ContributionSummaryService:
         return self._store_completed(
             subject_id, pip_id, correlation_id, completed, started_at
         )
+
+    def refresh_for_subject(
+        self, subject_id: int, correlation_id: str
+    ) -> SummaryRefreshResult:
+        """Refresh public prose for an account without a processing proposal.
+
+        Reuse the public evidence boundary, prompt, and validator. Successful
+        storage uses the same profile fields as a submission success. A
+        boundary failure keeps the last good paragraph and records failure
+        metadata. This path does not create a proposal or award Karma.
+
+        :param subject_id: Existing account ID. Example: 42.
+        :param correlation_id: Safe run ID. Example: "backfill-nora".
+        :return: Safe outcome. Example: SummaryRefreshResult("success", True, None, "backfill-nora").
+        :raises ValueError: For a malformed subject ID or correlation ID.
+        """
+        self._validate_subject_correlation(subject_id, correlation_id)
+        logger.info(
+            "%s | entry | subject_id=%s model=%s correlation_id=%s",
+            _SUBJECT_REFRESH,
+            subject_id,
+            self._llm.model_id,
+            correlation_id,
+        )
+        try:
+            completed = self._boundary.complete(
+                subject_id, llm=self._llm, correlation_id=correlation_id
+            )
+        except SummaryBoundaryError as error:
+            return self._store_subject_failure(subject_id, correlation_id, error.code)
+        return self._store_subject_success(subject_id, correlation_id, completed.text)
+
+    def _store_subject_success(
+        self, subject_id: int, correlation_id: str, text: str
+    ) -> SummaryRefreshResult:
+        """Store a validated paragraph on the subject's expert profile.
+
+        :param subject_id: Profile owner. Example: 42.
+        :param correlation_id: Safe run ID. Example: "backfill-nora".
+        :param text: Validated public paragraph. Example: "Nora maintains the workshop starter."
+        :return: Success result without an interaction row. Example: SummaryRefreshResult("success", True, None, "backfill-nora").
+        :raises DatabaseError: When the profile save fails.
+        """
+        with transaction.atomic():
+            profile = self._lock_profile(subject_id)
+            self._write_success_profile(profile, text, correlation_id, timezone.now())
+        logger.info(
+            "%s | exit | outcome=success summary_updated=true karma_awarded=0 correlation_id=%s",
+            _SUBJECT_REFRESH,
+            correlation_id,
+        )
+        return SummaryRefreshResult("success", True, None, correlation_id)
+
+    def _store_subject_failure(
+        self, subject_id: int, correlation_id: str, code: str
+    ) -> SummaryRefreshResult:
+        """Record failure metadata and keep the last good paragraph.
+
+        :param subject_id: Profile owner. Example: 42.
+        :param correlation_id: Safe run ID. Example: "backfill-nora".
+        :param code: Sanitized boundary reason. Example: "provider_failed".
+        :return: Failure result. Example: SummaryRefreshResult("failure", False, None, "backfill-nora").
+        """
+        logger.info(
+            "%s | error | outcome=failure reason_code=%s correlation_id=%s",
+            _SUBJECT_REFRESH,
+            code,
+            correlation_id,
+        )
+        try:
+            retained = self._write_subject_failure(subject_id, correlation_id, code)
+        except DatabaseError, ValidationError:
+            logger.error(
+                "%s | error | reason_code=storage_failed correlation_id=%s",
+                _SUBJECT_REFRESH,
+                correlation_id,
+            )
+            return SummaryRefreshResult("failure", False, None, correlation_id)
+        logger.info(
+            "%s | branch | last_good_retained=%s karma_awarded=0 correlation_id=%s",
+            _SUBJECT_REFRESH,
+            str(retained).lower(),
+            correlation_id,
+        )
+        return SummaryRefreshResult("failure", False, None, correlation_id)
+
+    def _write_subject_failure(
+        self, subject_id: int, correlation_id: str, code: str
+    ) -> bool:
+        """Lock the profile and store failure metadata only.
+
+        :param subject_id: Profile owner. Example: 42.
+        :param correlation_id: Safe run ID. Example: "backfill-nora".
+        :param code: Sanitized boundary reason. Example: "provider_failed".
+        :return: Whether a previous paragraph was kept. Example: False.
+        :raises DatabaseError: When the metadata save fails.
+        """
+        with transaction.atomic():
+            profile = self._lock_profile(subject_id)
+            retained = bool(profile.contribution_summary.strip())
+            self._write_failure_profile(profile, code, correlation_id)
+        return retained
+
+    @staticmethod
+    def _validate_subject_correlation(subject_id: int, correlation_id: str) -> None:
+        """Reject an unsafe subject refresh before calling the provider.
+
+        :param subject_id: Account ID. Example: 42.
+        :param correlation_id: Safe run ID. Example: "backfill-nora".
+        :return: None. Example: None for a valid pair.
+        :raises ValueError: For a boolean, nonpositive ID, or unsafe correlation ID.
+        """
+        if type(subject_id) is not int or not 0 < subject_id <= _MAX_DATABASE_ID:
+            raise ValueError("A positive subject ID is required.")
+        if (
+            not isinstance(correlation_id, str)
+            or not _CORRELATION_ID.fullmatch(correlation_id)
+            or _SENSITIVE_TEXT.search(correlation_id)
+            or _CREDENTIAL.search(correlation_id)
+        ):
+            raise ValueError("A safe processing correlation ID is required.")
 
     @staticmethod
     def _validate_identifiers(pip_id: int, correlation_id: str) -> None:
