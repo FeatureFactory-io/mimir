@@ -366,7 +366,7 @@ def _assert_private_markers_absent(
     for hook in _ACCOUNT_HOOKS:
         _assert_omitted(document, hook, "account control")
     if not allow_contact:
-        _assert_omitted(document, "mailto:", "contact link")
+        _assert_omitted(document.replace("mailto:?", ""), "mailto:", "contact link")
         for user in dataset.users_by_username.values():
             if user.email:
                 _assert_omitted(document, user.email, "account email")

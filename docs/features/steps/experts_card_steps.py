@@ -126,7 +126,7 @@ def card_claims(context: Context) -> None:
     hint = element_text(find_by_test_id(str(card), f"experts-card-hint-{username}"))
     assert hint.endswith(_CONVERSATION_CAVEAT), "The approved caveat must remain."
     assert element_text(card) == (
-        f"2 MR Maria Rodriguez Design {hint} 8,200 Karma View profile Reach out "
+        f"2 MR Maria Rodriguez Design {hint} 8,200 Karma View profile Recommend Reach out "
         f"{_REACH_OUT_EXPLANATION}"
     ), "The card adds copy outside the approved evidence and action labels."
 

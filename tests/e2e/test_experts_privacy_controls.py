@@ -6,11 +6,12 @@ import re
 
 import pytest
 from django.urls import reverse
+from e2e_helpers import login
 from playwright.sync_api import Page, expect
 
 from tests.support.experts_data import CEDAR_PASSWORD, CedarDataset
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
 
 def test_maria_board_off_yields_404_for_elena(
@@ -22,17 +23,12 @@ def test_maria_board_off_yields_404_for_elena(
     maria = cedar_dataset.users_by_username["mrodriguez"]
     elena = cedar_dataset.users_by_username["esvensson"]
     base = live_server_url.rstrip("/")
-    page.goto(f"{base}{reverse('login')}")
-    page.fill('input[name="username"]', maria.username)
-    page.fill('input[name="password"]', CEDAR_PASSWORD)
-    page.click('button[type="submit"]')
+    login(page, live_server_url, maria.username, CEDAR_PASSWORD)
     page.goto(f"{base}{reverse('profile')}")
     page.uncheck('[data-testid="profile-show-on-experts"]')
     page.click('[data-testid="profile-privacy-save"]')
-    page.goto(f"{base}{reverse('login')}")
-    page.fill('input[name="username"]', elena.username)
-    page.fill('input[name="password"]', CEDAR_PASSWORD)
-    page.click('button[type="submit"]')
+    page.context.clear_cookies()
+    login(page, live_server_url, elena.username, CEDAR_PASSWORD)
     page.goto(f"{base}{reverse('experts_list')}?category=design")
     expect(page.get_by_test_id("experts-card-mrodriguez")).to_have_count(0)
     page.goto(f"{base}{reverse('expert_detail', kwargs={'username': 'mrodriguez'})}")
@@ -48,17 +44,12 @@ def test_maria_email_off_disables_reach_out_but_recommend_works(
     maria = cedar_dataset.users_by_username["mrodriguez"]
     elena = cedar_dataset.users_by_username["esvensson"]
     base = live_server_url.rstrip("/")
-    page.goto(f"{base}{reverse('login')}")
-    page.fill('input[name="username"]', maria.username)
-    page.fill('input[name="password"]', CEDAR_PASSWORD)
-    page.click('button[type="submit"]')
+    login(page, live_server_url, maria.username, CEDAR_PASSWORD)
     page.goto(f"{base}{reverse('profile')}")
     page.uncheck('[data-testid="profile-share-email"]')
     page.click('[data-testid="profile-privacy-save"]')
-    page.goto(f"{base}{reverse('login')}")
-    page.fill('input[name="username"]', elena.username)
-    page.fill('input[name="password"]', CEDAR_PASSWORD)
-    page.click('button[type="submit"]')
+    page.context.clear_cookies()
+    login(page, live_server_url, elena.username, CEDAR_PASSWORD)
     page.goto(f"{base}{reverse('experts_list')}?category=design")
     recommend = page.get_by_test_id("experts-recommend-mrodriguez")
     expect(recommend).to_have_attribute("href", re.compile(r"^mailto:\?"))

@@ -16,6 +16,7 @@ _MARIA_ACTION = f"experts-reach-out-{_MARIA_USERNAME}"
 
 
 @when("she inspects Maria's Reach out action on list and public detail")
+@when("Elena inspects Maria's Reach out action on list and public detail")
 def inspect_maria_contact_actions(context: Context) -> None:
     """Read real production HTML for both contact surfaces.
 
@@ -30,9 +31,31 @@ def inspect_maria_contact_actions(context: Context) -> None:
 
     card = find_by_test_id(listing.content, _MARIA_CARD)
     context.maria_contact_actions = (
-        ("Design list", find_by_test_id(str(card), _MARIA_ACTION)),
-        ("public detail", find_by_test_id(detail.content, _MARIA_ACTION)),
+        ("Design list", _reach_out_control(str(card))),
+        ("public detail", _reach_out_control(detail.content)),
     )
+    context.privacy_pages = [
+        listing.content.decode(),
+        detail.content.decode(),
+    ]
+
+
+def _reach_out_control(html: str):
+    """Return Maria's enabled or disabled Reach out control.
+
+    :param html: List card or detail HTML. Example: Design card markup.
+    :return: The single Reach out element. Example: a disabled button.
+    :raises AssertionError: If neither control is present.
+    """
+    for test_id in (
+        f"experts-reach-out-{_MARIA_USERNAME}",
+        f"experts-reach-out-disabled-{_MARIA_USERNAME}",
+    ):
+        try:
+            return find_by_test_id(html, test_id)
+        except AssertionError:
+            continue
+    raise AssertionError("Maria's Reach out control was not rendered.")
 
 
 @then('both destinations are "{destination}"')

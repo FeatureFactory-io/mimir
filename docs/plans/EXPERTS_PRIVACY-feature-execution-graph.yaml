@@ -1,22 +1,219 @@
-feature_ref: EXPERTS-PRIVACY
-nodes:
-  - id: n0
-    name: recommend_and_mcp_specs
-  - id: n1
-    name: profile_flags
-  - id: n2
-    name: board_filter
-  - id: n3
-    name: hidden_email
-  - id: n8
-    name: recommend_mailto
-  - id: n9
-    name: expert_mcp
-  - id: n4
-    name: profile_and_list_ui
-  - id: n5
-    name: acceptance
-  - id: n6
-    name: browser
-  - id: n7
-    name: definition_of_done
+feature_execution_graph:
+  feature_ref: EXPERTS-PRIVACY
+  nodes:
+    - id: N0-recommend-spec
+      title: "Docs — Recommend journey, features, MCP reconciliation, UAT comments"
+      bpe: BPE-08
+      depends_on: []
+      footprint:
+        - docs/features/user_journey.md
+        - docs/features/act-18-experts/experts-recommend.feature
+        - docs/features/act-13-mcp/interact-with-experts-via-mcp.feature
+        - docs/plans/EXPERTS_MCP_CHANGE_RECONCILIATION.md
+        - docs/plans/EXPERTS_PRIVACY_CHANGE_RECONCILIATION.md
+        - docs/architecture/SAO.md
+        - tests/uat/e2e-uat-flow.feature
+        - tests/uat/mcp-uat-flow.feature
+      gate:
+        command: "test -f docs/features/act-18-experts/experts-recommend.feature && test -f docs/features/act-13-mcp/interact-with-experts-via-mcp.feature && grep -q FOB-EXPERT-RECOMMEND-1 docs/features/act-18-experts/experts-recommend.feature && grep -q FOB-EXPERTS-MCP-1 docs/features/act-13-mcp/interact-with-experts-via-mcp.feature"
+      guidance_bundle:
+        activity: BPE/BPE-08-Process_Change_Requests.md
+        rules:
+          - do-plan-before-doing
+        skills: []
+      notes: |
+        Tag new scenarios @wip. Do not execute the manual UAT.
+
+    - id: N1-profile-flags
+      title: "Backend — ExpertProfile flags, migration 0029, preference save"
+      bpe: BPE-02
+      depends_on: []
+      footprint:
+        - methodology/models/expert_profile.py
+        - methodology/migrations/0029_expert_profile_privacy.py
+        - methodology/services/expert_profile_preferences.py
+        - tests/integration/test_expert_privacy_preferences.py
+      log_story_rows:
+        - profile_privacy_save:entry
+        - profile_privacy_save:branch
+        - profile_privacy_save:exit
+      gate:
+        command: "pytest tests/integration/test_expert_privacy_preferences.py -q"
+        log_story_command: "pytest tests/integration/test_expert_privacy_preferences.py -k log_story -q"
+      guidance_bundle:
+        activity: BPE/BPE-02-Implement_Backend.md
+        rules:
+          - do-test-first
+          - do-assert-log-story
+          - do-not-mock-in-integration-tests
+        skills:
+          - Pytest Log Story Assertions
+
+    - id: N2-board-filter
+      title: "Backend — omit unlisted experts and generic 404"
+      bpe: BPE-02
+      depends_on: [N1-profile-flags]
+      footprint:
+        - methodology/services/experts_service.py
+        - methodology/expert_views.py
+        - tests/integration/test_expert_privacy_board.py
+      log_story_rows:
+        - ExpertsService.list:omitted_unlisted
+        - expert_detail:unlisted
+      gate:
+        command: "pytest tests/integration/test_expert_privacy_board.py -q"
+        log_story_command: "pytest tests/integration/test_expert_privacy_board.py -k log_story -q"
+      guidance_bundle:
+        activity: BPE/BPE-02-Implement_Backend.md
+        rules:
+          - do-test-first
+          - do-assert-log-story
+          - do-not-mock-in-integration-tests
+        skills:
+          - Pytest Log Story Assertions
+
+    - id: N3-hidden-email
+      title: "Backend — hidden-email Reach out before any email lookup"
+      bpe: BPE-02
+      depends_on: [N1-profile-flags]
+      footprint:
+        - methodology/services/expert_contact_context.py
+        - templates/experts/_reach_out.html
+        - tests/integration/test_expert_privacy_contact.py
+      log_story_rows:
+        - build_expert_contact_context:contact_hidden
+      gate:
+        command: "pytest tests/integration/test_expert_privacy_contact.py -q"
+        log_story_command: "pytest tests/integration/test_expert_privacy_contact.py -k log_story -q"
+      guidance_bundle:
+        activity: BPE/BPE-02-Implement_Backend.md
+        rules:
+          - do-test-first
+          - do-assert-log-story
+          - do-not-mock-in-integration-tests
+        skills:
+          - Pytest Log Story Assertions
+
+    - id: N8-recommend-mailto
+      title: "Backend — Recommend mailto from public contributions"
+      bpe: BPE-02
+      depends_on: [N0-recommend-spec, N2-board-filter]
+      footprint:
+        - methodology/services/expert_recommend.py
+        - tests/integration/test_expert_recommend.py
+      log_story_rows:
+        - expert_recommend:entry
+        - expert_recommend:exit
+      gate:
+        command: "pytest tests/integration/test_expert_recommend.py -q"
+        log_story_command: "pytest tests/integration/test_expert_recommend.py -k log_story -q"
+      guidance_bundle:
+        activity: BPE/BPE-02-Implement_Backend.md
+        rules:
+          - do-test-first
+          - do-assert-log-story
+          - do-not-mock-in-integration-tests
+        skills:
+          - Pytest Log Story Assertions
+
+    - id: N4-profile-and-list-ui
+      title: "Frontend — Karma-card save, category select, three-button row"
+      bpe: BPE-03
+      depends_on: [N1-profile-flags, N3-hidden-email, N8-recommend-mailto]
+      footprint:
+        - accounts/views.py
+        - templates/accounts/profile.html
+        - templates/experts/list.html
+        - templates/experts/detail.html
+        - templates/mockups/experts/own_profile.html
+        - templates/mockups/experts/list.html
+        - templates/mockups/experts/detail.html
+      gate:
+        command: "pytest tests/integration/test_expert_privacy_preferences.py tests/integration/test_expert_recommend.py -q -k 'preferences or template or recommend'"
+      guidance_bundle:
+        activity: BPE/BPE-03-Implement_Frontend.md
+        rules:
+          - do-semantic-versioning-on-ui-elements
+        skills: []
+
+    - id: N9-expert-mcp
+      title: "Backend — REST plus list_experts, search_experts, get_expert"
+      bpe: BPE-02
+      depends_on: [N2-board-filter, N3-hidden-email, N8-recommend-mailto]
+      footprint:
+        - methodology/api/experts.py
+        - mimir/urls.py
+        - mcp_integration/tools.py
+        - mcp_integration/facade/tools_http.py
+        - mcp_integration/facade/server.py
+        - tests/integration/test_expert_mcp.py
+      log_story_rows:
+        - list_experts:entry
+        - list_experts:exit
+        - search_experts:entry
+        - search_experts:exit
+        - get_expert:entry
+        - get_expert:exit
+      gate:
+        command: "pytest tests/integration/test_expert_mcp.py -q"
+        log_story_command: "pytest tests/integration/test_expert_mcp.py -k log_story -q"
+      guidance_bundle:
+        activity: BPE/BPE-02-Implement_Backend.md
+        rules:
+          - do-test-first
+          - do-assert-log-story
+          - do-not-mock-in-integration-tests
+        skills:
+          - Pytest Log Story Assertions
+
+    - id: N5-acceptance
+      title: "Acceptance — bind privacy and Recommend scenarios and drop @wip"
+      bpe: BPE-04
+      depends_on: [N4-profile-and-list-ui, N9-expert-mcp]
+      footprint:
+        - docs/features/act-18-experts/
+        - docs/features/steps/
+      gate:
+        command: "make test-at-experts"
+      guidance_bundle:
+        activity: BPE/BPE-04-Implement_Feature_Acceptance_Tests.md
+        rules:
+          - do-not-mock-in-integration-tests
+        skills:
+          - Behave-Django BDD Runner
+
+    - id: N6-browser
+      title: "Playwright — board-off 404, email-off Reach out, guest Recommend"
+      bpe: BPE-05
+      depends_on: [N5-acceptance]
+      footprint:
+        - tests/e2e/test_experts_privacy_recommend.py
+      gate:
+        command: "pytest tests/e2e/test_experts_privacy_recommend.py -q"
+      guidance_bundle:
+        activity: BPE/BPE-05-Journey_Certification_Tests.md
+        rules:
+          - do-runner
+        skills: []
+
+    - id: N7-definition-of-done
+      title: "Definition of done — privacy, Recommend, MCP, acceptance, e2e"
+      bpe: BPE-06
+      depends_on: [N6-browser]
+      footprint:
+        - tests/integration/test_expert_privacy_preferences.py
+        - tests/integration/test_expert_privacy_board.py
+        - tests/integration/test_expert_privacy_contact.py
+        - tests/integration/test_expert_recommend.py
+        - tests/integration/test_expert_mcp.py
+        - tests/e2e/test_experts_privacy_recommend.py
+      gate:
+        command: "pytest tests/integration/test_expert_privacy_preferences.py tests/integration/test_expert_privacy_board.py tests/integration/test_expert_privacy_contact.py tests/integration/test_expert_recommend.py tests/integration/test_expert_mcp.py tests/e2e/test_experts_privacy_recommend.py -q"
+      guidance_bundle:
+        activity: BPE/BPE-06-Check_Definition_of_Done.md
+        rules:
+          - do-test-first
+          - do-assert-log-story
+        skills: []
+      notes: |
+        Manual UAT comments stay @manual @wip. Do not execute them.

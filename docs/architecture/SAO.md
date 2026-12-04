@@ -3920,7 +3920,9 @@ email; no messaging product or automatic contact send is added. Sharing
 defaults to on. When it is off, list and detail disable Reach out for every
 visitor, including guests, with no email in the HTML and the explanation
 "Expert chose not to share contact information." Contact context stays
-request-local and out of the public projection. Existing account editing remains.
+request-local and out of the public projection. Recommend is a visitor mailto
+with an empty To and a public-only body, and it does not add a mail sender.
+Existing account editing remains.
 
 Reuse the real EmailService for existing decision notifications. Tests capture
 locmem mail; the isolated recording captures file mail. No new broker or mail

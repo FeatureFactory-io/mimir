@@ -14,7 +14,6 @@ from methodology.services.experts_service import (
 
 logger = logging.getLogger(__name__)
 _LOG = "expert_recommend"
-_MAX_BODY_CHARS = 2000
 _SUBJECT_PREFIX = "My recommendation: "
 
 
@@ -33,15 +32,16 @@ def build_expert_recommend_mailto(
     ):
         raise ValueError("Profile URL must be an absolute http(s) URL.")
     username = detail["username"]
-    logger.info("%s | beat=entry username=%s", _LOG, username)
     subject = f"{_SUBJECT_PREFIX}{detail['name']}"
     body = _recommend_body(detail, profile_absolute_url)
     body_chars = len(body)
-    if body_chars > _MAX_BODY_CHARS:
-        body = body[: _MAX_BODY_CHARS - 1] + "…"
-    href = (
-        f"mailto:?subject={quote(subject)}&body={quote(body)}"
+    logger.info(
+        "%s | beat=entry username=%s body_chars=%s",
+        _LOG,
+        username,
+        body_chars,
     )
+    href = f"mailto:?subject={quote(subject)}&body={quote(body)}"
     logger.info(
         "%s | beat=exit username=%s body_chars=%s email_lookup=false",
         _LOG,

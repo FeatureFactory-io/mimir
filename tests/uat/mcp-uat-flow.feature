@@ -895,3 +895,22 @@ Feature: Mimir MCP UAT — all 72 tools exercised end-to-end in agent mode
     # DO: CallMcpTool server "user-mimir" toolName "list_artifacts" arguments {"playbook_id": <TEAM_PB_ID>}
     # SEE: array contains artifact from team playbook
     # IF DIFFER: MCP-15 TM-03
+
+  @manual @uat @wip @experts @mcp
+  Scenario: MCP-18 Read the public Experts directory
+    # DATA: CEDAR-RFP-01. Token user is Elena. These calls must not change Karma.
+    # STEP EX-01 list_experts Design is not limited to five
+    # DO: CallMcpTool server "user-mimir" toolName "list_experts" arguments {"category": "design"}
+    # SEE: Maria is included. The list is not limited to five. Theo Martin is present when he is the sixth listed Design expert.
+    # STEP EX-02 search_experts finds Maria from a public summary word
+    # DO: CallMcpTool server "user-mimir" toolName "search_experts" arguments {"query": "keyboard", "category": "all"}
+    # SEE: Maria is in the results.
+    # STEP EX-03 get_expert returns the public profile, Recommend mailto, and email
+    # DO: CallMcpTool server "user-mimir" toolName "get_expert" arguments {"username": "mrodriguez"}
+    # SEE: Public profile, Recommend mailto with an empty To, and maria.rodriguez@example.com.
+    # STEP EX-04 Hidden email omits the address
+    # DO: Maria turns off Share my email for Reach out. Call get_expert again.
+    # SEE: The address field is absent. Recommend mailto is still present. No Karma change.
+    # STEP EX-05 Leaving the board removes her from every tool
+    # DO: Maria turns off Show me on Experts. Call list_experts, search_experts, and get_expert.
+    # SEE: She is absent from list and search. get_expert is not found. No Karma change from these calls.

@@ -3097,10 +3097,14 @@ existing realm navbar and app sidebar remain the shell; a new top-level web app
 or bespoke theme is not introduced. The route is `/experts/`. The page title is
 **Experts**, with subtitle **Top contributors by playbook category**.
 
-The category controls are links styled as Bootstrap pills: Product, Development,
-Research, Design and Other. Development is the default; the selected link has
-`aria-current="page"`. The URL retains `?category=design` so back navigation and
-refresh reproduce the same view. An unknown category falls back to Development.
+The category control is one compact `select.form-select.form-select-sm`, labeled
+**Category**. Options are **All categories**, then Product, Development,
+Research, Design, Data Science, Creative, Business, Investment, Management and
+Other. Development is the default on `/experts/`. Changing the select navigates
+immediately. There is no Apply button and no Clear button. The URL retains
+`?category=design` so back navigation and refresh reproduce the same view.
+`?category=all` ranks the top five by total Karma across categories. An unknown
+category falls back to Development.
 
 Elena selects **Design**. The page shows five ranked cards in this exact order:
 
@@ -3113,8 +3117,9 @@ Elena selects **Design**. The page shows five ranked cards in this exact order:
 | 5 | Hana Kim | 5,800 | Design | Accessible forms review |
 
 Each card shows rank, avatar or initials, display name, total Karma, primary
-playbook-category badge, a short contribution hint, **View profile** and
-**Reach out**. Names/hints wrap; they do not push actions outside the viewport.
+playbook-category badge, a short contribution hint, and a gapped toolbar:
+**View profile** (outline), **Recommend** (outline), then **Reach out**
+(`btn-primary`). Names/hints wrap; they do not push actions outside the viewport.
 The hint is derived from stable public contribution prose, or a live numeric
 fallback when no prose exists. It does not claim availability, certification or
 that the highest-ranked contributor is recommended for this RFP. A contributor
@@ -3182,7 +3187,18 @@ When a listed expert turns off **Share my email for Reach out**, Elena and Bob
 both see a disabled **Reach out** with no `mailto:` and no email address in the
 page. The wrapper explains **Expert chose not to share contact information.**
 That sentence replaces the guest sign-in explanation. The profile and the
-leaderboard card stay.
+leaderboard card stay. **Recommend** stays available.
+
+**Recommend** is a `mailto:` link on the list card and the public profile for
+guests and signed-in visitors. There is no sign-in gate. To is empty. The
+subject is `My recommendation: {First} {Last}` from the public display name.
+The body is the public contributions — the stored summary or the numeric
+fallback, the formatted Karma total, the primary category, and the titles of
+currently public released playbooks — then the absolute link to
+`/experts/<username>/`. It contains no email address, no private playbook and
+no token. Mimir does not send the message. A mail client may truncate a long
+body near 2000 characters. Hiding email does not disable Recommend. Leaving
+the board removes the card and returns 404, so there is no Recommend target.
 
 Elena finishes an external nomination note: Maria, the Accessibility Audit
 Playbook, keyboard/form-feedback relevance, and an email discussion as the next

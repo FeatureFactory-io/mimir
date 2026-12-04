@@ -187,7 +187,7 @@ def _assert_public_response(
     html = response.content.decode()
     assert_no_private_account_controls(html)
     surface = unescape(html).casefold() + repr(response.context).casefold()
-    assert "mailto:" not in surface
+    assert "mailto:" not in surface.replace("mailto:?", "")
     assert not any(value.casefold() in surface for value in private_values)
     for hook, route in (("login-link", "login"), ("register-link", "register")):
         link = find_by_test_id(html, hook)

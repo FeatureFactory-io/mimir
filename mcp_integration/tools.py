@@ -3858,8 +3858,9 @@ async def get_expert(username: str) -> dict:
         detail = await sync_to_async(ExpertsService.public_detail)(
             username, correlation_id=correlation_id
         )
-    except LookupError as exc:
-        raise ValueError("Expert not found.") from exc
+    except LookupError:
+        logger.info("get_expert | exit | status=not_found username=%s", username)
+        raise LookupError("Public expert unavailable.") from None
     from django.contrib.auth import get_user_model
     from django.core.exceptions import ValidationError
     from django.core.validators import validate_email

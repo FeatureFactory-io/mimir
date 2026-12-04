@@ -68,7 +68,6 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
     When Elena opens "/experts/?category=design"
     Then "apark" precedes "sreed"
 
-  @wip
   Scenario: EXPERTS-LIST-10 Omit a contributor who left the Experts board
     Given Maria has positive Karma and turns off "Show me on Experts"
     When Elena opens "/experts/?category=design"
@@ -77,13 +76,13 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
     When Elena opens "/experts/mrodriguez/"
     Then the response is 404
 
-  @wip
   Scenario: EXPERTS-LIST-11 Keep a listed expert who hides email
     Given Maria shares her Experts listing and turns off "Share my email for Reach out"
     When Elena opens "/experts/?category=design"
     Then card "experts-card-mrodriguez" is present
     And Reach out is disabled
-    And the page contains no mailto link and no email address for Maria
+    And the page contains no email address for Maria
+    And Maria's Recommend link has an empty To
 
   Scenario: EXPERTS-LIST-09 Recover an unknown category
     When Elena opens "/experts/?category=unrecognized"

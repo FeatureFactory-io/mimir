@@ -11,7 +11,6 @@ Feature: FOB-EXPERTS-REACH-OUT-1 Hand off contact with an expert
     Then both destinations are "mailto:maria.rodriguez@example.com"
     And the action does not imply that availability is confirmed
 
-  @wip
   Scenario: EXPERTS-REACH-04 Explain a listed expert who hides email
     Given Maria is listed on Experts and has turned off "Share my email for Reach out"
     When Elena inspects Maria's Reach out action on list and public detail

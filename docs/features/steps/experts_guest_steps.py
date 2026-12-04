@@ -100,7 +100,8 @@ def private_account_controls_are_absent(context: Context) -> None:
     private_values = [user.email for user in users if user.email]
     private_values.extend(Token.objects.values_list("key", flat=True))
     surface = unescape(html).casefold()
-    assert "mailto:" not in surface, "Guest HTML exposed a mail destination."
+    addressed = surface.replace("mailto:?", "")
+    assert "mailto:" not in addressed, "Guest HTML exposed a mail destination."
     leaked = any(value.casefold() in surface for value in private_values)
     assert not leaked, "Guest HTML exposed private Cedar contact or account data."
     leaderboard = find_by_test_id(html, "experts-leaderboard")
