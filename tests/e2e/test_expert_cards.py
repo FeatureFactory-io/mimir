@@ -11,6 +11,7 @@ from e2e_helpers import login
 from playwright.sync_api import Locator, Page, expect
 
 from methodology.models import ExpertProfile
+from methodology.models.playbook import Playbook
 from tests.support.experts_data import CEDAR_PASSWORD, CedarDataset
 
 VIEWPORTS = (
@@ -36,7 +37,7 @@ _LONG_SUMMARY = (
     "Availability and project fit require a conversation."
 )
 _GUEST_EXPLANATION = "You need to be logged in to reach out to the expert"
-_CATEGORIES = ("Product", "Development", "Research", "Design", "Other")
+_CATEGORIES = tuple(label for _, label in Playbook.CATEGORY_CHOICES)
 _MIKE_FALLBACK = "2 released playbooks · 47 copies"
 _MAX_HINT_LINES = 2
 _BOOTSTRAP_MD = 768

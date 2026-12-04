@@ -6,11 +6,12 @@ import pytest
 from e2e_helpers import login
 from playwright.sync_api import Page, expect
 
+from methodology.models.playbook import Playbook
 from tests.support.experts_data import CEDAR_PASSWORD, CedarDataset
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
-CATEGORY_LABELS = ["Product", "Development", "Research", "Design", "Other"]
+CATEGORY_LABELS = [label for _, label in Playbook.CATEGORY_CHOICES]
 
 
 def test_category_navigation_with_reload_and_history_preserves_query(

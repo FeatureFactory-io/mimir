@@ -17,12 +17,8 @@ _CATEGORY_LABELS = dict(Playbook.CATEGORY_CHOICES)
 _EXPERTS_LIST_PATH = "/experts/"
 _DESIGN_URL = "/experts/?category=design"
 _PAGE_CURRENT = "page"
-_EXPECTED_CATEGORIES = (
-    ("Product", "product"),
-    ("Development", "development"),
-    ("Research", "research"),
-    ("Design", "design"),
-    ("Other", "other"),
+_EXPECTED_CATEGORIES = tuple(
+    (label, slug) for slug, label in Playbook.CATEGORY_CHOICES
 )
 
 
@@ -104,12 +100,15 @@ def select_playbook_category(context: Context, category: str) -> None:
     assert context.response.status_code == HTTPStatus.OK, f"Could not open {path!r}."
 
 
-@then("category links show Product, Development, Research, Design and Other")
+@then(
+    "category links show Product, Development, Research, Design, Data Science, "
+    "Creative, Business, Investment, Management and Other"
+)
 def category_links_show_all_categories(context: Context) -> None:
     """Assert the complete ordered category navigation from rendered HTML.
 
     :param context: AT context with response. Example: Design list response.
-    :return: None. Example: all five labels and hrefs asserted.
+    :return: None. Example: every playbook category label and href asserted.
     :raises AssertionError: If links differ in count, order, label, destination or hook.
     """
     response = context.response

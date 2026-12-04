@@ -11,6 +11,7 @@ from django.http import HttpResponse
 from django.test import Client
 from pytest import LogCaptureFixture
 
+from methodology.models.playbook import Playbook
 from tests.support.experts_category_html import category_anchors
 from tests.support.experts_data import CedarDataset
 from tests.support.experts_html import _walk_elements, find_by_test_id
@@ -22,16 +23,10 @@ pytestmark = pytest.mark.django_db
 _LIST_PATH = "/experts/"
 _DESIGN_URL = "/experts/?category=design"
 _VIEW_LOGGER = "methodology.expert_views"
-_CATEGORIES = (
-    ("product", "Product"),
-    ("development", "Development"),
-    ("research", "Research"),
-    ("design", "Design"),
-    ("other", "Other"),
-)
+_CATEGORIES = Playbook.CATEGORY_CHOICES
 
 
-def test_category_links_with_design_query_show_five_links_and_one_current(
+def test_category_links_with_design_query_show_every_category_and_one_current(
     client: Client,
     cedar_dataset: CedarDataset,
 ) -> None:
@@ -39,7 +34,7 @@ def test_category_links_with_design_query_show_five_links_and_one_current(
 
     :param client: Real Django client. Example: authenticated Cedar Elena.
     :param cedar_dataset: Imported history and accounts. Example: Cedar Elena.
-    :return: None. Example: five expected anchors asserted.
+    :return: None. Example: every playbook category anchor asserted.
     :raises AssertionError: If response, category order, hrefs or ARIA differ.
     """
     client.force_login(cedar_dataset.users_by_username["esvensson"])

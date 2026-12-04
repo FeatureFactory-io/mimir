@@ -25,7 +25,18 @@ _LONG_SUMMARY = (
 
 _GUEST_EXPLANATION = "You need to be logged in to reach out to the expert"
 
-_CATEGORIES = ("Product", "Development", "Research", "Design", "Other")
+_CATEGORIES = (
+    "Product",
+    "Development",
+    "Research",
+    "Design",
+    "Data Science",
+    "Creative",
+    "Business",
+    "Investment",
+    "Management",
+    "Other",
+)
 
 _MIKE_FALLBACK = "2 released playbooks · 47 copies"
 

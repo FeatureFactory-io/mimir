@@ -527,7 +527,7 @@ Maria clicks [Create New Playbook]. The creation wizard opens:
   - Example: "Comprehensive methodology for discovering and validating product opportunities"
   - Validation: 10-500 characters
 - **Category**: Dropdown (required)
-  - Options: Design, Development, Research, Management, Product, Other
+  - Options: Product, Development, Research, Design, Data Science, Creative, Business, Investment, Management, Other
 - **Tags**: Multi-select/token input (optional)
   - Example: "product management, discovery, validation, user research"
 - **Visibility**: Dropdown
@@ -3117,7 +3117,9 @@ playbook-category badge, a short contribution hint, **View profile** and
 **Reach out**. Names/hints wrap; they do not push actions outside the viewport.
 The hint is derived from stable public contribution prose, or a live numeric
 fallback when no prose exists. It does not claim availability, certification or
-that the highest-ranked contributor is recommended for this RFP.
+that the highest-ranked contributor is recommended for this RFP. A contributor
+who turns off **Show me on Experts** is omitted even with positive Karma. The
+next eligible person in that category can take the open slot.
 
 Theo Martin's 5,200 is sixth and omitted. Mike Chen's 12,450 belongs to
 Development and does not appear in Design. Maria's Design subtotal is only
@@ -3158,8 +3160,9 @@ Those examples establish the reason for her nomination. The public expert page
 does not display Cedar Bid Pricing, Internal staffing notes for Cedar, a profile
 API token or any unrelated private object.
 
-A username that does not exist, or Nora's zero-Karma account, returns 404 from
-the public expert route. It is not an empty expert profile. Sam's positive-Karma
+A username that does not exist, Nora's zero-Karma account, or a contributor who
+turned off **Show me on Experts**, returns 404 from the public expert route. It
+is not an empty expert profile. Sam's positive-Karma
 profile can have no released public playbook; its evidence section explicitly
 says there are no public released playbooks to show.
 
@@ -3175,6 +3178,12 @@ destination. A focusable wrapper explains **You need to be logged in to reach
 out to the expert** on keyboard focus as well as pointer hover. Bob can still
 open the full public profile and public released evidence.
 
+When a listed expert turns off **Share my email for Reach out**, Elena and Bob
+both see a disabled **Reach out** with no `mailto:` and no email address in the
+page. The wrapper explains **Expert chose not to share contact information.**
+That sentence replaces the guest sign-in explanation. The profile and the
+leaderboard card stay.
+
 Elena finishes an external nomination note: Maria, the Accessibility Audit
 Playbook, keyboard/form-feedback relevance, and an email discussion as the next
 action. Availability is unconfirmed. No RFP, shortlist or messaging screen is
@@ -3186,8 +3195,12 @@ Maria's existing `/auth/user/profile/` gains a Karma/contributions section while
 retaining its current account functions. It shows **8,200**, primary category
 **Design**, the four reconciled source rows and the stored contribution summary.
 More than four lines is initially collapsed, with **Show more** and **Show less**
-exposing the real state through `aria-expanded` and `aria-controls`. Bob's request
-to this own-profile route redirects to sign-in.
+exposing the real state through `aria-expanded` and `aria-controls`. On the same
+card, **Show me on Experts** and **Share my email for Reach out** are checked
+by default. Turning the first off keeps Karma accruing and removes Maria from
+the board and from `/experts/mrodriguez/`. Turning the second off keeps her on
+the board and disables Reach out. Bob's request to this own-profile route
+redirects to sign-in.
 
 #### Cross-cutting: FOB-GALDR-CONTRIBUTION-SUMMARY-1
 

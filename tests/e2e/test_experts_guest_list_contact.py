@@ -16,6 +16,7 @@ from playwright.sync_api import Locator, Page, expect
 from rest_framework.authtoken.models import Token
 
 from methodology.models import AgentInteraction, ExpertProfile, KarmaAward
+from methodology.models.playbook import Playbook
 from tests.support.experts_data import CedarDataset, load_cedar_baseline
 from tests.support.experts_guest_assertions import (
     assert_guest_auth_banner,
@@ -33,7 +34,7 @@ _MARIA = "mrodriguez"
 _AFTER_MARIA = "pnair"
 _DESIGN_CARD_COUNT = 5
 _ACTION_TIMEOUT_MS = 2500
-_CATEGORY_LABELS = ("Product", "Development", "Research", "Design", "Other")
+_CATEGORY_LABELS = tuple(label for _, label in Playbook.CATEGORY_CHOICES)
 _ExpertState = tuple[tuple[dict[str, object], ...], ...]
 
 

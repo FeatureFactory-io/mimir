@@ -6,15 +6,13 @@ from http import HTTPStatus
 
 from django.http import HttpResponse
 
+from methodology.models.playbook import Playbook
 from tests.support.experts_category_html import category_anchors
 from tests.support.experts_html import _walk_elements, element_text, find_by_test_id
 
-_EXPECTED_CATEGORIES = (
-    ("Product", None),
-    ("Development", "page"),
-    ("Research", None),
-    ("Design", None),
-    ("Other", None),
+_EXPECTED_CATEGORIES = tuple(
+    (label, "page" if slug == "development" else None)
+    for slug, label in Playbook.CATEGORY_CHOICES
 )
 _EXPECTED_RANKING = (
     ("experts-card-mchen", "Mike Chen", "12,450", "Development"),

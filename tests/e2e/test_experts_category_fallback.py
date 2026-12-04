@@ -7,12 +7,13 @@ from django.core.mail import EmailMessage
 from playwright.sync_api import Locator, Page, Response, expect
 
 from methodology.models import AgentInteraction, ExpertProfile, KarmaAward
+from methodology.models.playbook import Playbook
 from tests.support.experts_data import CedarDataset
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
 _CATEGORY_PATH = "/experts/?category="
-_CATEGORIES = ("Product", "Development", "Research", "Design", "Other")
+_CATEGORIES = Playbook.CATEGORY_CHOICES
 _DEVELOPMENT_RANKING = (
     ("mchen", "Mike Chen", "12,450"),
     ("jlee", "Jordan Lee", "6,100"),
@@ -103,12 +104,12 @@ def _assert_category_links(page: Page, current_label: str) -> None:
     :raises AssertionError: If link labels, destinations, or current state differ.
     """
     tabs = page.get_by_test_id("experts-category-tabs")
-    expect(tabs.get_by_role("link")).to_have_text(list(_CATEGORIES))
+    expect(tabs.get_by_role("link")).to_have_text([label for _, label in _CATEGORIES])
     expect(tabs.locator("[aria-current]")).to_have_text([current_label])
-    for label in _CATEGORIES:
-        link = tabs.get_by_test_id(f"experts-category-{label.lower()}")
+    for slug, label in _CATEGORIES:
+        link = tabs.get_by_test_id(f"experts-category-{slug}")
         expect(link).to_have_accessible_name(label)
-        expect(link).to_have_attribute("href", f"{_CATEGORY_PATH}{label.lower()}")
+        expect(link).to_have_attribute("href", f"{_CATEGORY_PATH}{slug}")
     expect(tabs.get_by_role("link", name=current_label, exact=True)).to_have_attribute(
         "aria-current", "page"
     )

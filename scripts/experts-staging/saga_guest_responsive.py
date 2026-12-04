@@ -38,7 +38,18 @@ _CONTACTS = (
     "daniel.ortiz@example.com",
     "hana.kim@example.com",
 )
-_CATEGORIES = ("Product", "Development", "Research", "Design", "Other")
+_CATEGORIES = (
+    "Product",
+    "Development",
+    "Research",
+    "Design",
+    "Data Science",
+    "Creative",
+    "Business",
+    "Investment",
+    "Management",
+    "Other",
+)
 _MAX_SCROLLS = 20
 _READING_FRACTION = 0.5
 _SETTLE_TIMEOUT_MS = 5000

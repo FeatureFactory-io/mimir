@@ -17,7 +17,7 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
   Scenario: EXPERTS-LIST-02 Preserve category selection in the URL
     When Elena selects the "Design" playbook category
     Then the URL is "/experts/?category=design"
-    And category links show Product, Development, Research, Design and Other
+    And category links show Product, Development, Research, Design, Data Science, Creative, Business, Investment, Management and Other
     And the Design link has aria-current "page"
     When she refreshes the page
     Then Design remains current
@@ -67,6 +67,23 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
     Given the isolated TIE03 variant with Alina Park and Sofia Reed at 15400
     When Elena opens "/experts/?category=design"
     Then "apark" precedes "sreed"
+
+  @wip
+  Scenario: EXPERTS-LIST-10 Omit a contributor who left the Experts board
+    Given Maria has positive Karma and turns off "Show me on Experts"
+    When Elena opens "/experts/?category=design"
+    Then "mrodriguez" is absent
+    And the next eligible Design contributor can occupy the open rank
+    When Elena opens "/experts/mrodriguez/"
+    Then the response is 404
+
+  @wip
+  Scenario: EXPERTS-LIST-11 Keep a listed expert who hides email
+    Given Maria shares her Experts listing and turns off "Share my email for Reach out"
+    When Elena opens "/experts/?category=design"
+    Then card "experts-card-mrodriguez" is present
+    And Reach out is disabled
+    And the page contains no mailto link and no email address for Maria
 
   Scenario: EXPERTS-LIST-09 Recover an unknown category
     When Elena opens "/experts/?category=unrecognized"

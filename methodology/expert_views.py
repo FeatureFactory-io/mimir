@@ -89,7 +89,7 @@ def _category_links(selected_category: str) -> tuple[dict[str, object], ...]:
     """Build existing category labels, canonical URLs and selected-state flags.
 
     :param selected_category: Recognized category. Example: "design".
-    :return: Five ordered links. Example: ({"slug": "product", ...}, ...).
+    :return: Ordered category links. Example: ({"slug": "product", "label": "Product"}, ...).
     :raises ValueError: For an unsupported category.
     """
     category_label(selected_category)

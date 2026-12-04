@@ -13,11 +13,12 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from methodology.context_processors import build_shell_context
+from methodology.models.playbook import Playbook
 from mockups.views import MOCK_INDEX_GROUPS, _index_group_with_hrefs
 
 logger = logging.getLogger(__name__)
 DATA_FILE = Path(settings.BASE_DIR) / "test-data/experts/cedar-rfp-01.json"
-CATEGORIES = ("Product", "Development", "Research", "Design", "Other")
+CATEGORIES = Playbook.CATEGORY_CHOICES
 SOURCE_LABELS = {
     "Released": "Released playbooks",
     "PIP": "PIP contributions",
@@ -110,8 +111,13 @@ def experts_list(request: HttpRequest) -> HttpResponse:
     :param request: Prototype request with optional category/guest/state.
     :return: HTML design reference with persistent mockup chrome.
     """
+    requested = (request.GET.get("category") or "").casefold()
     selected = next(
-        (c for c in CATEGORIES if c.lower() == request.GET.get("category")),
+        (
+            label
+            for slug, label in CATEGORIES
+            if requested in {slug.casefold(), label.casefold()}
+        ),
         "Development",
     )
     people = [

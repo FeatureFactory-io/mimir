@@ -26,6 +26,11 @@ class Playbook(models.Model):
         ('development', 'Development'),
         ('research', 'Research'),
         ('design', 'Design'),
+        ('data_science', 'Data Science'),
+        ('creative', 'Creative'),
+        ('business', 'Business'),
+        ('investment', 'Investment'),
+        ('management', 'Management'),
         ('other', 'Other'),
     ]
     
