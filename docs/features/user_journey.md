@@ -516,7 +516,7 @@ Maria clicks [Create New Playbook]. The creation wizard opens:
   - Example: "Comprehensive methodology for discovering and validating product opportunities"
   - Validation: 10-500 characters
 - **Category**: Dropdown (required)
-  - Options: Design, Development, Research, Management, Product, Other
+  - Options: Product, Development, Research, Design, Data Science, Creative, Business, Investment, Management, Other
 - **Tags**: Multi-select/token input (optional)
   - Example: "product management, discovery, validation, user research"
 - **Visibility**: Dropdown
