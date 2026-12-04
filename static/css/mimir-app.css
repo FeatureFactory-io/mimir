@@ -1031,11 +1031,15 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
   max-width: 100%;
 }
 
-.profile-token-pane .input-group > .form-control,
+.profile-token-pane .input-group > .form-control {
+  min-width: 0;
+  width: 1%;
+}
+
 .profile-token-pane .d-flex > .form-control {
   flex: 1 1 12rem;
   min-width: 0;
-  width: auto;
+  width: 1%;
 }
 
 .profile-surface > .profile-surface-head {

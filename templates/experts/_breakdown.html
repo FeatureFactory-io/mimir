@@ -27,5 +27,8 @@
       <dt class="col-8 fw-normal">{{ row.label }}</dt><dd class="col-4 text-end">{{ row.points }}</dd>
       {% endfor %}
     </dl>
+    {% if not person.category_rows %}
+    <p class="text-muted small mb-0">No category karma yet.</p>
+    {% endif %}
   </div>
 </div>
