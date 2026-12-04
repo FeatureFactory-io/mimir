@@ -979,9 +979,10 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
   flex: 0 0 1.5rem;
 }
 
-.experts-card .expert-avatar {
+.expert-avatar {
   --expert-avatar-size: 3rem;
   flex: 0 0 var(--expert-avatar-size);
+  width: var(--expert-avatar-size);
   height: var(--expert-avatar-size);
   background: var(--hg-primary-100);
   color: var(--hg-primary);

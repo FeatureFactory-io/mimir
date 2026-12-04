@@ -44,6 +44,7 @@ from methodology.models import (
 )
 from methodology.services.expert_text import (
     category_label,
+    display_initials,
     format_karma,
     format_numeric_fallback,
 )
@@ -335,11 +336,13 @@ def profile_view(request: HttpRequest) -> HttpResponse:
         team_memberships.count(),
     )
     show_on_experts, share_email = read_privacy_preferences(user.pk)
+    identity = _profile_identity(user)
     context = {
         "first_name": user.first_name,
         "last_name": user.last_name,
         "email": user.email,
         "username": user.username,
+        **identity,
         "api_token": token.key,
         "playbooks": playbooks,
         "pips": pips,
@@ -349,6 +352,34 @@ def profile_view(request: HttpRequest) -> HttpResponse:
         **contributions,
     }
     return render(request, "accounts/profile.html", context)
+
+
+def _profile_identity(user: User) -> dict[str, str]:
+    """Build the signed-in person's display name and initials circle.
+
+    :param user: Authenticated account. Example: first_name "Pat", last_name "Profile".
+    :return: Template fields. Example: {"profile_display_name": "Pat Profile", "profile_initials": "PP"}.
+    :raises ValueError: When the resolved display name is blank.
+    """
+    display_name = (
+        " ".join(
+            part.strip()
+            for part in (user.first_name, user.last_name)
+            if part and part.strip()
+        )
+        or user.username
+    )
+    initials = display_initials(display_name)
+    logger.info(
+        "[PROFILE] Identity display_name=%s initials=%s user_id=%s",
+        display_name,
+        initials,
+        user.pk,
+    )
+    return {
+        "profile_display_name": display_name,
+        "profile_initials": initials,
+    }
 
 
 def _save_profile_privacy_preferences(request: HttpRequest) -> None:

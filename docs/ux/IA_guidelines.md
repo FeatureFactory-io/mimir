@@ -523,6 +523,24 @@ Bootstrap btn overrides to apply brand primary:
 <span class="badge bg-primary">Proposed</span>
 ```
 
+#### Person avatar (initials circle)
+
+When a screen presents a **person as its subject**, the identity mark is an initials circle. The Experts card, the public expert profile (Experts → View profile), and My Profile use that circle together. A new person-subject surface uses the same circle. Do not show the circle on the card and a Font Awesome user glyph, or a bare name, on either profile.
+
+The circle is not a photo and not a page-title icon (§3.5). Account metadata that only names someone (author line, team member, navbar username) stays text.
+
+| Property | Value |
+|---|---|
+| Element | `span.expert-avatar.rounded-circle` via `templates/includes/person_avatar.html` |
+| Size | `3rem` square (`--expert-avatar-size`) |
+| Fill / letters | `background: var(--hg-primary-100)`; letters `color: var(--hg-primary)`, semibold |
+| Accessible name | `role="img"` and `aria-label="{Display name} initials"` |
+| Initials | `display_initials`: uppercase first letter of each of the first two name parts. One name yields one letter. A blank name is rejected. Fallback display name is first + last, then username. |
+
+```html
+{% include "includes/person_avatar.html" with name="Sofia Reed" initials="SR" test_id="expert-profile-initials" only %}
+```
+
 #### Form Inputs
 
 ```html
@@ -1159,9 +1177,9 @@ only for layout or controlled truncation; derive colors from existing variables.
 
 | Screen ID | Recipe | Main content and controls |
 | --- | --- | --- |
-| FOB-EXPERTS-LIST+FIND-1 | Full-width ranked cards | Existing page header; category pills; five vertically ordered cards; View profile and Reach out per card |
-| FOB-EXPERT-VIEW-1 | 8+4 read and context rail (§3.7) | Full public contribution body first; score-source breakdown and public released playbooks in rail; contact toolbar |
-| FOB-PROFILE-VIEW-1 | Existing account profile with contributions section | Existing account functions retained; Karma/source rows; four-line summary preview with accessible expansion; Show me on Experts and Share my email, both checked by default |
+| FOB-EXPERTS-LIST+FIND-1 | Full-width ranked cards | Existing page header; category pills; five vertically ordered cards; initials circle beside each name; View profile and Reach out per card |
+| FOB-EXPERT-VIEW-1 | 8+4 read and context rail (§3.7) | Same initials circle in the page header beside the name; full public contribution body first; score-source breakdown and public released playbooks in rail; contact toolbar |
+| FOB-PROFILE-VIEW-1 | Existing account profile with contributions section | Same initials circle beside **My profile**; existing account functions retained; Karma/source rows; four-line summary preview with accessible expansion; Show me on Experts and Share my email, both checked by default |
 | FOB-EXPERTS-REACH-OUT-1 | Existing list/detail action cluster | Authenticated mailto; disabled guest button; disabled hidden-email button with no mailto |
 
 ### Exact display contract
@@ -1169,10 +1187,12 @@ only for layout or controlled truncation; derive colors from existing variables.
 - Title **Experts**, subtitle **Top contributors by playbook category**. Page
   title has no rank/count pill. Categories are Product, Development, Research,
   Design and Other. Use actual links with `aria-current`, preserving the query.
-- Each ranked card has a readable rank, initials/avatar, display name, formatted
-  total, primary playbook-category badge, hint and two named actions. The card
-  body does not truncate the person's name or numeric value. Only the hint may
-  use a two-line visual clamp; the full paragraph is available on View profile.
+- Each ranked card has a readable rank, the initials circle (§5.1), display
+  name, formatted total, primary playbook-category badge, hint and two named
+  actions. The same circle sits in the public expert header and beside **My
+  profile**. Those three surfaces use it together. The card body does not
+  truncate the person's name or numeric value. Only the hint may use a two-line
+  visual clamp; the full paragraph is available on View profile.
 - Desktop places identity/hint before score/actions; narrow layouts stack the
   action cluster under the body. Rank order, reading order and keyboard order
   agree. Actions wrap without overlapping text or becoming unreachable.

@@ -3,7 +3,19 @@
 
 {% block content %}
 <div class="container" data-testid="profile-page">
-    <h1 class="h3 mb-4"><i class="fas fa-user-circle me-2"></i>My profile</h1>
+    <nav aria-label="breadcrumb" class="mb-3" data-testid="profile-breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item">
+                <a href="{% url 'dashboard' %}" data-testid="profile-breadcrumb-home">Home</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">My profile</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-center gap-3 mb-4">
+        {% include "includes/person_avatar.html" with name=profile_display_name initials=profile_initials test_id="profile-initials" only %}
+        <h1 class="h3 mb-0">My profile</h1>
+    </div>
 
     <div class="row g-4">
         <div class="col-lg-6">

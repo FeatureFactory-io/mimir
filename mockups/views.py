@@ -6,6 +6,8 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils.html import escape, mark_safe
 
+from methodology.services.expert_text import display_initials
+
 logger = logging.getLogger(__name__)
 
 MOCK_INDEX_GROUPS = [
@@ -543,6 +545,9 @@ def profile_view(request):
     """
     logger.info("Mockup: profile_view | user=%s", getattr(request.user, "username", "anonymous"))
     ctx = dict(MOCK_PROFILE)
+    display_name = f"{ctx['first_name']} {ctx['last_name']}".strip()
+    ctx["profile_display_name"] = display_name
+    ctx["profile_initials"] = display_initials(display_name)
     if request.GET.get("unverified"):
         ctx["email_verified"] = False
         logger.info("Mockup: profile_view forcing unverified state via ?unverified=1")

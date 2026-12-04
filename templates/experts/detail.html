@@ -14,11 +14,14 @@
 </nav>
 
 <header class="hg-page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-  <div class="text-break">
-    <h1 class="hg-page-title" data-testid="expert-name">{{ person.name }}</h1>
-    <span class="badge text-bg-light border" data-testid="expert-primary-category">{{ person.primary_category }}</span>
-    <span class="text-primary fw-semibold" data-testid="expert-karma-total">{{ person.formatted_karma }}</span>
-    <span class="text-muted">Karma</span>
+  <div class="d-flex align-items-center gap-3 text-break min-w-0">
+    {% include "includes/person_avatar.html" with name=person.name initials=person.initials test_id="expert-profile-initials" only %}
+    <div class="min-w-0">
+      <h1 class="hg-page-title" data-testid="expert-name">{{ person.name }}</h1>
+      <span class="badge text-bg-light border" data-testid="expert-primary-category">{{ person.primary_category }}</span>
+      <span class="text-primary fw-semibold" data-testid="expert-karma-total">{{ person.formatted_karma }}</span>
+      <span class="text-muted">Karma</span>
+    </div>
   </div>
   <div class="d-flex flex-wrap gap-2" role="toolbar" aria-label="Expert actions">
     <a class="btn btn-outline-primary" href="{{ recommend_href }}"

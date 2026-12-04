@@ -46,6 +46,9 @@ class TestProfilePage:
         assert response.status_code == 200
         html = response.content.decode("utf-8")
         assert 'data-testid="profile-page"' in html
+        assert 'data-testid="profile-initials"' in html
+        assert 'aria-label="Pat Profile initials"' in html
+        assert ">PP</span>" in html
         assert "Pat" in html
         assert "Profile" in html
         assert "pu@example.com" in html
@@ -56,6 +59,33 @@ class TestProfilePage:
         assert "PB One" in html
         assert reverse("pip_detail", kwargs={"pk": pip.pk}) in html
         assert reverse("playbook_detail", kwargs={"pk": playbook.pk}) in html
+
+    def test_profile_shows_shell_and_home_breadcrumb(self):
+        """Profile keeps the realm bar, sidebar, and a Home crumb.
+
+        The page used to render account cards with no breadcrumb. With the
+        sidebar collapsed, that left no in-app way back to the dashboard.
+
+        :raises AssertionError: If the shell or the Home link is missing.
+        """
+        client = Client()
+        user = User.objects.create_user(
+            username="crumb_user",
+            email="crumb@example.com",
+            password="SecurePass123",
+        )
+        client.force_login(user)
+
+        response = client.get(reverse("profile"))
+
+        assert response.status_code == 200
+        html = response.content.decode("utf-8")
+        assert 'data-testid="realm-navbar"' in html
+        assert 'data-testid="app-sidebar"' in html
+        assert 'data-testid="profile-breadcrumb"' in html
+        home = reverse("dashboard")
+        assert f'href="{home}"' in html
+        assert 'data-testid="profile-breadcrumb-home"' in html
 
     def test_profile_regenerate_token_with_password(self):
         client = Client()

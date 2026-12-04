@@ -103,6 +103,10 @@ def _assert_maria_identity_and_summary(
     heading = find_by_test_id(response.content, "expert-name")
     assert heading.name == "h1"
     assert element_text(heading) == "Maria Rodriguez"
+    initials = find_by_test_id(response.content, "expert-profile-initials")
+    assert element_text(initials) == "MR"
+    assert ("role", "img") in initials.attributes
+    assert ("aria-label", "Maria Rodriguez initials") in initials.attributes
     assert (
         element_text(find_by_test_id(response.content, "expert-karma-total")) == "8,200"
     )
