@@ -905,9 +905,9 @@ Feature: Mimir MCP UAT — all 72 tools exercised end-to-end in agent mode
     # STEP EX-02 search_experts finds Maria from a public summary word
     # DO: CallMcpTool server "user-mimir" toolName "search_experts" arguments {"query": "keyboard", "category": "all"}
     # SEE: Maria is in the results.
-    # STEP EX-03 get_expert returns the public profile, Recommend mailto, and email
+    # STEP EX-03 get_expert returns the public profile, Recommend mailto, email, and the chart figures
     # DO: CallMcpTool server "user-mimir" toolName "get_expert" arguments {"username": "mrodriguez"}
-    # SEE: Public profile, Recommend mailto with an empty To, and maria.rodriguez@example.com.
+    # SEE: Public profile, Recommend mailto with an empty To, and maria.rodriguez@example.com. source_rows are Released playbooks 5,000, PIP contributions 1,600, Consumption 1,200, Learning 400. category_rows are Design 7,200 and Development 1,000. Those are the same figures the web radar charts show. The tool returns JSON, not a chart image.
     # STEP EX-04 Hidden email omits the address
     # DO: Maria turns off Share my email for Reach out. Call get_expert again.
     # SEE: The address field is absent. Recommend mailto is still present. No Karma change.
