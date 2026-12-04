@@ -4,12 +4,31 @@ Integration tests for Phase views.
 Tests the complete phase CRUD workflow via Django test client.
 """
 
+import re
+
 import pytest
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from methodology.models import Playbook, Phase, Workflow, Activity
 
 User = get_user_model()
+
+
+def _activity_count_badge(content: str, phase_pk: int) -> str:
+    """
+    Return the rendered activity-count text for one phase row.
+
+    :param content: HTML response body as str. Example: "<span data-testid=...>"
+    :param phase_pk: Phase primary key as int. Example: 6
+    :return: Badge text as str. Example: "1"
+    """
+    match = re.search(
+        rf'data-testid="phase-activity-count-{phase_pk}"[^>]*>\s*'
+        rf'(?:<i[^>]*>\s*</i>\s*)?(\d+)',
+        content,
+    )
+    assert match, f"activity count badge missing for phase {phase_pk}"
+    return match.group(1)
 
 
 @pytest.mark.django_db
@@ -73,6 +92,8 @@ class TestPhaseDetailView:
         assert 'Initial phase' in content
         assert 'Test Activity' in content
         assert 'Test Workflow' in content
+        assert 'data-testid="activity-count-badge"' in content
+        assert '1 activities' in content
     
     def test_phase_detail_with_no_activities(self, client):
         """Phase detail page renders correctly when phase has no activities."""
@@ -104,6 +125,7 @@ class TestPhaseDetailView:
         assert response.context['phase'].name == 'Empty Phase'
         content = response.content.decode()
         assert 'No activities assigned to this phase yet' in content
+        assert '0 activities' in content
     
     def test_phase_detail_edit_button_visible_for_draft(self, client):
         """Edit button is visible when playbook is draft."""
@@ -279,6 +301,18 @@ class TestPhaseListView:
             description='Phase 2',
             order=2
         )
+
+        workflow = Workflow.objects.create(
+            playbook=playbook,
+            name='Test Workflow',
+            order=1,
+        )
+        Activity.objects.create(
+            workflow=workflow,
+            name='Assigned Activity',
+            order=1,
+            phase=phase1,
+        )
         
         # Execute
         url = reverse('phase_list', kwargs={'playbook_pk': playbook.pk})
@@ -295,6 +329,9 @@ class TestPhaseListView:
         content = response.content.decode()
         assert 'Inception' in content
         assert 'Elaboration' in content
+        assert f'data-testid="phase-activity-count-{phase1.pk}"' in content
+        assert _activity_count_badge(content, phase1.pk) == '1'
+        assert _activity_count_badge(content, phase2.pk) == '0'
 
 
 @pytest.mark.django_db
@@ -793,8 +830,10 @@ class TestPhaseActivityWiring:
         assert 'Workflow 1' in content
         assert 'Workflow 2' in content
         
-        # Activity count should be correct
+        # Activity count should be correct on the model and in the page
         assert phase.get_activity_count() == 3
+        assert '3 activities' in content
+        assert 'data-testid="phase-activities-total">3' in content
     
     def test_phase_detail_groups_activities_by_workflow(self, client):
         """Phase detail groups activities by their parent workflow."""

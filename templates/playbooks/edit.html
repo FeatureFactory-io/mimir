@@ -61,11 +61,11 @@
                 <div class="mb-3">
                     <label for="category" class="form-label fw-bold">Category</label>
                     <select class="form-select" id="category" name="category" data-testid="playbook-category-select">
-                        <option value="product" {% if playbook.category == 'product' %}selected{% endif %}>Product</option>
-                        <option value="development" {% if playbook.category == 'development' %}selected{% endif %}>Development</option>
-                        <option value="research" {% if playbook.category == 'research' %}selected{% endif %}>Research</option>
-                        <option value="design" {% if playbook.category == 'design' %}selected{% endif %}>Design</option>
-                        <option value="other" {% if playbook.category == 'other' %}selected{% endif %}>Other</option>
+                        {% with selected=form_data.category|default:playbook.category %}
+                            {% for value, label in playbook.CATEGORY_CHOICES %}
+                                <option value="{{ value }}" {% if selected == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        {% endwith %}
                     </select>
                 </div>
 

@@ -105,11 +105,11 @@
                             required
                             data-testid="category-select">
                         <option value="">Select a category...</option>
-                        <option value="product" {% if form.category.value == 'product' %}selected{% endif %}>Product</option>
-                        <option value="development" {% if form.category.value == 'development' %}selected{% endif %}>Development</option>
-                        <option value="research" {% if form.category.value == 'research' %}selected{% endif %}>Research</option>
-                        <option value="design" {% if form.category.value == 'design' %}selected{% endif %}>Design</option>
-                        <option value="other" {% if form.category.value == 'other' %}selected{% endif %}>Other</option>
+                        {% for value, label in form.category.field.choices %}
+                            {% if value %}
+                                <option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>
+                            {% endif %}
+                        {% endfor %}
                     </select>
                     {% if form.category.errors %}
                         <div class="invalid-feedback" data-testid="error-category">

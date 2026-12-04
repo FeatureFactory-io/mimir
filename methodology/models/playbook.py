@@ -82,7 +82,17 @@ class Playbook(models.Model):
     
     def __str__(self):
         return f"{self.name} (v{self.version})"
-    
+
+    @classmethod
+    def label_for_category(cls, category: str) -> str:
+        """
+        Return the display label for a category slug.
+
+        :param category: Stored category value as str. Example: "data_science"
+        :return: Human label as str. Example: "Data Science"
+        """
+        return dict(cls.CATEGORY_CHOICES).get(category, category)
+
     def is_owned_by(self, user):
         return self.author == user
 

@@ -45,6 +45,22 @@ logger = logging.getLogger(__name__)
 # ────────────────────────────────────────────────────────────────────────────
 
 
+def _wizard_review_context(wizard_data, form):
+    """
+    Build the step-3 template context, including the category label.
+
+    :param wizard_data: Session dict from steps 1–2. Example: {"category": "data_science"}
+    :param form: Publishing form instance
+    :return: Template context dict. Example: {"category_label": "Data Science"}
+    """
+    category = wizard_data.get("category", "")
+    return {
+        "wizard_data": wizard_data,
+        "form": form,
+        "category_label": Playbook.label_for_category(category),
+    }
+
+
 def _wizard_skip_requested(post_data) -> bool:
     """Return True when Step 2 POST explicitly skips workflow creation."""
     raw = (post_data.get("skip") or "").strip().lower()
@@ -287,7 +303,7 @@ def playbook_create_step3(request):
             return render(
                 request,
                 "playbooks/create_wizard_step3.html",
-                {"wizard_data": wizard_data, "form": form},
+                _wizard_review_context(wizard_data, form),
             )
         try:
             playbook = PlaybookService.create_playbook(
@@ -318,13 +334,13 @@ def playbook_create_step3(request):
             return render(
                 request,
                 "playbooks/create_wizard_step3.html",
-                {"wizard_data": wizard_data, "form": form},
+                _wizard_review_context(wizard_data, form),
             )
 
     return render(
         request,
         "playbooks/create_wizard_step3.html",
-        {"wizard_data": wizard_data, "form": form},
+        _wizard_review_context(wizard_data, form),
     )
 
 

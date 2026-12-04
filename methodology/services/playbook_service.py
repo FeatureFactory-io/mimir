@@ -99,7 +99,7 @@ class PlaybookService:
 
         :param name: Playbook name (max 100 chars, unique per author)
         :param description: Description (max 500 chars)
-        :param category: Category (product/development/research/design/other)
+        :param category: Category slug. Example: "data_science"
         :param author: User instance
         :param status: draft/active/released/disabled (default: draft)
         :param visibility: private or public (default: private)

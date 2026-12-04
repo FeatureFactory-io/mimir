@@ -58,7 +58,7 @@
                 <dd class="col-sm-9 markdown-content">{{ wizard_data.description|markdown }}</dd>
 
                 <dt class="col-sm-3">Category:</dt>
-                <dd class="col-sm-9">{{ wizard_data.category|title }}</dd>
+                <dd class="col-sm-9" data-testid="wizard-summary-category">{{ category_label }}</dd>
 
                 {% if wizard_data.tags %}
                 <dt class="col-sm-3">Tags:</dt>

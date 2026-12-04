@@ -47,6 +47,14 @@ class TestPlaybookCreateWizard:
         assert response.status_code == 200
         assert b'Step 1: Basic Information' in response.content
         assert b'data-testid="wizard-step-1"' in response.content
+        for label in (
+            b"Data Science",
+            b"Creative",
+            b"Business",
+            b"Investment",
+            b"Management",
+        ):
+            assert label in response.content
         # Check for required field indicators
         assert response.content.count(b'*') >= 3  # At least 3 required fields
     
@@ -403,10 +411,30 @@ class TestPlaybookCreateWizard:
         assert b'Test Playbook' in response.content
         assert b'Test description' in response.content
         assert b'data-testid="summary-card"' in response.content
+        assert b'data-testid="wizard-summary-category"' in response.content
+        assert b"Product" in response.content
         assert b'data-testid="wizard-summary-visibility"' in response.content
         assert b'Private' in response.content
         assert b'Released' in response.content
         assert b'Draft' in response.content
+
+    def test_review_summary_shows_data_science_label(self):
+        """Step 3 shows the category label, not the stored slug."""
+        step1_data = {
+            'name': 'Forecasting Playbook',
+            'description': 'Test description here with enough characters',
+            'category': 'data_science',
+            'visibility': 'private',
+        }
+        self.client.post(reverse('playbook_create'), data=step1_data)
+        self.client.post(reverse('playbook_create_step2'), data={'skip': 'true'})
+
+        response = self.client.get(reverse('playbook_create_step3'))
+
+        assert response.status_code == 200
+        assert b'data-testid="wizard-summary-category"' in response.content
+        assert b"Data Science" in response.content
+        assert b"Data_Science" not in response.content
     
     # PB-CREATE-15: Cancel wizard at any step
     def test_cancel_wizard_step1(self):

@@ -28,7 +28,7 @@
             <p class="text-muted small mb-1">
                 <span class="badge bg-info" data-testid="order-badge">Order: #{{ phase.order }}</span>
                 <span class="badge bg-secondary" data-testid="activity-count-badge">
-                    <i class="fa-solid fa-list-check"></i> {{ phase.activity_count }} activities
+                    <i class="fa-solid fa-list-check"></i> {{ phase.get_activity_count }} activities
                 </span>
             </p>
             <p class="text-muted small mb-0">
@@ -81,7 +81,7 @@
     <div class="card-header">
         <h5 class="mb-0">
             <i class="fa-solid fa-list-check"></i> Activities in this Phase
-            <span class="badge bg-secondary">{{ phase.activity_count }}</span>
+            <span class="badge bg-secondary" data-testid="phase-activities-total">{{ phase.get_activity_count }}</span>
         </h5>
     </div>
     <div class="card-body">

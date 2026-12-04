@@ -42,6 +42,14 @@ class TestPlaybookEdit:
         pb = self._make_playbook()
         response = self.client.get(reverse('playbook_edit', kwargs={'pk': pb.pk}))
         assert response.status_code == 200
+        for label in (
+            b"Data Science",
+            b"Creative",
+            b"Business",
+            b"Investment",
+            b"Management",
+        ):
+            assert label in response.content
 
     def test_edit_get_tags_string_in_context_no_tags(self):
         """tags_string is empty string when playbook has no tags."""
