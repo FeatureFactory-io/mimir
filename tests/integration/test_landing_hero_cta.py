@@ -69,3 +69,24 @@ class TestLandingHeroCta:
         assert "images/windsurf.svg" not in body
         assert "~/.codeium/windsurf" not in body
         assert "Windsurf" not in body
+
+    def test_landing_mcp_section_lists_grok_build_and_codex(self, client):
+        """Grok Build replaces the Cursor MCP tab; Codex is a separate client."""
+        response = client.get("/")
+
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert 'data-testid="tab-grok"' in body
+        assert 'data-testid="pane-grok"' in body
+        assert "Grok Build" in body
+        assert "images/grok.svg" in body
+        assert "~/.grok/config.toml" in body
+        assert 'data-testid="tab-codex"' in body
+        assert 'data-testid="pane-codex"' in body
+        assert "images/openai.svg" in body
+        assert "~/.codex/config.toml" in body
+        assert "[mcp_servers.mimir]" in body
+        assert "startup_timeout_sec = 60" in body
+        assert "tab-cursor" not in body
+        assert "pane-cursor" not in body
+        assert "images/cursor.svg" not in body
