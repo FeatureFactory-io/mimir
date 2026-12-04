@@ -17,7 +17,7 @@ Agreed mailto contract:
 |------|--------|
 | To | Empty. The visitor chooses the recipient. |
 | Subject | `My recommendation: {First} {Last}` |
-| Body | The expert’s public contributions (released work and ranks), then a link to this public profile. |
+| Body | The stored public contribution paragraph, then a link to this public profile. Karma, category, and the playbook title list stay on the profile. When no paragraph is stored, the body is only the profile link. |
 | Who | Anyone, including guests. No sign-in gate. |
 
 **Reach out** stays a separate contact email and stays the primary button (filled, last). Guests still get the sign-in explanation on **Reach out** only.
@@ -28,12 +28,7 @@ A `mailto:` link can carry this subject and body. Mail clients often truncate UR
 
 ### Category filter on the experts list
 
-The ten categories (Product, Development, Research, Design, Data Science, Creative, Business, Investment, Management, Other) are one LIST+FIND filter, not a wrapping text toolbar. IA guidelines §5.2 and the Teams browse bar (`templates/teams/browse.html`) use a single compact control:
-
-- Label **Category** (`form-label hg-label-caps mb-1`).
-- `select.form-select.form-select-sm.bg-body-secondary.border-0.rounded-2`.
-- First option **All categories**, then the ten categories.
-- Changing the select narrows the list immediately. No Apply button and no Clear button.
+The ten categories (Product, Development, Research, Design, Data Science, Creative, Business, Investment, Management, Other) stay a row of compact pills (`nav nav-pills experts-category-pills`). The first pill is **All categories**, then the ten categories. Choosing a pill narrows the list immediately.
 
 The same choices stay a dropdown on playbook create (`FOB-PLAYBOOKS-CREATE_PLAYBOOK-1`). No guideline edit.
 
@@ -47,7 +42,7 @@ The same choices stay a dropdown on playbook create (`FOB-PLAYBOOKS-CREATE_PLAYB
 | Scenarios | `docs/features/**/*.feature` | No `FOB-EXPERT*` scenarios. | **Gap** | Same. |
 | Mockups | `templates/mockups/**` | No expert profile mockup. | **Gap** | Same. |
 | Screen flow | `docs/ux/2_dialogue-maps/screen-flow.drawio` (MVP 2) | **Reach out** went to a mailto labeled External nomination. No **Recommend**. | **Y** | Applied below. |
-| IA guidelines | `docs/ux/IA_guidelines.md` §3.4, §5.2, §5.3 | Header actions are a gapped toolbar. A category filter is one `form-select-sm`. | **N** | Unchanged. The experts list uses the existing filter control. |
+| IA guidelines | `docs/ux/IA_guidelines.md` §3.4, §5.2, §5.3 | Header actions are a gapped toolbar. LIST+FIND filters elsewhere use `form-select-sm`. | **N** | Experts keeps the compact category pills. |
 | Prior plan | `docs/plans/` | No Experts plan. | **Gap** | BPE-01 is a later activity. |
 | Architecture | `docs/architecture/SAO.md` | No expert route. No mail sender required. | **Gap** | Unchanged. A `mailto:` link needs no new route. |
 | As-built | templates, views, tests | No expert profile. No `mailto:`. | **Gap** | Unchanged in this activity. |
@@ -64,7 +59,7 @@ The same choices stay a dropdown on playbook create (`FOB-PLAYBOOKS-CREATE_PLAYB
 - Box text: mailto for anyone, To empty, subject `My recommendation: Name Surname`, body contributions plus a profile link.
 - State note: **Recommend** opens mailto for anyone from the list row and the profile; **Reach out** still explains sign-in. The same action order is recorded for both surfaces.
 - **Reach out** mailto relabeled **Contact the expert**. It is no longer “External nomination”.
-- **FOB-EXPERTS-LIST+FIND-1** label records a compact category select plus total rank.
+- **FOB-EXPERTS-LIST+FIND-1** label records compact category pills plus total rank.
 
 User journey, feature files, mockups, and SAO are unchanged. Those layers have no Experts surface yet.
 
@@ -79,5 +74,5 @@ User journey, feature files, mockups, and SAO are unchanged. Those layers have n
 - [x] Guests can open **Recommend**
 - [x] Dialogue-map note applied
 - [x] Same **Recommend** action on the experts list row (2026-12-04)
-- [x] Category filter is one compact `form-select-sm` (2026-12-04)
+- [x] Category filter is the compact pill row (2026-12-04)
 - [x] No code in this activity

@@ -3097,11 +3097,10 @@ existing realm navbar and app sidebar remain the shell; a new top-level web app
 or bespoke theme is not introduced. The route is `/experts/`. The page title is
 **Experts**, with subtitle **Top contributors by playbook category**.
 
-The category control is one compact `select.form-select.form-select-sm`, labeled
-**Category**. Options are **All categories**, then Product, Development,
-Research, Design, Data Science, Creative, Business, Investment, Management and
-Other. Development is the default on `/experts/`. Changing the select navigates
-immediately. There is no Apply button and no Clear button. The URL retains
+The category control is a row of compact pills. The first pill is **All categories**,
+then Product, Development, Research, Design, Data Science, Creative, Business,
+Investment, Management and Other. Development is the default on `/experts/`.
+Choosing a pill navigates immediately. The URL retains
 `?category=design` so back navigation and refresh reproduce the same view.
 `?category=all` ranks the top five by total Karma across categories. An unknown
 category falls back to Development.

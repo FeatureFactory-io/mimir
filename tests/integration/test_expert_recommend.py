@@ -34,11 +34,10 @@ def test_guest_recommend_mailto_has_empty_to_and_public_body(
     assert urlparse(href).path in ("", None)
     subject, body = _parse_mailto(href)
     assert subject == "My recommendation: Maria Rodriguez"
-    assert "8,200" in body
-    assert "Design" in body
-    assert "Accessibility" in body
+    assert body.startswith("Maria Rodriguez maintains Accessibility Audit Playbook")
+    assert "Karma:" not in body
     assert "maria.rodriguez@example.com" not in body
-    assert "/experts/mrodriguez/" in body
+    assert body.endswith("/experts/mrodriguez/")
 
 
 def test_expert_recommend_log_story_happy(

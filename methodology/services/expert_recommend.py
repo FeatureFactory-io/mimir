@@ -91,19 +91,18 @@ def build_expert_recommend_mailto_from_projection(
 
 
 def _recommend_body(detail: PublicExpertDetail, profile_url: str) -> str:
-    """Format public contributions and the profile link for the mail body.
+    """Format the stored public contribution paragraph and the profile link.
 
     :param detail: Public expert payload. Example: Maria detail dict.
     :param profile_url: Absolute profile link. Example: "https://x/experts/mrodriguez/".
-    :return: Plain-text body. Example: summary line plus URL.
+    :return: Plain-text body. Example: "Maria Rodriguez maintains…\\n\\nhttps://x/experts/mrodriguez/".
     """
-    summary = detail["summary"].strip() or detail["numeric_fallback"]
-    lines = [
-        summary,
-        f"Karma: {detail['formatted_karma']}",
-        f"Primary category: {detail['primary_category']}",
-    ]
-    for book in detail["public_playbooks"]:
-        lines.append(book["title"])
-    lines.append(profile_url)
-    return "\n".join(lines)
+    summary = detail["summary"].strip()
+    if not summary:
+        logger.info(
+            "%s | beat=summary_missing username=%s",
+            _LOG,
+            detail["username"],
+        )
+        return profile_url
+    return f"{summary}\n\n{profile_url}"

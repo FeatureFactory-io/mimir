@@ -26,6 +26,7 @@ from tests.support.experts_guest_assertions import (
 from tests.support.experts_guest_contact import (
     GUEST_CONTACT_EXPLANATION,
     assert_guest_contact_markup,
+    assert_guest_mailto_policy,
     assert_guest_profile_link,
 )
 from tests.support.experts_html import element_text, find_by_test_id
@@ -195,9 +196,8 @@ def _assert_guest_privacy(response: HttpResponse, emails: tuple[str, ...]) -> No
     assert emails and tokens, "Expected real Cedar email and token sentinels"
     for content in (response.content.decode(), repr(response.context)):
         surface = unquote(unescape(content)).casefold()
-        if "mailto:" in surface or any(
-            value.casefold() in surface for value in (*emails, *tokens)
-        ):
+        assert_guest_mailto_policy(surface)
+        if any(value.casefold() in surface for value in (*emails, *tokens)):
             pytest.fail("Guest listing exposed a private address or credential")
 
 
@@ -209,7 +209,9 @@ def _public_card_fields(response: HttpResponse) -> _PublicCards:
     :raises AssertionError: If an unapproved field or non-scalar enters public data.
     """
     rows = response.context["people"]
-    if any(row.keys() != {*_PUBLIC_CARD_FIELDS, "contact"} for row in rows):
+    required = {*_PUBLIC_CARD_FIELDS, "contact"}
+    with_recommend = {*_PUBLIC_CARD_FIELDS, "recommend_href", "contact"}
+    if any(row.keys() not in (required, with_recommend) for row in rows):
         pytest.fail("The card context breached the public field allowlist")
     values = tuple(tuple(row[key] for key in _PUBLIC_CARD_FIELDS) for row in rows)
     if any(type(value) not in (str, int) for row in values for value in row):

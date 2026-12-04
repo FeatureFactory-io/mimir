@@ -11,10 +11,9 @@ Feature: FOB-EXPERT-RECOMMEND-1 Recommend a public expert
     When Elena opens "/experts/?category=design"
     And Elena opens "/experts/mrodriguez/"
     Then Maria's Recommend subject is "My recommendation: Maria Rodriguez"
-    And Maria's Recommend body contains "8,200"
-    And Maria's Recommend body contains "Design"
-    And Maria's Recommend body contains "Accessibility Audit Playbook"
+    And Maria's Recommend body contains "Maria Rodriguez maintains Accessibility Audit Playbook"
     And Maria's Recommend body contains "/experts/mrodriguez/"
+    And Maria's Recommend body does not contain "Karma:"
     And Maria's Recommend body does not contain "maria.rodriguez@example.com"
     And Maria's Recommend link has an empty To
     Given Bob is an anonymous visitor
@@ -27,10 +26,9 @@ Feature: FOB-EXPERT-RECOMMEND-1 Recommend a public expert
     Then card "experts-card-mrodriguez" is present
     And Maria's Recommend link has an empty To
 
-  Scenario: EXPERT-RECOMMEND-03 Choose a category from one compact select
+  Scenario: EXPERT-RECOMMEND-03 Choose a category from the compact pills
     When Elena opens "/experts/"
-    Then the category select is labeled "Category"
-    And the first category option is "All categories"
+    Then the first category option is "All categories"
     And the "Development" category is current
     When Elena opens "/experts/?category=all"
     Then the leaderboard shows five ranked cards

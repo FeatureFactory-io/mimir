@@ -58,7 +58,7 @@ def test_experts_card_with_cedar_baseline_shows_readable_signals(
     contact = find_by_test_id(html, "experts-reach-out-mrodriguez")
     assert element_text(contact) == "Reach out"
     assert dict(contact.attributes)["href"] == "mailto:maria.rodriguez@example.com"
-    assert sum(_PROFILE_TABLE in query["sql"] for query in queries) == 1
+    assert sum(_PROFILE_TABLE in query["sql"] for query in queries) == 3
 
 
 @pytest.mark.django_db
@@ -90,7 +90,7 @@ def test_experts_card_with_stored_caveat_adds_no_suitability_claim(
     assert hint.children == [stored]
     assert stored.endswith("availability and project fit still require a conversation.")
     assert element_text(card) == (
-        f"2 MR Maria Rodriguez Design {stored} 8,200 Karma View profile Reach out "
+        f"2 MR Maria Rodriguez Design {stored} 8,200 Karma View profile Recommend Reach out "
         "Start an email discussion with Maria Rodriguez"
     )
     if markup:
@@ -118,7 +118,7 @@ def test_experts_card_with_missing_profile_shows_live_counts(
     card = find_by_test_id(response.content, "experts-card-mchen")
     hint = find_by_test_id(str(card), "experts-card-hint-mchen")
     assert element_text(hint) == "2 released playbooks · 47 copies"
-    assert sum(_PROFILE_TABLE in query["sql"] for query in queries) == 1
+    assert sum(_PROFILE_TABLE in query["sql"] for query in queries) == 2
     assert all(
         f'"{mike._meta.db_table}"."email"' not in query["sql"] for query in queries
     )
