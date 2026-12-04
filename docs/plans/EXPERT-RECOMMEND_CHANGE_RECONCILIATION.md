@@ -1,4 +1,4 @@
-# Change Reconciliation: Recommend on the public expert profile
+# Change Reconciliation: Recommend on the public expert profile and list
 
 **Feature ref:** EXPERT-RECOMMEND
 **BPE activity:** BPE-08 Process Change Request
@@ -9,7 +9,7 @@
 
 ## Trigger summary
 
-On the public expert profile (**FOB-EXPERT-VIEW-1**), **Recommend** opens the visitor’s email client. Mimir does not send the message.
+On the experts list row (**FOB-EXPERTS-LIST+FIND-1**) and on the public expert profile (**FOB-EXPERT-VIEW-1**), **Recommend** opens the visitor’s email client. Mimir does not send the message. The list row uses that person’s name, contributions, and profile link.
 
 Agreed mailto contract:
 
@@ -22,7 +22,7 @@ Agreed mailto contract:
 
 **Reach out** stays a separate contact email and stays the primary button (filled, last). Guests still get the sign-in explanation on **Reach out** only.
 
-Action row, left to right: **View profile** (outline), **Recommend** (outline), **Reach out** (`btn-primary`). A gapped toolbar (`role="toolbar"`, `gap-2`), not a joined button group. IA guidelines §3.4 and §5.3 already say this. No guideline edit.
+Both surfaces use the same action row, left to right: **View profile** (outline), **Recommend** (outline), **Reach out** (`btn-primary`). A gapped toolbar (`role="toolbar"`, `gap-2`), not a joined button group. IA guidelines §3.4 and §5.3 already say this for a header toolbar. The person card is not the dense LIST+FIND table in §5.2, so these three labeled actions stay on the card instead of moving **Recommend** into a kebab. No guideline edit.
 
 A `mailto:` link can carry this subject and body. Mail clients often truncate URLs near 2000 characters, so a very long contributions list can be cut off. That limit is accepted for this contract.
 
@@ -49,9 +49,9 @@ A `mailto:` link can carry this subject and body. Mail clients often truncate UR
 
 `docs/ux/2_dialogue-maps/screen-flow.drawio`, MVP 2 diagram:
 
-- **FOB-EXPERT-RECOMMEND-1** (`m2-recommend`), orange, under the experts list. Edge **[Recommend]** from **FOB-EXPERT-VIEW-1**.
+- **FOB-EXPERT-RECOMMEND-1** (`m2-recommend`), orange, under the experts list. Edges **[Recommend]** from **FOB-EXPERTS-LIST+FIND-1** and from **FOB-EXPERT-VIEW-1**.
 - Box text: mailto for anyone, To empty, subject `My recommendation: Name Surname`, body contributions plus a profile link.
-- State note: **Recommend** opens mailto for anyone; **Reach out** still explains sign-in. Action order recorded.
+- State note: **Recommend** opens mailto for anyone from the list row and the profile; **Reach out** still explains sign-in. The same action order is recorded for both surfaces.
 - **Reach out** mailto relabeled **Contact the expert**. It is no longer “External nomination”.
 
 User journey, feature files, mockups, and SAO are unchanged. Those layers have no Experts surface yet.
@@ -66,4 +66,5 @@ User journey, feature files, mockups, and SAO are unchanged. Those layers have n
 - [x] To is empty
 - [x] Guests can open **Recommend**
 - [x] Dialogue-map note applied
+- [x] Same **Recommend** action on the experts list row (2026-12-04)
 - [x] No code in this activity
