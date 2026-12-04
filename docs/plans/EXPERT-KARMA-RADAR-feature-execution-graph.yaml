@@ -1,0 +1,43 @@
+# EXPERT-KARMA-RADAR
+feature_execution_graph:
+  - id: N1
+    bpe: BPE-02
+    title: Production radar geometry
+    footprint:
+      - methodology/karma_radar.py
+      - tests/unit/test_karma_radar.py
+    gate:
+      command: pytest tests/unit/test_karma_radar.py -x
+  - id: N2
+    bpe: BPE-03
+    title: Copy the chart into the production profiles
+    depends_on: [N1]
+    mockup_source: templates/mockups/experts/_karma_radar.html
+    production_template: templates/experts/_breakdown.html
+    graduate_strategy: copy
+    footprint:
+      - templates/experts/_karma_radar.html
+      - templates/experts/_breakdown.html
+      - templates/experts/detail.html
+      - templates/accounts/profile.html
+      - static/css/design-system.css
+    gate:
+      command: pytest tests/integration/test_experts_public_score_breakdown.py tests/integration/test_experts_profile_sources.py tests/integration/test_experts_own_profile.py tests/unit/test_experts_html.py -x
+  - id: N3
+    bpe: BPE-04
+    title: Log stories for both profiles
+    depends_on: [N2]
+    gate:
+      command: pytest tests/integration/test_expert_detail.py tests/integration/test_experts_own_profile.py -k log_story -x
+  - id: N4
+    bpe: BPE-05
+    title: Browser spoke checks
+    depends_on: [N3]
+    gate:
+      command: E2E_LIVE_SERVER_SCOPE=function pytest -c tests/e2e/pytest.ini -o addopts= -p no:playwright -p no:asyncio -p no:anyio tests/e2e/test_experts_public_score_breakdown.py::test_public_score_breakdown_with_required_viewport_stays_readable tests/e2e/test_experts_profile_sources.py::test_profile_sources_with_required_viewports_remain_reconciled -x
+  - id: N5
+    bpe: BPE-06
+    title: Definition of done
+    depends_on: [N4]
+    gate:
+      command: pytest tests/unit/test_karma_radar.py tests/integration/test_experts_public_score_breakdown.py tests/integration/test_experts_profile_sources.py tests/integration/test_expert_detail.py tests/integration/test_experts_own_profile.py -k "karma or log_story or score or profile" -q
