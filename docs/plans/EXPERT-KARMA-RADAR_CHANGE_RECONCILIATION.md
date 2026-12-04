@@ -10,8 +10,8 @@
 
 On the profile, show Karma as a spider/radar chart instead of a table. One shared include is used twice, and only twice:
 
-1. **Karma by source**
-2. **Karma by playbook category**
+1. **How they contribute** (on My profile: **How you contribute**)
+2. **Where they contribute** (on My profile: **Where you contribute**)
 
 Nothing else changes. The same labels and the same amounts stay. Released playbooks, PIP contributions, Consumption, and Learning remain four separate spokes. Category spokes stay Design, Development, and the other categories that already have points. The experts list is unchanged. The ledger is unchanged.
 

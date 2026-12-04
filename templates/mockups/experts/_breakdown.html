@@ -1,4 +1,4 @@
 <div class="d-flex flex-column gap-3">
-  {% include "mockups/experts/_karma_radar.html" with title="Karma by source" test_id="karma-source-breakdown" chart=person.source_chart only %}
-  {% include "mockups/experts/_karma_radar.html" with title="Karma by playbook category" test_id="karma-category-breakdown" chart=person.category_chart only %}
+  {% include "mockups/experts/_karma_radar.html" with title=source_title|default:"How they contribute" test_id="karma-source-breakdown" chart=person.source_chart only %}
+  {% include "mockups/experts/_karma_radar.html" with title=category_title|default:"Where they contribute" test_id="karma-category-breakdown" chart=person.category_chart only %}
 </div>

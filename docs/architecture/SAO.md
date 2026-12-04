@@ -3914,8 +3914,9 @@ Use Django views/templates and Bootstrap/HTMX, the existing shell and tokens.
 The `/mockups/` recipes are DEBUG-only design references. Production routes are
 `/experts/`, `/experts/<username>/` and the existing `/auth/user/profile/`.
 The public detail uses the established 8+4 read-column/context-rail recipe and
-stacks below 768px. Karma by source and Karma by playbook category on the public
-profile and on My profile are two instances of one radar include. The four
+stacks below 768px. How they contribute and Where they contribute on the public
+profile, and How you contribute and Where you contribute on My profile, are two
+instances of one radar include. The four
 ledger source kinds, category names, and amounts stay as they are. Reuse standard tooltip/expansion components and stable
 `data-testid` values. Reach out is an authenticated mailto handoff when the expert still shares
 email; no messaging product or automatic contact send is added. Sharing

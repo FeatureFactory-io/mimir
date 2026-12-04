@@ -3154,10 +3154,10 @@ body first; related public playbooks and score-source context are visible in the
 rail, stacking below the body on narrow screens.
 
 The same figures are drawn as two radar charts in the rail, from one shared
-include. Karma by source plots Released playbooks **5,000**, PIP contributions
-**1,600**, Consumption **1,200** and Learning **400**. They sum to 8,200. Karma
-by playbook category plots Design 7,200 and Development 1,000. The two charts
-stay separate; neither is used in place of the other.
+include. **How they contribute** plots Released playbooks **5,000**, PIP
+contributions **1,600**, Consumption **1,200** and Learning **400**. They sum
+to 8,200. **Where they contribute** plots Design 7,200 and Development 1,000.
+The two charts stay separate; neither is used in place of the other.
 
 Public released evidence includes **Accessibility Audit Playbook v1.0**. Elena
 opens its existing `/playbooks/6101/` page and finds **Lead an Accessibility
@@ -3210,7 +3210,8 @@ added to Mimir to manufacture that note.
 
 Maria's existing `/auth/user/profile/` gains a Karma/contributions section while
 retaining its current account functions. It shows **8,200**, primary category
-**Design**, the same two radar charts, and the stored contribution summary.
+**Design**, the same two radar charts headed **How you contribute** and
+**Where you contribute**, and the stored contribution summary.
 More than four lines is initially collapsed, with **Show more** and **Show less**
 exposing the real state through `aria-expanded` and `aria-controls`. On the same
 card, **Show me on Experts** and **Share my email for Reach out** are checked
