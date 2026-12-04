@@ -1,0 +1,69 @@
+# Change Reconciliation: Recommend on the public expert profile
+
+**Feature ref:** EXPERT-RECOMMEND
+**BPE activity:** BPE-08 Process Change Request
+**Approved:** 2026-12-04
+**Status:** Closed. Dialogue map updated. No product code in this activity.
+
+---
+
+## Trigger summary
+
+On the public expert profile (**FOB-EXPERT-VIEW-1**), **Recommend** opens the visitor’s email client. Mimir does not send the message.
+
+Agreed mailto contract:
+
+| Part | Value |
+|------|--------|
+| To | Empty. The visitor chooses the recipient. |
+| Subject | `My recommendation: {First} {Last}` |
+| Body | The expert’s public contributions (released work and ranks), then a link to this public profile. |
+| Who | Anyone, including guests. No sign-in gate. |
+
+**Reach out** stays a separate contact email and stays the primary button (filled, last). Guests still get the sign-in explanation on **Reach out** only.
+
+Action row, left to right: **View profile** (outline), **Recommend** (outline), **Reach out** (`btn-primary`). A gapped toolbar (`role="toolbar"`, `gap-2`), not a joined button group. IA guidelines §3.4 and §5.3 already say this. No guideline edit.
+
+A `mailto:` link can carry this subject and body. Mail clients often truncate URLs near 2000 characters, so a very long contributions list can be cut off. That limit is accepted for this contract.
+
+---
+
+## Reconciliation matrix
+
+| Layer | Source | Current state | Drift? | Notes |
+|-------|--------|---------------|--------|-------|
+| User journey | `docs/features/user_journey.md` | No Experts act. | **Gap** | Left absent. Plan Feature writes it when the Experts epic is planned. |
+| Scenarios | `docs/features/**/*.feature` | No `FOB-EXPERT*` scenarios. | **Gap** | Same. |
+| Mockups | `templates/mockups/**` | No expert profile mockup. | **Gap** | Same. |
+| Screen flow | `docs/ux/2_dialogue-maps/screen-flow.drawio` (MVP 2) | **Reach out** went to a mailto labeled External nomination. No **Recommend**. | **Y** | Applied below. |
+| IA guidelines | `docs/ux/IA_guidelines.md` §3.4, §5.3 | Toolbar with outline first and primary last. | **N** | Unchanged. |
+| Prior plan | `docs/plans/` | No Experts plan. | **Gap** | BPE-01 is a later activity. |
+| Architecture | `docs/architecture/SAO.md` | No expert route. No mail sender required. | **Gap** | Unchanged. A `mailto:` link needs no new route. |
+| As-built | templates, views, tests | No expert profile. No `mailto:`. | **Gap** | Unchanged in this activity. |
+
+**Fast path:** not applicable.
+
+---
+
+## Applied dialogue-map diff
+
+`docs/ux/2_dialogue-maps/screen-flow.drawio`, MVP 2 diagram:
+
+- **FOB-EXPERT-RECOMMEND-1** (`m2-recommend`), orange, under the experts list. Edge **[Recommend]** from **FOB-EXPERT-VIEW-1**.
+- Box text: mailto for anyone, To empty, subject `My recommendation: Name Surname`, body contributions plus a profile link.
+- State note: **Recommend** opens mailto for anyone; **Reach out** still explains sign-in. Action order recorded.
+- **Reach out** mailto relabeled **Contact the expert**. It is no longer “External nomination”.
+
+User journey, feature files, mockups, and SAO are unchanged. Those layers have no Experts surface yet.
+
+---
+
+## Approval checklist
+
+- [x] Open questions answered (2026-12-04)
+- [x] **Recommend** is a second button; **Reach out** stays the contact email and the primary action
+- [x] Body is the public contributions, then a link to this profile
+- [x] To is empty
+- [x] Guests can open **Recommend**
+- [x] Dialogue-map note applied
+- [x] No code in this activity
