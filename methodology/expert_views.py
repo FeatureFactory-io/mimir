@@ -39,7 +39,7 @@ from methodology.services.experts_service import (
 )
 
 logger = logging.getLogger(__name__)
-_DEFAULT_CATEGORY = "development"
+_DEFAULT_CATEGORY = LIST_CATEGORY_ALL
 _LIST_LOG = "experts_list"
 _DETAIL_LOG = "expert_detail"
 _DETAIL_TEMPLATE = "experts/detail.html"
@@ -77,7 +77,7 @@ def experts_list(request: HttpRequest) -> HttpResponse:
 
 
 def _selected_category(request: HttpRequest) -> str:
-    """Resolve a recognized query slug, defaulting to Development.
+    """Resolve a recognized query slug, defaulting to All categories.
 
     :param request: Actual HTTP request. Example: GET /experts/?category=design.
     :return: Canonical slug. Example: "design".
