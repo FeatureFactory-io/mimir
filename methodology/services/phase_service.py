@@ -4,6 +4,13 @@ PhaseService for managing Phase CRUD operations.
 Handles creation, updating, deletion, and retrieval of phases within playbooks.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from django.contrib.auth.models import User
+
 import logging
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.db import transaction
@@ -18,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 class PhaseService:
     """Service for managing Phase entities."""
-    
+
     @staticmethod
     def create_phase(playbook_id, name, description, order, user):
         """
@@ -88,7 +95,7 @@ class PhaseService:
             
             logger.info(f"Created phase {phase.id} '{phase.name}' in playbook {playbook_id}")
             return phase
-    
+
     @staticmethod
     def update_phase(phase_id, name=None, description=None, order=None, user=None):
         """
@@ -145,7 +152,7 @@ class PhaseService:
             
             logger.info(f"Updated phase {phase_id}")
             return phase
-    
+
     @staticmethod
     def delete_phase(phase_id, user):
         """
@@ -196,7 +203,7 @@ class PhaseService:
             
             logger.info(f"Deleted phase {phase_id}")
             return {'deleted': True}
-    
+
     @staticmethod
     def list_phases_global(user, query=None, playbook_filter=None):
         """
@@ -273,7 +280,7 @@ class PhaseService:
         logger.info(f"Found {phases.count()} phases in playbook {playbook_id} (source={playbook.source})")
         
         return phases
-    
+
     @staticmethod
     def get_phase_with_activities(phase_id, user):
         """
@@ -293,12 +300,8 @@ class PhaseService:
             >>> len(result['workflow_activities'])
             3  # 3 workflows have activities in this phase
         """
-        logger.info(
-            "Getting phase %s with activities for user %s",
-            phase_id,
-            getattr(user, "email", None) or getattr(user, "username", "anonymous"),
-        )
-        
+        PhaseService._log_phase_detail_request(phase_id, user)
+
         try:
             phase = Phase.objects.select_related('playbook').get(id=phase_id)
         except Phase.DoesNotExist:
@@ -308,7 +311,7 @@ class PhaseService:
         if not phase.playbook.can_view(user):
             logger.warning(
                 "User %s denied view on phase %s (playbook id=%s)",
-                getattr(user, "pk", user),
+                getattr(user, "pk", None),
                 phase_id,
                 phase.playbook_id,
             )
@@ -324,7 +327,7 @@ class PhaseService:
             'workflow_activities': workflow_activities,
             'artifacts': phase.get_artifacts()
         }
-    
+
     @staticmethod
     def reorder_phases(playbook_id, phase_order_list, user):
         """
@@ -404,3 +407,17 @@ class PhaseService:
         else:
             PlaybookService.get_playbook(phase.playbook_id, user)
         return phase
+
+    @staticmethod
+    def _log_phase_detail_request(phase_id: int, user: User) -> None:
+        """Log phase-read entry using identifiers rather than actor email.
+
+        :param phase_id: Requested phase ID. Example: 42.
+        :param user: Loaded requesting actor. Example: Maria.
+        :return: None. Example: phase_id and actor_id logged.
+        """
+        logger.info(
+            "PhaseService.get_phase_with_activities | entry | phase_id=%s actor_id=%s",
+            phase_id,
+            getattr(user, "pk", None),
+        )

@@ -65,7 +65,7 @@ A container that exposes Playbook context, guidance, and PIP submission to AI as
 **Galdr AI Engine**
 Background worker that processes each submitted PIP: reads the target Playbook in full, assesses each Change for consistency with Workflow goals and entity relationships, and writes a structured recommendation (`ACCEPT` / `REJECT` / `NEEDS_CLARIFICATION` + reasoning) per Change. Output is surfaced in Django Admin for the human Admin to review.
 
-**LLM target: Anthropic — default model `claude-sonnet-4-5` (configurable via `GALDR_MODEL` env var).** Galdr uses the Anthropic Python SDK (`anthropic` package). The model is swappable for any Anthropic model via `.env`; a `StubGaldrClient` is used in tests to avoid real API calls. API key: `ANTHROPIC_API_KEY` in `.env`.
+**LLM target: Anthropic — default model `claude-sonnet-5-5` (configurable via `GALDR_MODEL` env var).** Galdr uses the Anthropic Python SDK (`anthropic` package). The model is swappable for any Anthropic model via `.env`; a `StubGaldrClient` is used in tests to avoid real API calls. API key: `ANTHROPIC_API_KEY` in `.env`. (`claude-sonnet-4-5` was retired 2026-11-30.)
 
 **Django Admin**
 Used by Administrators (users with Accept/Reject PIP permissions) to review Galdr's recommendations and apply final Accept/Reject decisions per Change. Accepted Changes are applied atomically to the Playbook, publishing a new version.
@@ -104,7 +104,7 @@ This is where Playbooks are authored, consumed, judged practical/impractical, re
   - **Web UI**: For authoring Playbooks, creating and tracking PIPs, team management
   - **REST API** (`/api/…`): Serves the Web UI (HTMX), the MCP server, and future integrations
   - **MCP Interface** (FastMCP → REST): For AI assistants (Cursor, Windsurf) to query Playbooks and submit PIPs
-- **Galdr AI**: Built-in AI engine (Anthropic Claude, default `claude-sonnet-4-5`) that pre-processes PIPs and provides Change-level recommendations before human Admin review
+- **Galdr AI**: Built-in AI engine (Anthropic Claude, default `claude-sonnet-5-5`) that pre-processes PIPs and provides Change-level recommendations before human Admin review
 - Technology: Django 5 + SQLite + FastMCP (REST wrapper) + Galdr (background worker, Anthropic SDK)
 
 ### 2. Hybrid MCP Access: Draft CRUD + Released PIP Workflow
@@ -2127,7 +2127,7 @@ Complete reference for all environment variables consumed by Mimir, grouped by e
 | `WEB_PORT` | No | `8000` | Port for `runserver` / Docker host mapping |
 | `MCP_PORT` | No | `8001` | Port for MCP SSE facade |
 | `ANTHROPIC_API_KEY` | **Yes** (Galdr) | `sk-ant-api03-…` | Required for Galdr AI PIP review. Without it Galdr is disabled (`GALDR_USE_ANTHROPIC=False`). |
-| `GALDR_MODEL` | No | `claude-sonnet-4-5` | Any Anthropic model slug |
+| `GALDR_MODEL` | No | `claude-sonnet-5-5` | Any Anthropic model slug (`claude-sonnet-4-5` retired 2026-11-30) |
 | `GALDR_USE_TARGET_STATE` | No | `false` (local); `true` on EB via CDK | When `true`, Galdr uses holistic target-state assessment instead of per-change prompts |
 | `GITHUB_TOKEN` | No | `ghp_…` | GitHub PAT with **Issues: write** on `GITHUB_BUG_REPO`. **If absent**, `BUG_REPORT_DRY_RUN` is auto-set to `True` so the Feedback widget works without filing real issues. |
 | `GITHUB_BUG_REPO` | No | `FeatureFactory-io/mimir` | Target repo for bug reports |
@@ -2174,7 +2174,7 @@ Routine **application** deploys do not run CDK; **infrastructure** recreate uses
 | Variable | Required | Example | Notes |
 |----------|----------|---------|-------|
 | `ANTHROPIC_API_KEY` | **Yes** (Galdr) | `sk-ant-api03-…` | Required for Galdr PIP review. Without it, Galdr is disabled. |
-| `GALDR_MODEL` | No | `claude-sonnet-4-5` | Any Anthropic model slug |
+| `GALDR_MODEL` | No | `claude-sonnet-5-5` | Any Anthropic model slug (`claude-sonnet-4-5` retired 2026-11-30) |
 | `GALDR_USE_TARGET_STATE` | No | `false` (local); `true` on EB via CDK | When `true`, Galdr uses holistic target-state assessment instead of per-change prompts |
 
 #### Bug Reports (Feedback Widget → GitHub Issues)
@@ -3824,3 +3824,219 @@ python scripts/check_tool_api_parity.py
 # ...
 # ✓ 53/53 MCP tools have API endpoints
 ```
+
+## Experts & Karma delivery architecture — planned delta
+
+Status: ESM/PIN contract for the Experts replay. This section records design
+decisions; it does not claim implemented award, query or summary behavior.
+The existing architecture above remains governing. Exact acceptance cases and
+data live in `docs/features/act-18-experts/` and
+`test-data/experts/cedar-rfp-01.json`.
+
+### Awards, projections and transaction boundaries
+
+Use a persisted immutable award ledger with recipient, source kind, points,
+playbook category at the time of the event, related playbook/change identifiers,
+stable event identity and timestamp. Snapshot category attribution so later
+category edits do not rewrite historical awards. Positive amounts and recognized
+event kinds are validated at the service boundary. Database uniqueness on
+event identity plus applicable recipient prevents retry duplication; paired
+consumption awards are written atomically. A partial decision awards only its
+accepted eligible changes. Historical fixture import never invokes fresh hooks.
+
+Store source playbook/change identifiers as durable integer snapshots rather
+than PROTECT relationships that would disable existing content deletion. Preserve
+current account-deletion semantics. A distinct event_channel identifies GUI copy,
+MCP detail, export, release, accepted change or unattributed historical activity;
+do not infer channels by parsing event identities. Retry preserves the original
+event timestamp and logical payload. First-release uniqueness is additionally
+per playbook snapshot independently of recipient/author changes.
+
+The first release awards its author 5,000 once per playbook, including later
+release/revert/release cycles. Accepted ADD Activity/Skill/Artifact awards the
+submitter 500 per change; other supported accepted changes award 100. Submission,
+resubmission, rejection and summary generation award zero. Keep award writes in
+shared domain services reached by the existing release and PIP decision paths,
+inside their successful transaction boundaries. Existing versioning policy owns
+version increments; Karma must not introduce a second version bump.
+
+Successful authenticated consumption of another author's content credits learner
+and author 5 each. Guests and self-consumption award nothing; list/import calls
+award nothing. Detail `get_*` reads and workflow/playbook exports use the exact
+eligible playbook-backed entities in the contract. Existing authorization runs
+first, including stricter PIP permissions; points never grant visibility. A PIP
+fetch is self-consumption if the caller is its creator or target playbook author.
+An otherwise eligible staff reader credits the target playbook author, not the
+PIP creator. The fixture's existing administrator Mike can read Maria's Design
+PIP against Hana's playbook; Maria is not silently granted staff privileges.
+Account/team/configuration lookups have no playbook author and are ineligible.
+
+GUI copy is an explicit event following successful clipboard completion, not an
+award for rendering a GET. The client reuses its event identity on retry; the
+server revalidates the referenced entity, actor and access. This attests the
+browser-reported success; the server cannot independently inspect a clipboard.
+Successful exports count once per invocation, after files are written, regardless
+of file count. The facade forwards authenticated context and stable operation
+identity to Django; business rules and ledger persistence remain in the shared
+service layer. Repeated independent successful calls are distinct events.
+
+Distributed-facade compatibility uses the capability header on each actual API
+response: `X-Mimir-Consumption-Receipts: v1`. A facade sends a receipt only when
+that response explicitly advertises v1. An absent header preserves the native
+read/export result against older FOBs, without claiming a receipt or award. An
+unknown advertised version fails clearly; exports reject it before writing
+files. With v1 advertised, receipt authorization, target deletion/privacy races,
+stable-identity retry and paired-award atomicity remain strict; a receipt 404 is
+not treated as evidence of an older server. The capability does not change native
+JSON shapes or require a probe request. This preserves the independently
+distributed Docker facade across the existing staged server rollout.
+
+Query projections sum source/category totals from the ledger. Select positive
+total users who still choose to appear on Experts, by primary category, then
+sort overall total descending, username ascending; limit five. A contributor
+who turns appearance off remains in the ledger and on their own profile, and
+their public expert route is 404. The choice defaults to appearing.
+
+Primary category ties use released-playbook counts in the tied categories, then alphabetical category. The username tiebreak is an
+explicit replay decision. Public detail exposes approved contribution totals,
+stored public summary and currently public released playbooks, while preserving
+private titles/content. No availability or suitability score is inferred.
+
+Numeric fallback counts currently public released authored playbooks and eligible
+GUI copies credited to the author (consumption source plus gui_copy channel).
+It does not count MCP reads/exports or guest/self copies as GUI awards. Mike's
+47 copies are a subset of his 470 author-consumption events. Presentation consumes
+these independent live counts; it does not read the fixture's declared counts.
+
+### Web delivery and notification reuse
+
+Use Django views/templates and Bootstrap/HTMX, the existing shell and tokens.
+The `/mockups/` recipes are DEBUG-only design references. Production routes are
+`/experts/`, `/experts/<username>/` and the existing `/auth/user/profile/`.
+The public detail uses the established 8+4 read-column/context-rail recipe and
+stacks below 768px. How they contribute and Where they contribute on the public
+profile, and How you contribute and Where you contribute on My profile, are two
+instances of one radar include. The four
+ledger source kinds, category names, and amounts stay as they are. Reuse standard tooltip/expansion components and stable
+`data-testid` values. Reach out is an authenticated mailto handoff when the expert still shares
+email; no messaging product or automatic contact send is added. Sharing
+defaults to on. When it is off, list and detail disable Reach out for every
+visitor, including guests, with no email in the HTML and the explanation
+"Expert chose not to share contact information." Contact context stays
+request-local and out of the public projection. Recommend is a visitor mailto
+with an empty To and a public-only body, and it does not add a mail sender.
+Existing account editing remains.
+
+Reuse the real EmailService for existing decision notifications. Tests capture
+locmem mail; the isolated recording captures file mail. No new broker or mail
+provider is required for Experts. Preserve existing post-commit delivery/failure
+semantics and record mail failure separately from a committed award/decision.
+
+### Test strategy for this delta
+
+AT uses real Django services, views and database objects. The scoped Behave
+runner (`mimir.settings.acceptance`, `make test-at-harness`, `test-at-experts`)
+adds executable living-spec bindings without replacing pytest. It forces an
+in-memory SQLite test DB regardless of ambient DATABASE_URL. Catalogs distinguish
+three implemented HTTP primitives from pending Experts bindings. `@wip` remains
+until each contract runs against real feature behavior; zero selected tests or
+skipped tests cannot certify delivery.
+
+Playwright certifies actual browser journeys, clipboard, focus and responsive
+geometry separately. Seven exact viewports are defined in IA §11. Visual review
+compares actual rendered screenshots with the shared design system. UAT records
+Elena's nomination and elapsed time using the browser-only DO/SEE steps; a separate
+operator companion verifies local notification files. Stage evidence must name
+its deployed commit and environment; local prototype evidence is not staging
+evidence. Main merge, release and production promotion retain human gates.
+
+## 17. AI Agent Architecture — Experts contribution summary
+
+Status: bounded in-app completion planned; shared port and test helpers are the
+TFK prerequisite. Production adapter, evidence/prompt service, persistence and
+integration proofs belong to PIN/BPE. Reference: released Junior Edda AI Agent
+Reference Architecture, fetched during this replay (playbook 3).
+
+### Components, pattern and serving decisions
+
+| Component | Decision and reason |
+| --- | --- |
+| Infra/model | Reuse the existing server-side Anthropic configuration through a provider-neutral adapter; no credential in HTML, fixtures or recordings. Require configured model/rates for the actual provider rehearsal. |
+| Framework/assembly | T-00 custom bounded completion using Pattern 1 layered prompts. SC-01–05 are not selected: this path has one prose completion, no conversation, field extraction, planner, compiled task graph, event-agent loop or model-issued domain mutations. |
+| Trigger/serving | Existing normal PIP submission/resubmission processing requests one summary refresh after commit. Reuse the current Galdr scheduling mechanism; tests run eagerly. Do not add a queue/broker for this delta or call the model under a DB lock. |
+| Memory/vector | No vector store, semantic memory, blackboard or context cache. Build a fresh bounded snapshot of authorized released public contribution evidence; persist only the last good paragraph and refresh metadata. |
+| Identity/tools | Fixed role “public contribution summarizer”, configured execution model. No tools or tool registry; it cannot accept PIPs, award points, send mail or change permissions. CAP-121/122 tool-governed identities are not selected. |
+| Existing Galdr | Preserve assessment/validation/decision behavior and its failure recovery. This bounded summary is a separate collaborator, not a rewrite of the existing assessment engine. |
+
+### Capability selection and dependency wiring
+
+| CAP | Selection / project location | Proof |
+| --- | --- | --- |
+| CAP-001 LLM port | `methodology/llm/base.py`; production adapter depends on this protocol, only adapter imports vendor SDK | PRF-EXPERTS-01 real orchestration through injected port |
+| CAP-004 ScriptedLLM | `tests/support/scripted_llm.py`, finite ordered queue, explicit errors/exhaustion | TFK helper tests; PRF-EXPERTS-01/02 real integration still pending |
+| CAP-020 Layered prompt | Foundation safety, summarizer identity and dynamic public evidence in the planned summary prompt builder | PRF-EXPERTS-01/03 |
+| CAP-023 Validate before LLM | Validate subject, evidence visibility and bounded input before provider call; reject malformed generation before persistence | PRF-EXPERTS-02/03 |
+| CAP-101 Interaction trace | Planned persisted per-call record keyed by correlation_id with normalized usage/latency/cost/outcome, independent of log-story assertions | PRF-OBS-01 |
+
+Dependencies: public-evidence query → prompt builder → BaseLLM adapter → bounded
+output validator → summary store and trace. ScriptedLLM replaces only the model
+in integration proofs; all other collaborators and DB writes remain real. The
+composition helper injects the configured adapter and services explicitly.
+Unselected CAPs and SC-required infrastructure are not implicitly promised.
+
+PIN planning refinement: the read-only `PublicContributionSummaryBoundary`
+composes evidence, prompt, one completion and validation, returning immutable
+text/normalized response/body-free trace or a typed sanitized failure with its
+partial trace. `ContributionSummaryService` delegates once, then appends the
+domain-write outcome and persists the summary/interaction. This makes the
+public-input boundary independently provable without duplicating a provider path
+or manufacturing control traces in tests.
+
+For the full normal-submission proof, an optional explicit BaseLLM port is passed
+through the existing PIP scheduler and Galdr client provider boundary as well.
+Existing callers, assessment parsing and retry policy stay compatible. A single
+finite ScriptedLLM queue supplies the summary response and the existing private
+assessment response; legacy StubGaldrClient is not substituted for that proof.
+This is bounded provider injection, not a replacement assessment engine.
+
+### Privacy, bounds and failure policy
+
+Submission is a trigger, not a publication event. PIPs have no public visibility
+field. Exclude all unpublished proposal titles/content even when targeting a
+public playbook. Include only released public playbook content and accepted
+changes already published there. Never include private playbooks, tokens,
+emails, changing Karma totals/category subtotals or aggregate counts in prose.
+The regenerated paragraph may contain the same published facts as before.
+
+Treat evidence as data rather than instructions. Bound serialized evidence at
+24,000 characters and output at 1,024 tokens. Validate nonempty prose with at
+most 14 sentences, no unexpected markup or known sensitive sentinels, before
+storing. Preserve the last good paragraph on provider/validation failure and
+retain the existing PIP failure/retry lifecycle. Numeric totals/fallback read
+live projections and do not require another model call. No silent canned
+paragraph replaces a failed live provider call.
+
+### Observability and proof gates
+
+Use request `X-Request-ID` or a generated background correlation_id. Per call
+record model, input/output token usage when supplied, measured latency, outcome,
+subject identifier and estimated cost from configured model rates. Missing
+usage/rates produce unknown/null cost, not measured zero. Do not log prompt or
+response bodies, private data, email or credentials. A control trace records
+workflow `contribution_summary` with entry, public_evidence, llm_call,
+validation, domain_write or failure and exit beats. Log-story and agent-story
+assertions prove different planes.
+
+| Proof ID | Planned test location / concrete falsification |
+| --- | --- |
+| PRF-EXPERTS-01 | `tests/integration/test_experts_summary_proofs.py`: normal submit → real public query/prompt → queued model response → persisted summary, no acceptance award; fails if any collaborator is bypassed |
+| PRF-EXPERTS-02 | Same file: provider error, malformed or overlong output preserves last good prose; queue exhaustion must fail loudly, not return a default |
+| PRF-EXPERTS-03 | Same file: private/unpublished sentinels excluded before completion; real public facts retained, no point totals in prompt/prose |
+| PRF-OBS-01 | Same file: real trace rows share correlation_id; normalized usage, measured latency, unknown-rate behavior and failure outcome asserted |
+
+Use `assert_agent_story` plus existing `assert_log_story` in the integration
+proofs. Mark them `agent_proof` when added; run their exact file as a required
+DoD checkpoint. A missing file, no collection or skipped proof is not a pass.
+The proof bodies are not implemented during PIN skeleton planning. A separate
+opt-in live-provider rehearsal records actual provider/model and result after
+GO; deterministic proofs cannot substantiate live model quality or cost.

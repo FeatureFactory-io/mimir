@@ -88,10 +88,15 @@ else
 fi
 
 # ── 4. Deploy to idle env ─────────────────────────────────────────────────────
-# Build option-settings array: always set MIMIR_GIT_REVISION; optionally propagate
-# GH_BUG_REPORT_TOKEN (GitHub PAT for the in-app Feedback widget → Issues: write).
-# Setting it here ensures the env var survives across deploys without manual console edits.
+# Build option-settings array: always set MIMIR_GIT_REVISION and GALDR_MODEL;
+# optionally propagate GH_BUG_REPORT_TOKEN (GitHub PAT for the in-app Feedback
+# widget → Issues: write). Setting these here ensures env vars survive across
+# deploys without manual console edits, and idle never reintroduces a retired
+# Anthropic model on promote/swap.
+GALDR_MODEL_VALUE="${GALDR_MODEL:-claude-sonnet-5-5}"
 OPTION_SETTINGS="Namespace=aws:elasticbeanstalk:application:environment,OptionName=MIMIR_GIT_REVISION,Value=${GIT_REVISION}"
+OPTION_SETTINGS="${OPTION_SETTINGS} Namespace=aws:elasticbeanstalk:application:environment,OptionName=GALDR_MODEL,Value=${GALDR_MODEL_VALUE}"
+echo "GALDR_MODEL will be set to ${GALDR_MODEL_VALUE} on idle env"
 if [ -n "${GH_BUG_REPORT_TOKEN:-}" ]; then
   OPTION_SETTINGS="${OPTION_SETTINGS} Namespace=aws:elasticbeanstalk:application:environment,OptionName=GITHUB_TOKEN,Value=${GH_BUG_REPORT_TOKEN}"
   echo "GH_BUG_REPORT_TOKEN present — will set GITHUB_TOKEN on idle env"

@@ -5,6 +5,8 @@ Common settings shared across all environments (dev, test, prod).
 Environment-specific overrides in dev.py, test.py, prod.py.
 """
 
+from __future__ import annotations
+
 import logging
 import os
 from pathlib import Path
@@ -80,6 +82,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Custom middleware for request ID tracking
     "mimir.middleware.RequestIDMiddleware",
+    "mimir.middleware.ConsumptionReceiptCapabilityMiddleware",
 ]
 
 ROOT_URLCONF = "mimir.urls"
@@ -150,8 +153,15 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Galdr AI review worker
-GALDR_MODEL = os.environ.get("GALDR_MODEL", "claude-sonnet-4-20250514")
+GALDR_MODEL = os.environ.get("GALDR_MODEL", "claude-sonnet-5-5")
 GALDR_USE_ANTHROPIC = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+
+# Server-only provider override. The submission scheduler captures it before dispatch.
+CONTRIBUTION_SUMMARY_LLM = None
+# Optional JSON model-to-[input, output] USD rates per million tokens.
+CONTRIBUTION_SUMMARY_MODEL_RATES = os.environ.get(
+    "CONTRIBUTION_SUMMARY_MODEL_RATES", ""
+)
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@mimir.local")
 
@@ -184,21 +194,21 @@ SESSION_COOKIE_SAMESITE = "Lax"  # CSRF protection
 # https://www.django-rest-framework.org/api-guide/settings/
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
-        'rest_framework.authentication.SessionAuthentication',  # For browsable API
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",  # For browsable API
     ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated',
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 100,
-    'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',
-        'rest_framework.renderers.BrowsableAPIRenderer',  # Disable in prod
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 100,
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+        "rest_framework.renderers.BrowsableAPIRenderer",  # Disable in prod
     ],
-    'EXCEPTION_HANDLER': 'methodology.api.exceptions.custom_exception_handler',
+    "EXCEPTION_HANDLER": "methodology.api.exceptions.custom_exception_handler",
 }
 
 # Django messages → Bootstrap alert classes (alert-danger, not alert-error).
-MESSAGE_TAGS = {message_constants.ERROR: 'danger'}
+MESSAGE_TAGS = {message_constants.ERROR: "danger"}

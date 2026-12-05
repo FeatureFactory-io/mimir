@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Experts{% endblock %}
+
+{% block content %}
+<header class="hg-page-header mb-4">
+  <h1 class="hg-page-title d-flex align-items-center gap-2">
+    <i class="fa-solid fa-user-graduate hg-page-title-icon text-primary" aria-hidden="true"></i><span>Experts</span>
+  </h1>
+  <p class="text-muted mb-0">Top contributors by playbook category</p>
+</header>
+{% if not user.is_authenticated %}
+<div class="alert alert-info" data-testid="guest-auth-banner">
+  Sign in to reach out to a contributor.
+  <a href="{% url 'login' %}" data-testid="experts-guest-login">Sign In</a> ·
+  <a href="{% url 'register' %}" data-testid="experts-guest-register">Register</a>
+</div>
+{% endif %}
+{% include "includes/category_pills.html" with category_options=category_options nav_test_id="experts-category-tabs" %}
+<section data-testid="experts-leaderboard" aria-label="Ranked contributors">
+  {% for person in people %}
+  <article class="card hg-card experts-card mb-3" data-testid="experts-card-{{ person.username }}"
+           data-total-points="{{ person.total_points|unlocalize }}" data-category-points="{{ person.category_subtotal|unlocalize }}">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div class="expert-identification d-flex align-items-center gap-3">
+        <span class="expert-rank text-muted fw-semibold" aria-label="Rank {{ forloop.counter }}" data-testid="expert-card-rank">{{ forloop.counter }}</span>
+        <span class="expert-avatar rounded-circle d-flex align-items-center justify-content-center fw-semibold"
+              role="img" aria-label="{{ person.name }} initials" data-testid="experts-card-initials-{{ person.username }}">{{ person.initials }}</span>
+        <div class="expert-identity">
+          <h2 class="h5 mb-1" data-testid="expert-card-name">{{ person.name }}</h2>
+          <span class="badge text-bg-light border" data-testid="expert-card-category">{{ person.primary_category }}</span>
+          <p class="expert-hint text-muted small mb-0 mt-2" data-testid="experts-card-hint-{{ person.username }}">{{ person.hint }}</p>
+        </div>
+      </div>
+      <div class="expert-score text-md-end">
+        <div class="h4 text-primary mb-0" data-testid="expert-card-karma">{{ person.formatted_karma }}</div>
+        <div class="small text-muted">Karma</div>
+      </div>
+      <div class="expert-card-actions d-flex flex-wrap gap-2" role="toolbar" aria-label="Actions for {{ person.name }}">
+        <a class="btn btn-outline-primary" href="{% url 'expert_detail' person.username %}"
+           title="View public contribution evidence for {{ person.name }}"
+           data-testid="experts-view-profile-{{ person.username }}"><i class="fa-solid fa-user-graduate me-1" aria-hidden="true"></i>View profile</a>
+        <a class="btn btn-outline-primary" href="{{ person.recommend_href }}"
+           title="Recommend {{ person.name }} via your email client"
+           data-testid="experts-recommend-{{ person.username }}"><i class="fa-solid fa-share me-1" aria-hidden="true"></i>Recommend</a>
+        {% include "experts/_reach_out.html" with person=person only %}
+      </div>
+    </div>
+  </article>
+  {% empty %}
+  <div class="alert alert-info" data-testid="experts-empty">No experts in {{ selected_category_label }} yet — release a playbook to be the first</div>
+  {% endfor %}
+</section>
+{% endblock %}

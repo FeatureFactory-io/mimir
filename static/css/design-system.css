@@ -940,3 +940,45 @@ body.hg-landing main.hg-main {
   margin-bottom: 0.6rem;
   width: 2.25rem;
 }
+
+.karma-radar-card .card-body { padding-top: 1.15rem; padding-bottom: 0.85rem; }
+.karma-radar-card h2 { margin-bottom: 0.25rem; }
+.karma-radar-plot {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) minmax(0, 7.5rem);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "north north north" "west plot east" "south south south";
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+}
+@container (max-width: 36rem) {
+  .karma-radar-plot {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "north" "west" "plot" "east" "south";
+  }
+  .karma-radar-label[data-place="left"],
+  .karma-radar-label[data-place="right"] {
+    text-align: center;
+  }
+}
+.karma-radar-plot[data-sides="false"] {
+  grid-template-columns: minmax(8.5rem, 1fr);
+  grid-template-areas: "north" "plot" "south";
+}
+.karma-radar-svg { grid-area: plot; width: 100%; height: auto; aspect-ratio: 1; }
+.karma-radar-disk { fill: var(--hg-primary-100); }
+.karma-radar-ring { fill: none; stroke: #c5d0e0; stroke-width: 0.55; }
+.karma-radar-axis { stroke: #8ea0b8; stroke-width: 0.45; }
+.karma-radar-shape { fill: rgba(31, 58, 95, 0.5); stroke: var(--hg-primary); stroke-width: 1.35; stroke-linejoin: round; }
+.karma-radar-arm { stroke: var(--hg-primary); stroke-width: 1.5; stroke-linecap: round; }
+.karma-radar-dot { fill: var(--hg-accent); stroke: #fff; stroke-width: 0.8; }
+.karma-radar-label { margin: 0; line-height: 1.15; hyphens: manual; }
+.karma-radar-label[data-place="top"] { grid-area: north; text-align: center; }
+.karma-radar-label[data-place="bottom"] { grid-area: south; text-align: center; }
+.karma-radar-label[data-place="left"] { grid-area: west; justify-self: stretch; width: 100%; min-width: 0; text-align: right; }
+.karma-radar-label[data-place="right"] { grid-area: east; justify-self: stretch; width: 100%; min-width: 0; text-align: left; }
+.karma-radar-name { display: block; max-width: 100%; font-size: 0.6875rem; font-weight: 500; color: var(--hg-ink-muted); overflow-wrap: anywhere; }
+.karma-radar-value { display: block; font-size: 0.8125rem; font-weight: 650; color: var(--hg-primary); }

@@ -7,12 +7,21 @@ same semantic return shapes as the ORM-based tools.py (where applicable).
 
 No Django, no ORM — only the standard library + httpx.
 """
+
+from __future__ import annotations
+
 import logging
-import os
+from collections.abc import Callable, Iterator, Mapping
+from datetime import datetime
+from functools import partial
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal, NamedTuple, Optional
+from uuid import UUID, uuid4
+
+import httpx
 
 from mcp_integration.facade.client import check_response, get_client, get_server_url
+from mcp_integration.facade.export_paths import confined_export_path
 from mcp_integration.facade.workspace_mount import (
     ensure_import_supported_on_server,
     ensure_readable_workspace_path,
@@ -21,11 +30,68 @@ from mcp_integration.facade.workspace_mount import (
 )
 
 logger = logging.getLogger(__name__)
+_RECEIPT_PATH = "/api/consumption-receipts/"
+_RECEIPT_CAPABILITY_HEADER = "X-Mimir-Consumption-Receipts"
+_RECEIPT_CAPABILITY_VERSION = "v1"
+_RECEIPT_ATTEMPTS = 2
+_RETRYABLE_RECEIPT_STATUS = {408, 429, 500, 502, 503, 504}
+_MCP_DETAIL_CHANNEL = "mcp_detail"
+_DETAIL_REJECT_LOG = "%s | branch | entity_id=%s event_identity=%s reason=read_rejected"
+_EXPORT_CHANNEL = "export"
+_ADE_RULE_FOLDERS = {"cursor": (".cursor", "rules"), "devin": (".windsurf", "rules")}
+
+
+class _ExportWrite(NamedTuple):
+    """One ordered output rooted in an approved workspace path."""
+
+    root: Path
+    folders: tuple[str, ...]
+    filename: str
+    content: str
+    only_if_missing: bool = False
+
+
+class _LocalExportPlan(NamedTuple):
+    """Complete ordered file work and the existing result assembled afterward."""
+
+    writes: tuple[_ExportWrite, ...]
+    build_result: Callable[[], dict]
+
+
+# ============================================================================
+# EXPERT DIRECTORY TOOLS (3)
+# ============================================================================
+
+
+def list_experts(category: str = "development") -> list:
+    """List every listed expert in a category without the web cap."""
+    logger.info(f"HTTP Tool: list_experts category={category}")
+    r = get_client().get("/api/experts/", params={"category": category})
+    data = check_response(r, "list_experts")
+    return data if isinstance(data, list) else data.get("results", data)
+
+
+def search_experts(query: str, category: str = "all") -> list:
+    """Search listed experts by public text."""
+    logger.info(f"HTTP Tool: search_experts category={category}")
+    r = get_client().get(
+        "/api/experts/search/", params={"q": query, "category": category}
+    )
+    data = check_response(r, "search_experts")
+    return data if isinstance(data, list) else data.get("results", data)
+
+
+def get_expert(username: str) -> dict:
+    """Load one public expert profile."""
+    logger.info(f"HTTP Tool: get_expert username={username}")
+    r = get_client().get(f"/api/experts/{username}/")
+    return check_response(r, "get_expert")
 
 
 # ============================================================================
 # PLAYBOOK TOOLS (5)
 # ============================================================================
+
 
 def create_playbook(
     name: str,
@@ -43,23 +109,28 @@ def create_playbook(
     :return: Created playbook dict
     """
     logger.info(f'HTTP Tool: create_playbook name="{name}"')
-    r = get_client().post("/api/playbooks/", json={
-        "name": name,
-        "description": description,
-        "category": category,
-        "visibility": visibility,
-    })
+    r = get_client().post(
+        "/api/playbooks/",
+        json={
+            "name": name,
+            "description": description,
+            "category": category,
+            "visibility": visibility,
+        },
+    )
     return check_response(r, "create_playbook")
 
 
-def list_playbooks(status: Literal["draft", "released", "active", "all"] = "all") -> list:
+def list_playbooks(
+    status: Literal["draft", "released", "active", "all"] = "all",
+) -> list:
     """
     List playbooks filtered by status.
 
     :param status: Filter by status or "all". Example: "draft"
     :return: List of playbook dicts
     """
-    logger.info(f'HTTP Tool: list_playbooks status={status}')
+    logger.info(f"HTTP Tool: list_playbooks status={status}")
     params = {} if status == "all" else {"status": status}
     r = get_client().get("/api/playbooks/", params=params)
     data = check_response(r, "list_playbooks")
@@ -70,6 +141,7 @@ def get_playbook(
     playbook_id: int,
     include_history: bool = False,
     version: str | None = None,
+    event_identity: str | None = None,
 ) -> dict:
     """
     Get playbook details with workflows and optional version history.
@@ -83,22 +155,39 @@ def get_playbook(
     :param version: When provided, returns only the recorded snapshot at that
         version (``snapshot_data`` + metadata). Raises ValueError if not found.
         Takes precedence over ``include_history``. Example: "1.0"
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Playbook dict with nested workflows (and optionally ``versions``);
         or snapshot dict when ``version`` is supplied (contains
         ``snapshot_data``, no top-level ``workflows`` key).
     :raises ValueError: if the requested version does not exist.
     """
-    logger.info('HTTP Tool: get_playbook id=%s include_history=%s version=%s', playbook_id, include_history, version)
-    params: dict = {}
+    tool = "get_playbook"
+    identity = _resolve_consumption_event_identity(event_identity)
+    params = {}
     if include_history:
-        params['include_history'] = 'true'
+        params["include_history"] = "true"
     if version is not None:
-        params['version'] = version
-    r = get_client().get(f"/api/playbooks/{playbook_id}/", params=params)
-    if version is not None and r.status_code == 404:
-        data = r.json()
-        raise ValueError(data.get('detail', f'Version {version} not found for playbook {playbook_id}.'))
-    return check_response(r, "get_playbook")
+        params["version"] = version
+    try:
+        response = get_client().get(f"/api/playbooks/{playbook_id}/", params=params)
+        if version is not None and response.status_code == 404:
+            raise ValueError(
+                response.json().get(
+                    "detail", f"Version {version} not found for playbook {playbook_id}."
+                )
+            )
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, playbook_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="playbook",
+        entity_id=playbook_id,
+        event_identity=identity,
+    )
 
 
 def update_playbook(
@@ -118,11 +207,17 @@ def update_playbook(
     :param visibility: New visibility or None
     :return: Updated playbook dict
     """
-    logger.info(f'HTTP Tool: update_playbook id={playbook_id}')
-    payload = {k: v for k, v in {
-        "name": name, "description": description, "category": category,
-        "visibility": visibility,
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_playbook id={playbook_id}")
+    payload = {
+        k: v
+        for k, v in {
+            "name": name,
+            "description": description,
+            "category": category,
+            "visibility": visibility,
+        }.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/playbooks/{playbook_id}/", json=payload)
     return check_response(r, "update_playbook")
 
@@ -134,7 +229,7 @@ def delete_playbook(playbook_id: int) -> dict:
     :param playbook_id: Playbook ID. Example: 1
     :return: Confirmation dict
     """
-    logger.info(f'HTTP Tool: delete_playbook id={playbook_id}')
+    logger.info(f"HTTP Tool: delete_playbook id={playbook_id}")
     r = get_client().delete(f"/api/playbooks/{playbook_id}/")
     return check_response(r, "delete_playbook")
 
@@ -142,6 +237,7 @@ def delete_playbook(playbook_id: int) -> dict:
 # ============================================================================
 # WORKFLOW TOOLS (5)
 # ============================================================================
+
 
 def create_workflow(
     playbook_id: int,
@@ -181,22 +277,37 @@ def list_workflows(playbook_id: int) -> list:
     :param playbook_id: Parent playbook ID. Example: 1
     :return: List of workflow dicts
     """
-    logger.info(f'HTTP Tool: list_workflows playbook={playbook_id}')
+    logger.info(f"HTTP Tool: list_workflows playbook={playbook_id}")
     r = get_client().get("/api/workflows/", params={"playbook_id": playbook_id})
     data = check_response(r, "list_workflows")
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_workflow(workflow_id: int) -> dict:
+def get_workflow(workflow_id: int, event_identity: str | None = None) -> dict:
     """
     Get workflow details with activities.
 
     :param workflow_id: Workflow ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Workflow dict with nested activities
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_workflow id={workflow_id}')
-    r = get_client().get(f"/api/workflows/{workflow_id}/")
-    return check_response(r, "get_workflow")
+    tool = "get_workflow"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/workflows/{workflow_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, workflow_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="workflow",
+        entity_id=workflow_id,
+        event_identity=identity,
+    )
 
 
 def update_workflow(
@@ -216,13 +327,17 @@ def update_workflow(
     :param abbreviation: New 2–8 letter code or None. Example: "IDA"
     :return: Updated workflow dict
     """
-    logger.info(f'HTTP Tool: update_workflow id={workflow_id}')
-    payload = {k: v for k, v in {
-        "name": name,
-        "description": description,
-        "order": order,
-        "abbreviation": abbreviation,
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_workflow id={workflow_id}")
+    payload = {
+        k: v
+        for k, v in {
+            "name": name,
+            "description": description,
+            "order": order,
+            "abbreviation": abbreviation,
+        }.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/workflows/{workflow_id}/", json=payload)
     return check_response(r, "update_workflow")
 
@@ -234,7 +349,7 @@ def delete_workflow(workflow_id: int) -> dict:
     :param workflow_id: Workflow ID. Example: 1
     :return: Confirmation dict
     """
-    logger.info(f'HTTP Tool: delete_workflow id={workflow_id}')
+    logger.info(f"HTTP Tool: delete_workflow id={workflow_id}")
     r = get_client().delete(f"/api/workflows/{workflow_id}/")
     return check_response(r, "delete_workflow")
 
@@ -243,12 +358,13 @@ def delete_workflow(workflow_id: int) -> dict:
 # ACTIVITY TOOLS (6)
 # ============================================================================
 
+
 def create_activity(
     workflow_id: int,
     name: str,
     guidance: str = "",
     phase_id: int = None,
-    predecessor_id: int = None
+    predecessor_id: int = None,
 ) -> dict:
     """
     Create activity in workflow (DRAFT playbook).
@@ -261,9 +377,7 @@ def create_activity(
     :return: Created activity dict
     """
     logger.info(f'HTTP Tool: create_activity name="{name}" workflow={workflow_id}')
-    payload = {
-        "workflow_id": workflow_id, "name": name, "guidance": guidance
-    }
+    payload = {"workflow_id": workflow_id, "name": name, "guidance": guidance}
     if phase_id is not None:
         payload["phase_id"] = phase_id
     if predecessor_id is not None:
@@ -279,22 +393,37 @@ def list_activities(workflow_id: int) -> list:
     :param workflow_id: Parent workflow ID. Example: 1
     :return: List of activity dicts
     """
-    logger.info(f'HTTP Tool: list_activities workflow={workflow_id}')
+    logger.info(f"HTTP Tool: list_activities workflow={workflow_id}")
     r = get_client().get("/api/activities/", params={"workflow_id": workflow_id})
     data = check_response(r, "list_activities")
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_activity(activity_id: int) -> dict:
+def get_activity(activity_id: int, event_identity: str | None = None) -> dict:
     """
     Get activity details with dependencies, agent, skill, and artifacts.
 
     :param activity_id: Activity ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Activity dict with predecessor/successor, agent, skill, artifacts
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_activity id={activity_id}')
-    r = get_client().get(f"/api/activities/{activity_id}/")
-    return check_response(r, "get_activity")
+    tool = "get_activity"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/activities/{activity_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, activity_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="activity",
+        entity_id=activity_id,
+        event_identity=identity,
+    )
 
 
 def update_activity(
@@ -302,7 +431,7 @@ def update_activity(
     name: str = None,
     guidance: str = None,
     phase_id: int = None,
-    order: int = None
+    order: int = None,
 ) -> dict:
     """
     Update activity in DRAFT playbook.
@@ -314,10 +443,17 @@ def update_activity(
     :param order: New order or None
     :return: Updated activity dict
     """
-    logger.info(f'HTTP Tool: update_activity id={activity_id}')
-    payload = {k: v for k, v in {
-        "name": name, "guidance": guidance, "phase_id": phase_id, "order": order
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_activity id={activity_id}")
+    payload = {
+        k: v
+        for k, v in {
+            "name": name,
+            "guidance": guidance,
+            "phase_id": phase_id,
+            "order": order,
+        }.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/activities/{activity_id}/", json=payload)
     return check_response(r, "update_activity")
 
@@ -329,7 +465,7 @@ def delete_activity(activity_id: int) -> dict:
     :param activity_id: Activity ID. Example: 1
     :return: Confirmation dict
     """
-    logger.info(f'HTTP Tool: delete_activity id={activity_id}')
+    logger.info(f"HTTP Tool: delete_activity id={activity_id}")
     r = get_client().delete(f"/api/activities/{activity_id}/")
     return check_response(r, "delete_activity")
 
@@ -342,36 +478,19 @@ def set_predecessor(activity_id: int, predecessor_id: int) -> dict:
     :param predecessor_id: Predecessor activity ID. Example: 1
     :return: Updated activity dict
     """
-    logger.info(f'HTTP Tool: set_predecessor activity={activity_id} predecessor={predecessor_id}')
-    r = get_client().put(f"/api/activities/{activity_id}/predecessor/", json={
-        "predecessor_id": predecessor_id
-    })
+    logger.info(
+        f"HTTP Tool: set_predecessor activity={activity_id} predecessor={predecessor_id}"
+    )
+    r = get_client().put(
+        f"/api/activities/{activity_id}/predecessor/",
+        json={"predecessor_id": predecessor_id},
+    )
     return check_response(r, "set_predecessor")
 
 
 # ============================================================================
 # WORKFLOW EXPORT / IMPORT TOOLS (4)
 # ============================================================================
-
-def _write_workflow_rule_files(resolved_target: Path, rule_files: list) -> tuple[Path | None, list[str]]:
-    """
-    Write linked rule files next to the playbook/workflow export root.
-
-    :param resolved_target: Export target directory. Example: Path(".cursor/playbooks/Edda")
-    :param rule_files: ``[{"filename": "pytest.mdc", "content": "..."}]``
-    :return: (rules directory or None, absolute paths written)
-    """
-    if not rule_files:
-        return None, []
-    rules_dir = resolved_target.parent / "rules"
-    rules_dir.mkdir(parents=True, exist_ok=True)
-    written_paths = []
-    for file_entry in rule_files:
-        dest = rules_dir / file_entry["filename"]
-        dest.write_text(file_entry["content"], encoding="utf-8")
-        written_paths.append(str(dest))
-    logger.info("HTTP Tool: wrote %s rule files to %s", len(written_paths), rules_dir)
-    return rules_dir, written_paths
 
 
 def _find_cursor_rules_dir(resolved_target: Path) -> Path | None:
@@ -389,28 +508,9 @@ def _find_cursor_rules_dir(resolved_target: Path) -> Path | None:
     return None
 
 
-def _copy_missing_cursor_rules(cursor_rules_dir: Path, rule_paths: list[str]) -> list[str]:
-    """
-    Copy exported rules into ``.cursor/rules`` only when the file is absent.
-
-    :param cursor_rules_dir: Active Cursor rules directory
-    :param rule_paths: Absolute paths of just-written playbook rule files
-    :return: Absolute paths copied
-    """
-    cursor_rules_dir.mkdir(parents=True, exist_ok=True)
-    copied = []
-    for path in rule_paths:
-        src = Path(path)
-        dest = cursor_rules_dir / src.name
-        if dest.exists():
-            continue
-        dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
-        copied.append(str(dest))
-        logger.info("HTTP Tool: copied missing Cursor rule %s", dest)
-    return copied
-
-
-def _cursor_rules_sync_report(cursor_rules_dir: Path | None, rule_paths: list[str]) -> dict:
+def _cursor_rules_sync_report(
+    cursor_rules_dir: Path | None, rule_paths: list[str]
+) -> dict:
     """
     Compare exported rule files against active ``.cursor/rules`` copies.
 
@@ -420,7 +520,9 @@ def _cursor_rules_sync_report(cursor_rules_dir: Path | None, rule_paths: list[st
     """
     if not rule_paths:
         return {
-            "active_cursor_rules_dir": str(cursor_rules_dir) if cursor_rules_dir else "",
+            "active_cursor_rules_dir": (
+                str(cursor_rules_dir) if cursor_rules_dir else ""
+            ),
             "active_cursor_rules_synchronized": None,
             "stale_or_missing_active_rules": [],
         }
@@ -434,7 +536,9 @@ def _cursor_rules_sync_report(cursor_rules_dir: Path | None, rule_paths: list[st
     for path in rule_paths:
         src = Path(path)
         dest = cursor_rules_dir / src.name
-        if not dest.exists() or dest.read_text(encoding="utf-8") != src.read_text(encoding="utf-8"):
+        if not dest.exists() or dest.read_text(encoding="utf-8") != src.read_text(
+            encoding="utf-8"
+        ):
             stale.append(src.name)
     return {
         "active_cursor_rules_dir": str(cursor_rules_dir),
@@ -457,7 +561,9 @@ def _workflow_export_message(
         )
     names = ", ".join(Path(path).name for path in rule_paths)
     dest = rules_dir or Path(rule_paths[0]).parent
-    active_dir = sync_report.get("active_cursor_rules_dir") or "(not a Cursor playbook tree)"
+    active_dir = (
+        sync_report.get("active_cursor_rules_dir") or "(not a Cursor playbook tree)"
+    )
     if sync_report.get("active_cursor_rules_synchronized") is True:
         sync_text = f"Active Cursor rules at {active_dir} are synchronized."
     else:
@@ -476,7 +582,7 @@ def _workflow_export_message(
 def export_workflow_to_local(
     workflow_id: int,
     target_directory: str = ".windsurf/workflows",
-    folder_name: str = None
+    folder_name: str = None,
 ) -> dict:
     """
     Export workflow to local AI workspace as markdown files.
@@ -494,42 +600,25 @@ def export_workflow_to_local(
     :param folder_name: Folder name. Example: "FFE" (defaults to workflow slug)
     :return: Export result with file paths, rule paths, and Cursor sync status
     """
-    logger.info(
-        'HTTP Tool: export_workflow_to_local workflow=%s target=%s folder=%s',
-        workflow_id,
-        target_directory,
-        folder_name,
-    )
-    payload = {}
-    if folder_name:
-        payload["folder_name"] = folder_name
-    r = get_client().post(f"/api/workflows/{workflow_id}/export/", json=payload)
-    data = check_response(r, "export_workflow_to_local")
-
-    resolved_target = ensure_writable_workspace_path(
-        target_directory,
-        purpose="export",
-    )
-    wf_dir = resolved_target / data["folder_name"]
-    wf_dir.mkdir(parents=True, exist_ok=True)
-    for file_entry in data["workflow_files"]:
-        (wf_dir / file_entry["filename"]).write_text(
-            file_entry["content"], encoding="utf-8"
-        )
-    logger.info(
-        'HTTP Tool: wrote %s workflow files to %s',
-        len(data["workflow_files"]),
-        wf_dir,
+    return _run_local_export(
+        entity_type="workflow",
+        entity_id=workflow_id,
+        route=f"/api/workflows/{workflow_id}/export/",
+        target_directory=target_directory,
+        payload={"folder_name": folder_name} if folder_name else {},
+        planner=_preflight_workflow_export,
     )
 
-    rules_dir, rule_export_paths = _write_workflow_rule_files(
-        resolved_target, data.get("rule_files") or []
-    )
-    cursor_rules_dir = _find_cursor_rules_dir(resolved_target)
-    if cursor_rules_dir is not None and rule_export_paths:
-        _copy_missing_cursor_rules(cursor_rules_dir, rule_export_paths)
+
+def _workflow_export_result(
+    data: dict,
+    wf_dir: Path,
+    rules_dir: Path | None,
+    rule_export_paths: list[str],
+    cursor_rules_dir: Path | None,
+) -> dict:
+    """Report the files and active Cursor rule status in the existing result shape."""
     sync_report = _cursor_rules_sync_report(cursor_rules_dir, rule_export_paths)
-
     return {
         "status": "exported",
         "workflow_id": data["workflow_id"],
@@ -540,9 +629,13 @@ def export_workflow_to_local(
         "rule_export_paths": rule_export_paths,
         "rules_export_path": str(rules_dir) if rules_dir else "",
         "active_cursor_rules_dir": sync_report["active_cursor_rules_dir"],
-        "active_cursor_rules_synchronized": sync_report["active_cursor_rules_synchronized"],
+        "active_cursor_rules_synchronized": sync_report[
+            "active_cursor_rules_synchronized"
+        ],
         "stale_or_missing_active_rules": sync_report["stale_or_missing_active_rules"],
-        "message": _workflow_export_message(wf_dir, rules_dir, rule_export_paths, sync_report),
+        "message": _workflow_export_message(
+            wf_dir, rules_dir, rule_export_paths, sync_report
+        ),
     }
 
 
@@ -589,14 +682,7 @@ def export_playbook_to_local(
             sync_root_rules=True,
         )
     """
-    logger.info(
-        'HTTP Tool: export_playbook_to_local playbook=%s target=%s folder=%s ade_targets=%s',
-        playbook_id,
-        target_directory,
-        folder_name,
-        ade_targets,
-    )
-    payload: dict = {
+    payload: dict[str, object] = {
         "force_apply": force_apply,
         "sync_root_rules": sync_root_rules,
     }
@@ -606,61 +692,33 @@ def export_playbook_to_local(
         payload["ade_targets"] = ade_targets
     if ade_target:
         payload["ade_target"] = ade_target
-    r = get_client().post(f"/api/playbooks/{playbook_id}/export-local/", json=payload)
-    data = check_response(r, "export_playbook_to_local")
+    return _run_local_export(
+        entity_type="playbook",
+        entity_id=playbook_id,
+        route=f"/api/playbooks/{playbook_id}/export-local/",
+        target_directory=target_directory,
+        payload=payload,
+        planner=partial(
+            _preflight_playbook_export,
+            additional_targets=additional_targets,
+            sync_root_rules=sync_root_rules,
+            ade_targets=ade_targets,
+            ade_target=ade_target,
+        ),
+    )
 
-    resolved_target = ensure_writable_workspace_path(target_directory, purpose="export")
-    export_root = resolved_target / data["folder_name"]
-    export_root.mkdir(parents=True, exist_ok=True)
-    files_written = []
 
-    def _write(rel_dir: str, filename: str, content: str) -> None:
-        folder = export_root / rel_dir if rel_dir else export_root
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / filename).write_text(content, encoding="utf-8")
-        files_written.append(f"{rel_dir}/{filename}" if rel_dir else filename)
-
-    _write("", data["playbook_md"]["filename"], data["playbook_md"]["content"])
-    for rule in data.get("rule_files", []):
-        _write("rules", rule["filename"], rule["content"])
-    for agent in data.get("agent_files", []):
-        _write("agents", agent["filename"], agent["content"])
-    for skill in data.get("skill_files", []):
-        _write("skills", skill["filename"], skill["content"])
-    for artifact in data.get("artifact_files", []):
-        _write("artifacts", artifact["filename"], artifact["content"])
-    for wf in data.get("workflows", []):
-        for wf_file in wf.get("workflow_files", []):
-            _write(wf["folder_name"], wf_file["filename"], wf_file["content"])
-
-    extra_paths = []
-    for extra in additional_targets or []:
-        extra_root = ensure_writable_workspace_path(extra, purpose="export") / data["folder_name"]
-        extra_root.mkdir(parents=True, exist_ok=True)
-        for rel in files_written:
-            src = export_root / rel
-            dest = extra_root / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
-        extra_paths.append(str(extra_root))
-        logger.info("HTTP Tool: mirrored playbook export to %s", extra_root)
-
-    ade_rule_files = data.get("ade_rule_files") or []
-    if sync_root_rules and ade_rule_files:
-        dev_root = resolve_dev_root_from_export_target(resolved_target)
-        for entry in ade_rule_files:
-            dest = dev_root / entry["path"]
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(entry["content"], encoding="utf-8")
-            logger.info("HTTP Tool: synced ADE rule %s", dest)
-
+def _playbook_export_result(
+    data: dict, roots: tuple[Path, ...], files_written: list[str]
+) -> dict:
+    """Report canonical file names, requested roots and existing bundle metadata."""
     counts = data.get("counts", {})
     inline_md = data.get("inline_rules_markdown") or ""
     return {
         "status": "exported",
         "playbook_id": data["playbook_id"],
         "playbook_name": data["playbook_name"],
-        "export_paths": [str(export_root)] + extra_paths,
+        "export_paths": [str(root / data["folder_name"]) for root in roots],
         "workflows": counts.get("workflows", 0),
         "activities": counts.get("activities", 0),
         "rules": counts.get("rules", 0),
@@ -668,16 +726,14 @@ def export_playbook_to_local(
         "agents": counts.get("agents", 0),
         "artifacts": counts.get("artifacts", 0),
         "files_created": files_written,
-        "ade_rule_files": ade_rule_files,
+        "ade_rule_files": data.get("ade_rule_files") or [],
         "inline_rules_markdown": inline_md,
         "message": "Playbook exported successfully.",
     }
 
 
 def import_workflow_from_local(
-    workflow_id: int,
-    source_directory: str,
-    auto_apply: bool = False
+    workflow_id: int, source_directory: str, auto_apply: bool = False
 ) -> dict:
     """
     Import workflow from local markdown files with change detection.
@@ -690,16 +746,19 @@ def import_workflow_from_local(
     :param auto_apply: Auto-apply for draft playbooks. Example: False
     :return: Change detection result with protocol path
     """
-    logger.info(f'HTTP Tool: import_workflow_from_local workflow={workflow_id}')
+    logger.info(f"HTTP Tool: import_workflow_from_local workflow={workflow_id}")
     ensure_import_supported_on_server(get_server_url(), purpose="import")
     resolved_source = ensure_readable_workspace_path(
         source_directory,
         purpose="import",
     )
-    r = get_client().post(f"/api/workflows/{workflow_id}/import_workflow/", json={
-        "source_directory": str(resolved_source),
-        "auto_apply": auto_apply,
-    })
+    r = get_client().post(
+        f"/api/workflows/{workflow_id}/import_workflow/",
+        json={
+            "source_directory": str(resolved_source),
+            "auto_apply": auto_apply,
+        },
+    )
     return check_response(r, "import_workflow_from_local")
 
 
@@ -713,15 +772,18 @@ def apply_upload_protocol(protocol_file: str) -> dict:
     :param protocol_file: Path to _Upload_Protocol.md
     :return: Application result with change counts
     """
-    logger.info(f'HTTP Tool: apply_upload_protocol protocol_file={protocol_file}')
+    logger.info(f"HTTP Tool: apply_upload_protocol protocol_file={protocol_file}")
     ensure_import_supported_on_server(get_server_url(), purpose="apply_upload_protocol")
     resolved_protocol = ensure_readable_workspace_path(
         protocol_file,
         purpose="apply_upload_protocol",
     )
-    r = get_client().post("/api/workflows/0/apply-protocol/", json={
-        "protocol_file": str(resolved_protocol),
-    })
+    r = get_client().post(
+        "/api/workflows/0/apply-protocol/",
+        json={
+            "protocol_file": str(resolved_protocol),
+        },
+    )
     return check_response(r, "apply_upload_protocol")
 
 
@@ -737,15 +799,20 @@ def create_pip_from_protocol(protocol_file: str, pip_title: str) -> dict:
     :return: Created PIP dict with ID and status
     """
     logger.info(f'HTTP Tool: create_pip_from_protocol title="{pip_title}"')
-    ensure_import_supported_on_server(get_server_url(), purpose="create_pip_from_protocol")
+    ensure_import_supported_on_server(
+        get_server_url(), purpose="create_pip_from_protocol"
+    )
     resolved_protocol = ensure_readable_workspace_path(
         protocol_file,
         purpose="create_pip_from_protocol",
     )
-    r = get_client().post("/api/workflows/0/create-pip/", json={
-        "protocol_file": str(resolved_protocol),
-        "pip_title": pip_title,
-    })
+    r = get_client().post(
+        "/api/workflows/0/create-pip/",
+        json={
+            "protocol_file": str(resolved_protocol),
+            "pip_title": pip_title,
+        },
+    )
     return check_response(r, "create_pip_from_protocol")
 
 
@@ -753,12 +820,13 @@ def create_pip_from_protocol(protocol_file: str, pip_title: str) -> dict:
 # SKILL TOOLS (7)
 # ============================================================================
 
+
 def create_skill(
     playbook_id: int,
     title: str,
     content: str = "",
     capability_domain: str = "",
-    technology_stack: str = ""
+    technology_stack: str = "",
 ) -> dict:
     """
     Create skill in draft playbook.
@@ -771,18 +839,21 @@ def create_skill(
     :return: Created skill dict
     """
     logger.info(f'HTTP Tool: create_skill title="{title}"')
-    r = get_client().post("/api/skills/", json={
-        "playbook_id": playbook_id, "title": title, "content": content,
-        "capability_domain": capability_domain, "technology_stack": technology_stack
-    })
+    r = get_client().post(
+        "/api/skills/",
+        json={
+            "playbook_id": playbook_id,
+            "title": title,
+            "content": content,
+            "capability_domain": capability_domain,
+            "technology_stack": technology_stack,
+        },
+    )
     return check_response(r, "create_skill")
 
 
 def list_skills(
-    playbook_id: int,
-    domain: str = "",
-    stack: str = "",
-    search: str = ""
+    playbook_id: int, domain: str = "", stack: str = "", search: str = ""
 ) -> list:
     """
     List skills for playbook with optional filters.
@@ -793,7 +864,7 @@ def list_skills(
     :param search: Free-text search. Example: "login"
     :return: List of skill dicts
     """
-    logger.info(f'HTTP Tool: list_skills playbook={playbook_id}')
+    logger.info(f"HTTP Tool: list_skills playbook={playbook_id}")
     params = {"playbook_id": playbook_id}
     if domain:
         params["domain"] = domain
@@ -806,16 +877,31 @@ def list_skills(
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_skill(skill_id: int) -> dict:
+def get_skill(skill_id: int, event_identity: str | None = None) -> dict:
     """
     Get skill details with activity count.
 
     :param skill_id: Skill ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Skill dict with activity_count
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_skill id={skill_id}')
-    r = get_client().get(f"/api/skills/{skill_id}/")
-    return check_response(r, "get_skill")
+    tool = "get_skill"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/skills/{skill_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, skill_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="skill",
+        entity_id=skill_id,
+        event_identity=identity,
+    )
 
 
 def update_skill(
@@ -823,7 +909,7 @@ def update_skill(
     title: str = None,
     content: str = None,
     capability_domain: str = None,
-    technology_stack: str = None
+    technology_stack: str = None,
 ) -> dict:
     """
     Update skill in draft playbook.
@@ -835,11 +921,17 @@ def update_skill(
     :param technology_stack: New stack (optional)
     :return: Updated skill dict
     """
-    logger.info(f'HTTP Tool: update_skill id={skill_id}')
-    payload = {k: v for k, v in {
-        "title": title, "content": content,
-        "capability_domain": capability_domain, "technology_stack": technology_stack
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_skill id={skill_id}")
+    payload = {
+        k: v
+        for k, v in {
+            "title": title,
+            "content": content,
+            "capability_domain": capability_domain,
+            "technology_stack": technology_stack,
+        }.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/skills/{skill_id}/", json=payload)
     return check_response(r, "update_skill")
 
@@ -851,7 +943,7 @@ def delete_skill(skill_id: int) -> dict:
     :param skill_id: Skill ID. Example: 1
     :return: Dict with deleted=True
     """
-    logger.info(f'HTTP Tool: delete_skill id={skill_id}')
+    logger.info(f"HTTP Tool: delete_skill id={skill_id}")
     r = get_client().delete(f"/api/skills/{skill_id}/")
     return check_response(r, "delete_skill")
 
@@ -864,10 +956,12 @@ def link_skill_to_activity(activity_id: int, skill_id: int) -> dict:
     :param skill_id: Skill ID. Example: 5
     :return: Dict with updated activity_id and skill_id
     """
-    logger.info(f'HTTP Tool: link_skill_to_activity activity={activity_id} skill={skill_id}')
-    r = get_client().put(f"/api/activities/{activity_id}/skill/", json={
-        "skill_id": skill_id
-    })
+    logger.info(
+        f"HTTP Tool: link_skill_to_activity activity={activity_id} skill={skill_id}"
+    )
+    r = get_client().put(
+        f"/api/activities/{activity_id}/skill/", json={"skill_id": skill_id}
+    )
     return check_response(r, "link_skill_to_activity")
 
 
@@ -880,7 +974,7 @@ def unlink_skill_from_activity(activity_id: int, skill_id: int) -> dict:
     :return: Dict with updated activity_id and remaining skill_ids
     """
     logger.info(
-        f'HTTP Tool: unlink_skill_from_activity activity={activity_id} skill={skill_id}'
+        f"HTTP Tool: unlink_skill_from_activity activity={activity_id} skill={skill_id}"
     )
     r = get_client().delete(
         f"/api/activities/{activity_id}/skill/",
@@ -898,7 +992,7 @@ def set_activity_skills(activity_id: int, skill_ids: list) -> dict:
     :return: Dict with activity_id and skill_ids
     """
     logger.info(
-        f'HTTP Tool: set_activity_skills activity={activity_id} skill_ids={skill_ids}'
+        f"HTTP Tool: set_activity_skills activity={activity_id} skill_ids={skill_ids}"
     )
     r = get_client().put(
         f"/api/activities/{activity_id}/skills/",
@@ -911,12 +1005,13 @@ def set_activity_skills(activity_id: int, skill_ids: list) -> dict:
 # RULE TOOLS (6)
 # ============================================================================
 
+
 def create_rule(
     playbook_id: int,
     title: str,
     content: str = "",
     slug: str = "",
-    always_apply: bool = True
+    always_apply: bool = True,
 ) -> dict:
     """
     Create playbook rule (.mdc export).
@@ -929,18 +1024,20 @@ def create_rule(
     :return: Created rule dict
     """
     logger.info(f'HTTP Tool: create_rule title="{title}"')
-    r = get_client().post("/api/rules/", json={
-        "playbook_id": playbook_id, "title": title, "content": content,
-        "slug": slug, "always_apply": always_apply
-    })
+    r = get_client().post(
+        "/api/rules/",
+        json={
+            "playbook_id": playbook_id,
+            "title": title,
+            "content": content,
+            "slug": slug,
+            "always_apply": always_apply,
+        },
+    )
     return check_response(r, "create_rule")
 
 
-def list_rules(
-    playbook_id: int,
-    search: str = "",
-    unlinked_only: bool = False
-) -> list:
+def list_rules(playbook_id: int, search: str = "", unlinked_only: bool = False) -> list:
     """
     List rules for playbook.
 
@@ -949,7 +1046,7 @@ def list_rules(
     :param unlinked_only: Only return unlinked rules. Example: False
     :return: List of rule dicts
     """
-    logger.info(f'HTTP Tool: list_rules playbook={playbook_id}')
+    logger.info(f"HTTP Tool: list_rules playbook={playbook_id}")
     params = {"playbook_id": playbook_id}
     if search:
         params["search"] = search
@@ -960,16 +1057,31 @@ def list_rules(
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_rule(rule_id: int) -> dict:
+def get_rule(rule_id: int, event_identity: str | None = None) -> dict:
     """
     Get rule by ID.
 
     :param rule_id: Rule ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Rule dict
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_rule id={rule_id}')
-    r = get_client().get(f"/api/rules/{rule_id}/")
-    return check_response(r, "get_rule")
+    tool = "get_rule"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/rules/{rule_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, rule_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="rule",
+        entity_id=rule_id,
+        event_identity=identity,
+    )
 
 
 def update_rule(
@@ -977,7 +1089,7 @@ def update_rule(
     title: str = None,
     content: str = None,
     slug: str = None,
-    always_apply: bool = None
+    always_apply: bool = None,
 ) -> dict:
     """
     Update rule in draft playbook.
@@ -989,10 +1101,17 @@ def update_rule(
     :param always_apply: New always_apply (optional)
     :return: Updated rule dict
     """
-    logger.info(f'HTTP Tool: update_rule id={rule_id}')
-    payload = {k: v for k, v in {
-        "title": title, "content": content, "slug": slug, "always_apply": always_apply
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_rule id={rule_id}")
+    payload = {
+        k: v
+        for k, v in {
+            "title": title,
+            "content": content,
+            "slug": slug,
+            "always_apply": always_apply,
+        }.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/rules/{rule_id}/", json=payload)
     return check_response(r, "update_rule")
 
@@ -1004,7 +1123,7 @@ def delete_rule(rule_id: int) -> dict:
     :param rule_id: Rule ID. Example: 1
     :return: Dict with deleted=True
     """
-    logger.info(f'HTTP Tool: delete_rule id={rule_id}')
+    logger.info(f"HTTP Tool: delete_rule id={rule_id}")
     r = get_client().delete(f"/api/rules/{rule_id}/")
     return check_response(r, "delete_rule")
 
@@ -1017,16 +1136,19 @@ def set_activity_rules(activity_id: int, rule_ids: list) -> dict:
     :param rule_ids: List of rule IDs. Example: [1, 2, 3]
     :return: Dict with activity_id and rule_ids
     """
-    logger.info(f'HTTP Tool: set_activity_rules activity={activity_id} rules={rule_ids}')
-    r = get_client().put(f"/api/activities/{activity_id}/rules/", json={
-        "rule_ids": rule_ids
-    })
+    logger.info(
+        f"HTTP Tool: set_activity_rules activity={activity_id} rules={rule_ids}"
+    )
+    r = get_client().put(
+        f"/api/activities/{activity_id}/rules/", json={"rule_ids": rule_ids}
+    )
     return check_response(r, "set_activity_rules")
 
 
 # ============================================================================
 # AGENT TOOLS (7)
 # ============================================================================
+
 
 def create_agent(playbook_id: int, name: str, description: str = "") -> dict:
     """
@@ -1038,9 +1160,10 @@ def create_agent(playbook_id: int, name: str, description: str = "") -> dict:
     :return: Created agent dict
     """
     logger.info(f'HTTP Tool: create_agent name="{name}"')
-    r = get_client().post("/api/agents/", json={
-        "playbook_id": playbook_id, "name": name, "description": description
-    })
+    r = get_client().post(
+        "/api/agents/",
+        json={"playbook_id": playbook_id, "name": name, "description": description},
+    )
     return check_response(r, "create_agent")
 
 
@@ -1052,7 +1175,7 @@ def list_agents(playbook_id: int, search: str = "") -> list:
     :param search: Free-text search. Example: "reviewer"
     :return: List of agent dicts
     """
-    logger.info(f'HTTP Tool: list_agents playbook={playbook_id}')
+    logger.info(f"HTTP Tool: list_agents playbook={playbook_id}")
     params = {"playbook_id": playbook_id}
     if search:
         params["search"] = search
@@ -1061,16 +1184,31 @@ def list_agents(playbook_id: int, search: str = "") -> list:
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_agent(agent_id: int) -> dict:
+def get_agent(agent_id: int, event_identity: str | None = None) -> dict:
     """
     Get agent details with activity count.
 
     :param agent_id: Agent ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Agent dict with activity_count
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_agent id={agent_id}')
-    r = get_client().get(f"/api/agents/{agent_id}/")
-    return check_response(r, "get_agent")
+    tool = "get_agent"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/agents/{agent_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, agent_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="agent",
+        entity_id=agent_id,
+        event_identity=identity,
+    )
 
 
 def update_agent(agent_id: int, name: str = None, description: str = None) -> dict:
@@ -1082,10 +1220,12 @@ def update_agent(agent_id: int, name: str = None, description: str = None) -> di
     :param description: New description (optional)
     :return: Updated agent dict
     """
-    logger.info(f'HTTP Tool: update_agent id={agent_id}')
-    payload = {k: v for k, v in {
-        "name": name, "description": description
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_agent id={agent_id}")
+    payload = {
+        k: v
+        for k, v in {"name": name, "description": description}.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/agents/{agent_id}/", json=payload)
     return check_response(r, "update_agent")
 
@@ -1097,7 +1237,7 @@ def delete_agent(agent_id: int) -> dict:
     :param agent_id: Agent ID. Example: 1
     :return: Dict with deleted=True
     """
-    logger.info(f'HTTP Tool: delete_agent id={agent_id}')
+    logger.info(f"HTTP Tool: delete_agent id={agent_id}")
     r = get_client().delete(f"/api/agents/{agent_id}/")
     return check_response(r, "delete_agent")
 
@@ -1110,10 +1250,12 @@ def link_agent_to_activity(activity_id: int, agent_id: int) -> dict:
     :param agent_id: Agent ID. Example: 3
     :return: Dict with updated activity_id and agent_id
     """
-    logger.info(f'HTTP Tool: link_agent_to_activity activity={activity_id} agent={agent_id}')
-    r = get_client().put(f"/api/activities/{activity_id}/agent/", json={
-        "agent_id": agent_id
-    })
+    logger.info(
+        f"HTTP Tool: link_agent_to_activity activity={activity_id} agent={agent_id}"
+    )
+    r = get_client().put(
+        f"/api/activities/{activity_id}/agent/", json={"agent_id": agent_id}
+    )
     return check_response(r, "link_agent_to_activity")
 
 
@@ -1124,7 +1266,7 @@ def unlink_agent_from_activity(activity_id: int) -> dict:
     :param activity_id: Activity ID. Example: 1
     :return: Dict with updated activity_id and agent_id=None
     """
-    logger.info(f'HTTP Tool: unlink_agent_from_activity activity={activity_id}')
+    logger.info(f"HTTP Tool: unlink_agent_from_activity activity={activity_id}")
     r = get_client().delete(f"/api/activities/{activity_id}/agent/")
     return check_response(r, "unlink_agent_from_activity")
 
@@ -1133,13 +1275,14 @@ def unlink_agent_from_activity(activity_id: int) -> dict:
 # ARTIFACT TOOLS (7)
 # ============================================================================
 
+
 def create_artifact(
     playbook_id: int,
     produced_by_id: int,
     name: str,
     description: str = "",
     type: str = "Document",
-    is_required: bool = False
+    is_required: bool = False,
 ) -> dict:
     """
     Create artifact in draft playbook.
@@ -1153,18 +1296,22 @@ def create_artifact(
     :return: Created artifact dict
     """
     logger.info(f'HTTP Tool: create_artifact name="{name}"')
-    r = get_client().post("/api/artifacts/", json={
-        "playbook_id": playbook_id, "produced_by_id": produced_by_id,
-        "name": name, "description": description, "type": type, "is_required": is_required
-    })
+    r = get_client().post(
+        "/api/artifacts/",
+        json={
+            "playbook_id": playbook_id,
+            "produced_by_id": produced_by_id,
+            "name": name,
+            "description": description,
+            "type": type,
+            "is_required": is_required,
+        },
+    )
     return check_response(r, "create_artifact")
 
 
 def list_artifacts(
-    playbook_id: int,
-    search: str = "",
-    type_filter: str = "",
-    required_filter: str = ""
+    playbook_id: int, search: str = "", type_filter: str = "", required_filter: str = ""
 ) -> list:
     """
     List artifacts for playbook with optional filters.
@@ -1175,7 +1322,7 @@ def list_artifacts(
     :param required_filter: Filter by required ("true"/"false"). Example: "true"
     :return: List of artifact dicts
     """
-    logger.info(f'HTTP Tool: list_artifacts playbook={playbook_id}')
+    logger.info(f"HTTP Tool: list_artifacts playbook={playbook_id}")
     params = {"playbook_id": playbook_id}
     if search:
         params["search"] = search
@@ -1188,16 +1335,31 @@ def list_artifacts(
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_artifact(artifact_id: int) -> dict:
+def get_artifact(artifact_id: int, event_identity: str | None = None) -> dict:
     """
     Get artifact details with consumer count.
 
     :param artifact_id: Artifact ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Artifact dict with consumer_count
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_artifact id={artifact_id}')
-    r = get_client().get(f"/api/artifacts/{artifact_id}/")
-    return check_response(r, "get_artifact")
+    tool = "get_artifact"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/artifacts/{artifact_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, artifact_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="artifact",
+        entity_id=artifact_id,
+        event_identity=identity,
+    )
 
 
 def update_artifact(
@@ -1205,7 +1367,7 @@ def update_artifact(
     name: str = None,
     description: str = None,
     type: str = None,
-    is_required: bool = None
+    is_required: bool = None,
 ) -> dict:
     """
     Update artifact in DRAFT playbook.
@@ -1217,10 +1379,17 @@ def update_artifact(
     :param is_required: New required flag or None
     :return: Updated artifact dict
     """
-    logger.info(f'HTTP Tool: update_artifact id={artifact_id}')
-    payload = {k: v for k, v in {
-        "name": name, "description": description, "type": type, "is_required": is_required
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_artifact id={artifact_id}")
+    payload = {
+        k: v
+        for k, v in {
+            "name": name,
+            "description": description,
+            "type": type,
+            "is_required": is_required,
+        }.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/artifacts/{artifact_id}/", json=payload)
     return check_response(r, "update_artifact")
 
@@ -1232,15 +1401,13 @@ def delete_artifact(artifact_id: int) -> dict:
     :param artifact_id: Artifact ID. Example: 1
     :return: Confirmation dict with deleted=True
     """
-    logger.info(f'HTTP Tool: delete_artifact id={artifact_id}')
+    logger.info(f"HTTP Tool: delete_artifact id={artifact_id}")
     r = get_client().delete(f"/api/artifacts/{artifact_id}/")
     return check_response(r, "delete_artifact")
 
 
 def link_artifact_to_activity(
-    artifact_id: int,
-    activity_id: int,
-    is_required: bool = True
+    artifact_id: int, activity_id: int, is_required: bool = True
 ) -> dict:
     """
     Link artifact as input to a consumer activity.
@@ -1250,10 +1417,13 @@ def link_artifact_to_activity(
     :param is_required: Whether input is required. Example: True
     :return: Dict with id, artifact_id, activity_id, is_required
     """
-    logger.info(f'HTTP Tool: link_artifact_to_activity artifact={artifact_id} activity={activity_id}')
-    r = get_client().post(f"/api/artifacts/{artifact_id}/consumers/", json={
-        "activity_id": activity_id, "is_required": is_required
-    })
+    logger.info(
+        f"HTTP Tool: link_artifact_to_activity artifact={artifact_id} activity={activity_id}"
+    )
+    r = get_client().post(
+        f"/api/artifacts/{artifact_id}/consumers/",
+        json={"activity_id": activity_id, "is_required": is_required},
+    )
     return check_response(r, "link_artifact_to_activity")
 
 
@@ -1264,7 +1434,7 @@ def unlink_artifact_from_activity(artifact_input_id: int) -> dict:
     :param artifact_input_id: ArtifactInput ID. Example: 1
     :return: Dict with deleted=True
     """
-    logger.info(f'HTTP Tool: unlink_artifact_from_activity input={artifact_input_id}')
+    logger.info(f"HTTP Tool: unlink_artifact_from_activity input={artifact_input_id}")
     r = get_client().delete(f"/api/artifact-inputs/{artifact_input_id}/")
     return check_response(r, "unlink_artifact_from_activity")
 
@@ -1273,11 +1443,9 @@ def unlink_artifact_from_activity(artifact_input_id: int) -> dict:
 # PHASE TOOLS (6)
 # ============================================================================
 
+
 def create_phase(
-    playbook_id: int,
-    name: str,
-    description: str = "",
-    order: int = None
+    playbook_id: int, name: str, description: str = "", order: int = None
 ) -> dict:
     """
     Create phase in draft playbook.
@@ -1303,29 +1471,41 @@ def list_phases(playbook_id: int) -> list:
     :param playbook_id: Playbook ID. Example: 1
     :return: List of phase dicts with activity counts
     """
-    logger.info(f'HTTP Tool: list_phases playbook={playbook_id}')
+    logger.info(f"HTTP Tool: list_phases playbook={playbook_id}")
     r = get_client().get("/api/phases/", params={"playbook_id": playbook_id})
     data = check_response(r, "list_phases")
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_phase(phase_id: int) -> dict:
+def get_phase(phase_id: int, event_identity: str | None = None) -> dict:
     """
     Get phase details with activities.
 
     :param phase_id: Phase ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: Phase dict with activities list
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_phase id={phase_id}')
-    r = get_client().get(f"/api/phases/{phase_id}/")
-    return check_response(r, "get_phase")
+    tool = "get_phase"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/phases/{phase_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, phase_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="phase",
+        entity_id=phase_id,
+        event_identity=identity,
+    )
 
 
 def update_phase(
-    phase_id: int,
-    name: str = None,
-    description: str = None,
-    order: int = None
+    phase_id: int, name: str = None, description: str = None, order: int = None
 ) -> dict:
     """
     Update phase in draft playbook.
@@ -1336,10 +1516,12 @@ def update_phase(
     :param order: New order (optional)
     :return: Updated phase dict
     """
-    logger.info(f'HTTP Tool: update_phase id={phase_id}')
-    payload = {k: v for k, v in {
-        "name": name, "description": description, "order": order
-    }.items() if v is not None}
+    logger.info(f"HTTP Tool: update_phase id={phase_id}")
+    payload = {
+        k: v
+        for k, v in {"name": name, "description": description, "order": order}.items()
+        if v is not None
+    }
     r = get_client().patch(f"/api/phases/{phase_id}/", json=payload)
     return check_response(r, "update_phase")
 
@@ -1351,7 +1533,7 @@ def delete_phase(phase_id: int) -> dict:
     :param phase_id: Phase ID. Example: 1
     :return: Dict with deleted=True
     """
-    logger.info(f'HTTP Tool: delete_phase id={phase_id}')
+    logger.info(f"HTTP Tool: delete_phase id={phase_id}")
     r = get_client().delete(f"/api/phases/{phase_id}/")
     return check_response(r, "delete_phase")
 
@@ -1364,16 +1546,18 @@ def reorder_phases(playbook_id: int, phase_order: list) -> dict:
     :param phase_order: List of phase IDs in desired order. Example: [3, 1, 2]
     :return: Dict with reordered=True and count
     """
-    logger.info(f'HTTP Tool: reorder_phases playbook={playbook_id}')
-    r = get_client().put(f"/api/playbooks/{playbook_id}/phases/reorder/", json={
-        "phase_order": phase_order
-    })
+    logger.info(f"HTTP Tool: reorder_phases playbook={playbook_id}")
+    r = get_client().put(
+        f"/api/playbooks/{playbook_id}/phases/reorder/",
+        json={"phase_order": phase_order},
+    )
     return check_response(r, "reorder_phases")
 
 
 # ============================================================================
 # PROCESS IMPROVEMENT PROPOSALS (PIP) — Act 9  (8 tools)
 # ============================================================================
+
 
 def list_pips(
     scope: str = "mine",
@@ -1388,7 +1572,7 @@ def list_pips(
     :param playbook_id: Optional playbook ID filter. Example: 1
     :return: List of PIP summary dicts
     """
-    logger.info(f'HTTP Tool: list_pips scope={scope} status_codes={status_codes}')
+    logger.info(f"HTTP Tool: list_pips scope={scope} status_codes={status_codes}")
     params: dict = {"scope": scope}
     if status_codes:
         params["status_codes"] = status_codes
@@ -1399,16 +1583,31 @@ def list_pips(
     return data.get("results", data) if isinstance(data, dict) else data
 
 
-def get_pip(pip_id: int) -> dict:
+def get_pip(pip_id: int, event_identity: str | None = None) -> dict:
     """
     Get a single PIP with nested change rows.
 
     :param pip_id: PIP ID. Example: 1
+    :param event_identity: Optional UUID to reuse when retrying this read.
     :return: PIP dict with nested changes list
+    :raises ValueError: Invalid identity or unavailable resource.
     """
-    logger.info(f'HTTP Tool: get_pip id={pip_id}')
-    r = get_client().get(f"/api/pips/{pip_id}/")
-    return check_response(r, "get_pip")
+    tool = "get_pip"
+    identity = _resolve_consumption_event_identity(event_identity)
+    try:
+        response = get_client().get(f"/api/pips/{pip_id}/")
+        payload = check_response(response, tool)
+    except ValueError, PermissionError, RuntimeError, httpx.HTTPError:
+        logger.info(_DETAIL_REJECT_LOG, tool, pip_id, identity)
+        raise
+    return _complete_mcp_detail(
+        payload,
+        response=response,
+        tool_name=tool,
+        entity_type="pip",
+        entity_id=pip_id,
+        event_identity=identity,
+    )
 
 
 def create_pip(playbook_id: int, title: str, summary: str = "") -> dict:
@@ -1421,9 +1620,10 @@ def create_pip(playbook_id: int, title: str, summary: str = "") -> dict:
     :return: Created PIP dict
     """
     logger.info(f'HTTP Tool: create_pip playbook={playbook_id} title="{title}"')
-    r = get_client().post("/api/pips/", json={
-        "playbook_id": playbook_id, "title": title, "summary": summary
-    })
+    r = get_client().post(
+        "/api/pips/",
+        json={"playbook_id": playbook_id, "title": title, "summary": summary},
+    )
     return check_response(r, "create_pip")
 
 
@@ -1502,7 +1702,9 @@ def add_pip_change(
     :param display_order: ALTER Activity/Workflow position, 1..32767; beyond end appends.
     :return: Dict with change_id
     """
-    logger.info(f'HTTP Tool: add_pip_change pip={pip_id} type={change_type} entity={entity_type}')
+    logger.info(
+        f"HTTP Tool: add_pip_change pip={pip_id} type={change_type} entity={entity_type}"
+    )
     payload: dict = {
         "change_type": change_type,
         "entity_type": entity_type,
@@ -1549,7 +1751,7 @@ def remove_pip_change(pip_id: int, change_id: int) -> dict:
     :param change_id: Change ID to remove. Example: 5
     :return: Dict with removed=True and change_id
     """
-    logger.info(f'HTTP Tool: remove_pip_change pip={pip_id} change={change_id}')
+    logger.info(f"HTTP Tool: remove_pip_change pip={pip_id} change={change_id}")
     r = get_client().delete(f"/api/pips/{pip_id}/changes/{change_id}/")
     return check_response(r, "remove_pip_change")
 
@@ -1561,7 +1763,7 @@ def submit_pip(pip_id: int) -> dict:
     :param pip_id: PIP ID. Example: 1
     :return: Updated PIP dict with new status
     """
-    logger.info(f'HTTP Tool: submit_pip id={pip_id}')
+    logger.info(f"HTTP Tool: submit_pip id={pip_id}")
     r = get_client().post(f"/api/pips/{pip_id}/submit/")
     return check_response(r, "submit_pip")
 
@@ -1577,7 +1779,7 @@ def cancel_pip(pip_id: int) -> dict:
     :param pip_id: PIP ID. Example: 1
     :return: Dict with cancelled=True and pip_id
     """
-    logger.info(f'HTTP Tool: cancel_pip id={pip_id}')
+    logger.info(f"HTTP Tool: cancel_pip id={pip_id}")
     r = get_client().post(f"/api/pips/{pip_id}/cancel/")
     return check_response(r, "cancel_pip")
 
@@ -1593,7 +1795,7 @@ def revert_pip_to_draft(pip_id: int) -> dict:
     :param pip_id: PIP ID. Example: 1
     :return: Dict with reverted=True and pip_id
     """
-    logger.info(f'HTTP Tool: revert_pip_to_draft id={pip_id}')
+    logger.info(f"HTTP Tool: revert_pip_to_draft id={pip_id}")
     r = get_client().post(f"/api/pips/{pip_id}/revert-to-draft/")
     return check_response(r, "revert_pip_to_draft")
 
@@ -1605,7 +1807,7 @@ def preview_pip_diff(pip_id: int) -> dict:
     :param pip_id: PIP ID. Example: 1
     :return: Dict with pip_id and rows list (section, change_type, snippet)
     """
-    logger.info(f'HTTP Tool: preview_pip_diff id={pip_id}')
+    logger.info(f"HTTP Tool: preview_pip_diff id={pip_id}")
     r = get_client().get(f"/api/pips/{pip_id}/preview/")
     return check_response(r, "preview_pip_diff")
 
@@ -1624,15 +1826,15 @@ def report_bug(
     :return: Dict with issue_url and issue_number
     """
     logger.info(
-        'HTTP Tool: report_bug desc_len=%s has_context=%s',
-        len(description or ''),
-        bool((page_context or '').strip()),
+        "HTTP Tool: report_bug desc_len=%s has_context=%s",
+        len(description or ""),
+        bool((page_context or "").strip()),
     )
     payload: dict = {
         "description": description,
         "page_context": page_context,
     }
-    if (reporter_email or '').strip():
+    if (reporter_email or "").strip():
         payload["reporter_email"] = reporter_email.strip()
     r = get_client().post("/api/feedback/report/", json=payload)
     return check_response(r, "report_bug")
@@ -1641,6 +1843,7 @@ def report_bug(
 # ============================================================================
 # TEAM TOOLS (7)
 # ============================================================================
+
 
 def list_teams() -> list:
     """
@@ -1671,8 +1874,12 @@ def create_team(
     name: str,
     description: str = "",
     visibility: Literal["Public", "Hidden"] = "Public",
-    join_policy: Literal["Auto-approve", "Requires Approval", "Invite Only"] = "Auto-approve",
-    category: Literal["Engineering", "Design", "Research", "Product", "Private", "Other"] = "Engineering",
+    join_policy: Literal[
+        "Auto-approve", "Requires Approval", "Invite Only"
+    ] = "Auto-approve",
+    category: Literal[
+        "Engineering", "Design", "Research", "Product", "Private", "Other"
+    ] = "Engineering",
 ) -> dict:
     """
     Create a new team. Caller becomes admin and first member.
@@ -1686,13 +1893,16 @@ def create_team(
     :raises ValueError: if name is empty or already taken
     """
     logger.info(f'HTTP Tool: create_team name="{name}"')
-    r = get_client().post("/api/teams/", json={
-        "name": name,
-        "description": description,
-        "visibility": visibility,
-        "join_policy": join_policy,
-        "category": category,
-    })
+    r = get_client().post(
+        "/api/teams/",
+        json={
+            "name": name,
+            "description": description,
+            "visibility": visibility,
+            "join_policy": join_policy,
+            "category": category,
+        },
+    )
     return check_response(r, "create_team")
 
 
@@ -1706,10 +1916,15 @@ def move_playbook_to_team(playbook_id: int, team_id: int) -> dict:
     :raises ValueError: if team or playbook not found
     :raises PermissionError: if user is not team admin
     """
-    logger.info(f"HTTP Tool: move_playbook_to_team playbook_id={playbook_id} team_id={team_id}")
-    r = get_client().post(f"/api/teams/{team_id}/move_playbook_to_team/", json={
-        "playbook_id": playbook_id,
-    })
+    logger.info(
+        f"HTTP Tool: move_playbook_to_team playbook_id={playbook_id} team_id={team_id}"
+    )
+    r = get_client().post(
+        f"/api/teams/{team_id}/move_playbook_to_team/",
+        json={
+            "playbook_id": playbook_id,
+        },
+    )
     return check_response(r, "move_playbook_to_team")
 
 
@@ -1723,10 +1938,15 @@ def move_playbook_from_team(playbook_id: int, team_id: int) -> dict:
     :raises ValueError: if team or playbook not found
     :raises PermissionError: if user is not team admin
     """
-    logger.info(f"HTTP Tool: move_playbook_from_team playbook_id={playbook_id} team_id={team_id}")
-    r = get_client().post(f"/api/teams/{team_id}/move_playbook_from_team/", json={
-        "playbook_id": playbook_id,
-    })
+    logger.info(
+        f"HTTP Tool: move_playbook_from_team playbook_id={playbook_id} team_id={team_id}"
+    )
+    r = get_client().post(
+        f"/api/teams/{team_id}/move_playbook_from_team/",
+        json={
+            "playbook_id": playbook_id,
+        },
+    )
     return check_response(r, "move_playbook_from_team")
 
 
@@ -1742,10 +1962,13 @@ def invite_to_team(team_id: int, emails: list[str], welcome_text: str = "") -> d
     :raises PermissionError: if user is not team admin
     """
     logger.info(f"HTTP Tool: invite_to_team team_id={team_id} emails={emails}")
-    r = get_client().post(f"/api/teams/{team_id}/invite/", json={
-        "emails": emails,
-        "welcome_text": welcome_text,
-    })
+    r = get_client().post(
+        f"/api/teams/{team_id}/invite/",
+        json={
+            "emails": emails,
+            "welcome_text": welcome_text,
+        },
+    )
     return check_response(r, "invite_to_team")
 
 
@@ -1762,9 +1985,563 @@ def manage_team_invite(
     :raises ValueError: if team or request not found, or invalid action
     :raises PermissionError: if user is not team admin
     """
-    logger.info(f"HTTP Tool: manage_team_invite team_id={team_id} request_id={request_id} action={action}")
-    r = get_client().post(f"/api/teams/{team_id}/manage_invite/", json={
-        "request_id": request_id,
-        "action": action,
-    })
+    logger.info(
+        f"HTTP Tool: manage_team_invite team_id={team_id} request_id={request_id} action={action}"
+    )
+    r = get_client().post(
+        f"/api/teams/{team_id}/manage_invite/",
+        json={
+            "request_id": request_id,
+            "action": action,
+        },
+    )
     return check_response(r, "manage_team_invite")
+
+
+def _resolve_consumption_event_identity(value: str | None) -> UUID:
+    """Validate a supplied UUID or allocate one for an intentional invocation.
+
+    :param value: Optional caller retry identity. Example: None.
+    :return: Stable invocation UUID. Example: UUID(int=1).
+    :raises ValueError: Malformed supplied identity.
+    """
+    if value is None:
+        return uuid4()
+    try:
+        return UUID(value)
+    except ValueError, AttributeError, TypeError:
+        logger.info(
+            "_resolve_consumption_event_identity | branch | reason=invalid_event_identity"
+        )
+        raise ValueError("event_identity must be a UUID.") from None
+
+
+def _complete_mcp_detail(
+    payload: dict,
+    *,
+    response: httpx.Response,
+    tool_name: str,
+    entity_type: str,
+    entity_id: int,
+    event_identity: UUID,
+) -> dict:
+    """Record consumption only after authorized retrieval and serialization.
+
+    :param payload: Decoded actual content. Example: {"id": 6203}.
+    :param response: Actual authorized response carrying protocol metadata.
+    :param tool_name: Existing registered tool. Example: "get_activity".
+    :param entity_type: Supported kind. Example: "activity".
+    :param entity_id: Actual entity ID. Example: 6203.
+    :param event_identity: Invocation UUID. Example: UUID(int=1).
+    :return: Original unchanged payload. Example: {"id": 6203}.
+    :raises RuntimeError: Receipt outcome cannot be confirmed.
+    :raises ValueError: Invalid content or an unsupported advertised protocol.
+    :raises PermissionError: Receipt revalidation denies access.
+    """
+    if not isinstance(payload, dict) or not (
+        payload.get("id") == entity_id
+        or (entity_type == "playbook" and "snapshot_data" in payload)
+    ):
+        logger.info(_DETAIL_REJECT_LOG, tool_name, entity_id, event_identity)
+        raise ValueError("The authorized detail response is invalid.")
+    if not _consumption_receipts_supported(response):
+        logger.info(
+            "_complete_mcp_detail | branch | tool=%s entity_id=%s reason=legacy_server receipt_sent=false",
+            tool_name,
+            entity_id,
+        )
+        return payload
+    logger.info(
+        "_complete_mcp_detail | entry | tool=%s entity_type=%s entity_id=%s event_identity=%s channel=%s",
+        tool_name,
+        entity_type,
+        entity_id,
+        event_identity,
+        _MCP_DETAIL_CHANNEL,
+    )
+    _post_consumption_receipt(
+        entity_type=entity_type,
+        entity_id=entity_id,
+        event_identity=event_identity,
+        channel=_MCP_DETAIL_CHANNEL,
+    )
+    return payload
+
+
+def _post_consumption_receipt(
+    *,
+    entity_type: str,
+    entity_id: int,
+    event_identity: UUID,
+    channel: Literal["mcp_detail", "export"],
+) -> dict[str, object]:
+    """Forward one explicit receipt; reused by S42 after completed local writes.
+
+    :param entity_type: Supported kind. Example: "workflow".
+    :param entity_id: Actual entity ID. Example: 6202.
+    :param event_identity: UUID retained across retries. Example: UUID(int=1).
+    :param channel: Trusted operation channel. Example: "export".
+    :return: Safe Django result. Example: {"status": "replayed", "created_count": 0}.
+    :raises ValueError: Invalid reference, identity, channel or response.
+    :raises PermissionError: Current target access is denied.
+    :raises RuntimeError: Transport outcome remains uncertain.
+    """
+    payload = {
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "event_identity": str(event_identity),
+        "channel": channel,
+    }
+    response = _request_consumption_receipt(payload)
+    if response.status_code != 200:
+        logger.info(
+            "_post_consumption_receipt | branch | entity_type=%s entity_id=%s event_identity=%s "
+            "channel=%s reason=receipt_rejected status_code=%s",
+            entity_type,
+            entity_id,
+            event_identity,
+            channel,
+            response.status_code,
+        )
+        if response.status_code in {401, 403, 404}:
+            raise PermissionError(
+                "The consumption receipt target or token is unavailable."
+            )
+        if response.status_code in {400, 409}:
+            raise ValueError("The consumption receipt was rejected.")
+        raise RuntimeError(
+            f"Consumption receipt could not be confirmed. Retry with event_identity={event_identity}."
+        )
+    return _validate_consumption_receipt_response(response.json(), event_identity)
+
+
+def _request_consumption_receipt(payload: Mapping[str, object]) -> httpx.Response:
+    """Perform bounded real HTTP retries using the same immutable payload.
+
+    :param payload: Four approved receipt fields. Example: original action UUID.
+    :return: Actual HTTP response. Example: receipt HTTP 200.
+    :raises RuntimeError: Bounded transport/retryable-server attempts exhausted.
+    """
+    identity = str(payload["event_identity"])
+    for attempt in range(1, _RECEIPT_ATTEMPTS + 1):
+        try:
+            response = get_client().post(
+                _RECEIPT_PATH, json=payload, headers={"X-Request-ID": identity}
+            )
+        except httpx.TransportError:
+            reason = "transport_error"
+        else:
+            if response.status_code not in _RETRYABLE_RECEIPT_STATUS:
+                return response
+            reason = "retryable_status"
+        logger.info(
+            "_request_consumption_receipt | branch | event_identity=%s attempt=%s reason=%s",
+            identity,
+            attempt,
+            reason,
+        )
+    raise RuntimeError(
+        f"Consumption receipt could not be confirmed. Retry with event_identity={identity}."
+    )
+
+
+def _validate_consumption_receipt_response(
+    payload: object, event_identity: UUID
+) -> dict[str, object]:
+    """Validate the safe receipt envelope without deriving domain eligibility.
+
+    :param payload: Actual decoded receipt result. Example: applied/count=2.
+    :param event_identity: Expected original UUID. Example: UUID(int=1).
+    :return: Validated safe response. Example: skipped/self_consumption.
+    :raises ValueError: Unexpected status, count, identity or response shape.
+    """
+    if not isinstance(payload, dict) or payload.get("event_identity") != str(
+        event_identity
+    ):
+        raise ValueError("Unexpected consumption receipt identity or response.")
+    status, count = payload.get("status"), payload.get("created_count")
+    if status not in ("applied", "replayed", "skipped") or type(count) is not int:
+        raise ValueError("Unexpected consumption receipt status or award count.")
+    if (
+        status == "skipped"
+        and count == 0
+        and payload.get("reason") == "self_consumption"
+    ):
+        return payload
+    if status in ("applied", "replayed") and count == (2 if status == "applied" else 0):
+        occurred_at = payload.get("occurred_at")
+        if (
+            isinstance(occurred_at, str)
+            and datetime.fromisoformat(occurred_at).tzinfo is not None
+        ):
+            return payload
+    raise ValueError("Unexpected consumption receipt outcome.")
+
+
+def _preflight_workflow_export(
+    *, bundle: dict, resolved_target: Path
+) -> _LocalExportPlan:
+    """Validate workflow, sibling rule and applicable Cursor destinations.
+
+    Retain existing workspace guards for every root; call shared path guard.
+    Revalidate destinations in existing writers immediately before each write.
+
+    :param bundle: Authorized REST bundle. Example: {"folder_name": "BPE"}.
+    :param resolved_target: Guarded target. Example: Path("/repo/playbooks").
+    :return: Complete write plan and workflow summary builder.
+    :raises ValueError: If bundle paths are invalid or escape approved roots.
+    """
+    folder = bundle["folder_name"]
+    confined_export_path(resolved_target, folder)
+    wf_dir = resolved_target / folder
+    writes = [
+        _export_write(resolved_target, (folder,), entry)
+        for entry in bundle["workflow_files"]
+    ]
+    rule_files = bundle.get("rule_files") or []
+    cursor_dir = _find_cursor_rules_dir(resolved_target)
+    rules_dir = resolved_target.parent / "rules" if rule_files else None
+    rule_paths = []
+    if rules_dir is not None:
+        writes.extend(_workflow_rule_writes(rules_dir, rule_files))
+        rule_paths = [str(rules_dir / entry["filename"]) for entry in rule_files]
+        if cursor_dir is not None and cursor_dir != rules_dir:
+            writes.extend(
+                _workflow_rule_writes(cursor_dir, rule_files, only_if_missing=True)
+            )
+    return _LocalExportPlan(
+        tuple(writes),
+        partial(
+            _workflow_export_result, bundle, wf_dir, rules_dir, rule_paths, cursor_dir
+        ),
+    )
+
+
+def _workflow_rule_writes(
+    directory: Path, entries: list[dict], *, only_if_missing: bool = False
+) -> Iterator[_ExportWrite]:
+    """Approve the selected rule directory and plan the linked rule writes."""
+    root, folders = directory.parent, (directory.name,)
+    _approve_export_subdirectory(root, folders)
+    for entry in entries:
+        yield _export_write(root, folders, entry, only_if_missing=only_if_missing)
+
+
+def _record_completed_export(
+    *,
+    entity_type: Literal["workflow", "playbook"],
+    entity_id: int,
+    event_identity: UUID,
+    files_written: int,
+) -> None:
+    """Post S39's export receipt after the entire local invocation succeeds.
+
+    Forward only identity/type/ID/channel; no business decisions here.
+    Receipt transport retries retain this UUID and never repeat file writes.
+
+    :param entity_type: Exported entity type. Example: "workflow".
+    :param entity_id: Source primary key. Example: 6202.
+    :param event_identity: Invocation UUID. Example: UUID(int=42).
+    :param files_written: Successful write count for logs. Example: 4.
+    :return: None after acknowledged receipt. Example: None.
+    :raises ValueError: If arguments or receipt payload are invalid.
+    :raises PermissionError: If receipt revalidation denies access.
+    :raises RuntimeError: If receipt remains unavailable after allowed retry.
+    """
+    trace = f"entity_type={entity_type} entity_id={entity_id} event_identity={event_identity} channel={_EXPORT_CHANNEL}"
+    try:
+        result = _post_consumption_receipt(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            event_identity=event_identity,
+            channel=_EXPORT_CHANNEL,
+        )
+    except (ValueError, PermissionError, RuntimeError) as exc:
+        logger.info(
+            "export_receipt | error | %s file_count=%s files_written=true receipt_status=failed",
+            trace,
+            files_written,
+        )
+        raise type(exc)(
+            f"Export files were written. The export receipt could not be confirmed. "
+            f"Retry only the receipt with event_identity={event_identity}."
+        ) from None
+    logger.info(
+        "export_receipt | exit | %s file_count=%s receipt_status=%s created_count=%s",
+        trace,
+        files_written,
+        result["status"],
+        result["created_count"],
+    )
+
+
+def _preflight_playbook_export(
+    *,
+    bundle: dict,
+    resolved_target: Path,
+    additional_targets: list[str] | None,
+    sync_root_rules: bool,
+    ade_targets: list[str] | None,
+    ade_target: str | None,
+) -> _LocalExportPlan:
+    """Validate canonical, mirror and explicitly requested ADE destinations.
+
+    Merge the actual singular/plural ADE requests and validate returned file
+    destinations against those requested target roots. Retain existing
+    workspace guards and use the shared standard-library confinement utility.
+    Complete preflight before the first canonical write.
+
+    :param bundle: Authorized REST bundle. Example: {"folder_name": "Edda"}.
+    :param resolved_target: Guarded canonical root. Example: Path("/repo/playbooks").
+    :param additional_targets: Explicit mirror roots. Example: ["/repo/mirror"].
+    :param sync_root_rules: Whether ADE writes are requested. Example: True.
+    :param ade_targets: Actual requested ADE keys. Example: ["cursor"].
+    :param ade_target: Actual singular alias. Example: "devin".
+    :return: Complete write plan and playbook summary builder.
+    :raises ValueError: If a root, child path or returned ADE destination is invalid.
+    """
+    targets = (
+        resolved_target,
+        *(
+            ensure_writable_workspace_path(target, purpose="export")
+            for target in additional_targets or []
+        ),
+    )
+    folder = bundle["folder_name"]
+    tree_files = tuple(_playbook_tree_files(bundle))
+    writes = []
+    for target in targets:
+        confined_export_path(target, folder)
+        writes.extend(
+            _export_write(target, (folder, *directories), entry)
+            for directories, entry in tree_files
+        )
+    if sync_root_rules:
+        writes.extend(
+            _playbook_ade_writes(
+                resolved_target,
+                ade_targets,
+                ade_target,
+                bundle.get("ade_rule_files") or [],
+            )
+        )
+    canonical_filenames = [
+        "/".join((*dirs, entry["filename"])) for dirs, entry in tree_files
+    ]
+    return _LocalExportPlan(
+        tuple(writes),
+        partial(_playbook_export_result, bundle, targets, canonical_filenames),
+    )
+
+
+def _playbook_tree_files(bundle: dict) -> Iterator[tuple[tuple[str, ...], dict]]:
+    """Enumerate canonical files once in the established output order."""
+    yield (), bundle["playbook_md"]
+    for directory, files_key in (
+        ("rules", "rule_files"),
+        ("agents", "agent_files"),
+        ("skills", "skill_files"),
+        ("artifacts", "artifact_files"),
+    ):
+        for entry in bundle.get(files_key, []):
+            yield (directory,), entry
+    for workflow in bundle.get("workflows", []):
+        for entry in workflow.get("workflow_files", []):
+            yield (workflow["folder_name"],), entry
+
+
+def _playbook_ade_writes(
+    target: Path,
+    ade_targets: list[str] | None,
+    ade_target: str | None,
+    entries: list[dict],
+) -> Iterator[_ExportWrite]:
+    """Approve explicitly requested file-based ADE roots and their actual entries."""
+    requested = {
+        key.strip().lower() for key in (*(ade_targets or []), ade_target or "")
+    }
+    folders_by_ade = {
+        key: folders for key, folders in _ADE_RULE_FOLDERS.items() if key in requested
+    }
+    if not folders_by_ade and not entries:
+        return
+    root = ensure_writable_workspace_path(
+        str(resolve_dev_root_from_export_target(target)), purpose="export"
+    )
+    for folders in folders_by_ade.values():
+        _approve_export_subdirectory(root, folders)
+    for entry in entries:
+        folders = folders_by_ade.get(entry["ade_target"])
+        if folders is None or entry["path"] != "/".join((*folders, entry["filename"])):
+            raise ValueError("The ADE file must use a requested export rule directory.")
+        yield _export_write(root, folders, entry)
+
+
+def _approve_export_subdirectory(root: Path, folders: tuple[str, ...]) -> None:
+    """Confine an implied directory to its parent tree and check its workspace mount."""
+    expected = _resolve_export_directories(root, folders)
+    guarded = ensure_writable_workspace_path(
+        str(root.joinpath(*folders)), purpose="export"
+    )
+    if guarded != expected:
+        raise ValueError("Export directory changed during validation.")
+
+
+def _resolve_export_directories(root: Path, folders: tuple[str, ...]) -> Path:
+    """Check each child tree against its own parent before resolving the leaves."""
+    for folder in folders:
+        root = confined_export_path(root, folder)
+    return root
+
+
+def _export_write(
+    root: Path, folders: tuple[str, ...], entry: dict, *, only_if_missing: bool = False
+) -> _ExportWrite:
+    """Capture a file's immutable content and workspace-relative destination."""
+    filename, content = entry["filename"], entry["content"]
+    if not isinstance(filename, str) or not isinstance(content, str):
+        raise ValueError("Invalid export file entry.")  # noqa: TRY004
+    return _ExportWrite(root, folders, filename, content, only_if_missing)
+
+
+def _resolve_export_write(write: _ExportWrite) -> Path:
+    """Resolve the output leaf within its independently confined directory."""
+    directory = _resolve_export_directories(write.root, write.folders)
+    return confined_export_path(directory, write.filename)
+
+
+def _write_export_file(write: _ExportWrite, expected: Path) -> int:
+    """Recheck the destination before creating parents and again before writing."""
+    if _resolve_export_write(write) != expected:
+        raise ValueError("Export destination changed after validation.")
+    if write.only_if_missing and expected.exists():
+        return 0
+    expected.parent.mkdir(parents=True, exist_ok=True)
+    if _resolve_export_write(write) != expected:
+        raise ValueError("Export destination changed after validation.")
+    if write.only_if_missing:
+        try:
+            with expected.open("x", encoding="utf-8") as active_rule:
+                active_rule.write(write.content)
+        except FileExistsError:
+            return 0
+    else:
+        expected.write_text(write.content, encoding="utf-8")
+    return 1
+
+
+def _write_export_plan(
+    prepare: Callable[[], _LocalExportPlan], trace: str
+) -> tuple[int, dict]:
+    """Validate all outputs, execute ordered writes, and prepare the existing result."""
+    completed = 0
+    try:
+        plan = prepare()
+        destinations = tuple(_resolve_export_write(write) for write in plan.writes)
+        logger.info(
+            "facade_export | validation | %s destination_count=%s",
+            trace,
+            len(destinations),
+        )
+        for write, destination in zip(plan.writes, destinations, strict=True):
+            completed += _write_export_file(write, destination)
+        result = plan.build_result()
+    except (OSError, ValueError) as exc:
+        reason = (
+            "filesystem_failure" if isinstance(exc, OSError) else "invalid_destination"
+        )
+        logger.info(
+            "facade_export | error | %s reason=%s completed_file_count=%s receipt_sent=false",
+            trace,
+            reason,
+            completed,
+        )
+        if isinstance(exc, OSError):
+            raise OSError(exc.errno, exc.strerror) from None
+        raise
+    logger.info(
+        "facade_export | processing | %s file_count=%s files_written=true",
+        trace,
+        completed,
+    )
+    return completed, result
+
+
+def _consumption_receipts_supported(response: httpx.Response) -> bool:
+    """Negotiate the receipt version from this actual authorized response.
+
+    :param response: Actual FOB response. Example: an authorized detail HTTP 200.
+    :return: Whether strict v1 receipts apply. Example: False for an older FOB.
+    :raises ValueError: An explicitly advertised version is unsupported.
+    """
+    version = response.headers.get(_RECEIPT_CAPABILITY_HEADER)
+    if version is None:
+        return False
+    if version != _RECEIPT_CAPABILITY_VERSION:
+        logger.info("receipt_capability | validation | reason=unsupported_version")
+        raise ValueError("Unsupported consumption receipt protocol advertised by FOB.")
+    return True
+
+
+def _fetch_export_bundle(
+    route: str, payload: dict[str, object], tool: str, trace: str
+) -> tuple[dict, bool]:
+    """Validate authorized content and protocol before any local file writes.
+
+    :param route: Existing export route. Example: /api/workflows/6202/export/.
+    :param payload: Existing export options. Example: {"folder_name": "Review"}.
+    :param tool: Existing tool name. Example: export_workflow_to_local.
+    :param trace: Body-free operation context. Example: entity_id=6202.
+    :return: Native bundle and receipt support. Example: (bundle, True).
+    :raises ValueError: Invalid content or unsupported advertised protocol.
+    :raises PermissionError: Existing authorization denies export.
+    :raises RuntimeError: Actual server or transport cannot complete export.
+    """
+    try:
+        response = get_client().post(route, json=payload)
+        bundle = check_response(response, tool)
+        return bundle, _consumption_receipts_supported(response)
+    except httpx.TransportError, PermissionError, RuntimeError, ValueError:
+        logger.info(
+            "facade_export | error | %s reason=bundle_unavailable completed_file_count=0 receipt_sent=false",
+            trace,
+        )
+        raise
+
+
+def _run_local_export(
+    *,
+    entity_type: Literal["workflow", "playbook"],
+    entity_id: int,
+    route: str,
+    target_directory: str,
+    payload: dict[str, object],
+    planner: Callable[..., _LocalExportPlan],
+) -> dict:
+    """Fetch the authorized export bundle, finish all local files, and attest success."""
+    event_identity = uuid4()
+    tool = f"export_{entity_type}_to_local"
+    trace = f"tool={tool} entity_type={entity_type} entity_id={entity_id} event_identity={event_identity} channel={_EXPORT_CHANNEL}"
+    logger.info("facade_export | entry | %s", trace)
+    bundle, receipts_supported = _fetch_export_bundle(route, payload, tool, trace)
+    files_written, result = _write_export_plan(
+        lambda: planner(
+            bundle=bundle,
+            resolved_target=ensure_writable_workspace_path(
+                target_directory, purpose="export"
+            ),
+        ),
+        trace,
+    )
+    if receipts_supported:
+        _record_completed_export(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            event_identity=event_identity,
+            files_written=files_written,
+        )
+    else:
+        logger.info(
+            "facade_export | exit | %s reason=legacy_server receipt_sent=false", trace
+        )
+    return result

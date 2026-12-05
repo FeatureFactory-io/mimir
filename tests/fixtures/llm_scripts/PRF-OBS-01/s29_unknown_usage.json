@@ -1,0 +1,35 @@
+{
+  "owner": "S29-N2",
+  "contract": "GALDR-SUMMARY-07",
+  "note": "Explicit finite transport fixture; actual public evidence, orchestration, parser and database remain real.",
+  "responses": [
+    {
+      "kind": "response",
+      "model": "scripted",
+      "stop_reason": "end_turn",
+      "content": "<p>Maria maintains Accessibility Audit Playbook.</p>"
+    },
+    {
+      "kind": "response",
+      "model": "scripted",
+      "stop_reason": "end_turn",
+      "content": {
+        "recommendation": "ACCEPT",
+        "reasoning": "The proposed activity fits the review workflow.",
+        "holistic_assessment": {
+          "overall_coherence": "COHERENT",
+          "reasoning": "The proposed activity has a clear place in the workflow."
+        },
+        "change_assessments": [
+          {
+            "change_id": "$CHANGE_ID",
+            "recommendation": "ACCEPT",
+            "reasoning": "The proposed activity fits the review workflow."
+          }
+        ]
+      }
+    }
+  ],
+  "proof": "PRF-OBS-01",
+  "case": "unknown_usage"
+}

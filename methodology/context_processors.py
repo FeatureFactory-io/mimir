@@ -3,8 +3,12 @@
 Injects global context variables into all template contexts.
 """
 
-import logging
+from __future__ import annotations
 
+import logging
+import re
+
+from django.http import HttpRequest
 from django.urls import reverse
 
 from methodology.services.notification_service import NotificationService
@@ -12,6 +16,8 @@ from methodology.services.notification_service import NotificationService
 logger = logging.getLogger(__name__)
 
 ACTIVE_REALM = "mimir"
+_EXPERTS_PATH_PREFIX = "/experts/"
+_INVALID_PATH_CHARACTERS = re.compile(r"[\x00-\x1f\x7f\\?#]")
 REALM_ITEMS = (
     {
         "slug": "featurefactory",
@@ -81,13 +87,18 @@ def pip_nav(request):
     return {"pip_nav_unread_count": 0}
 
 
-def primary_nav_section(request):
+def primary_nav_section(request: HttpRequest) -> dict[str, object]:
     """Inject realm bar and app sidebar context for the FOB shell.
 
     :param request: Django HTTP request. Example: GET /playbooks/
     :return: Shell dict. Example: {"nav_section": "playbooks", "chrome": "authenticated"}
     """
-    logger.info("primary_nav_section entry path=%s", request.path)
+    # Log the configured route without identifiers supplied in the request path.
+    route = getattr(request.resolver_match, "route", None)
+    logger.info(
+        "primary_nav_section entry path=%s",
+        "unresolved" if route is None else f"/{route}",
+    )
     return build_shell_context(request)
 
 
@@ -169,29 +180,103 @@ def _methodology_items() -> list:
     :return: Link dicts. Example: [{"slug": "playbooks", "testid": "nav-playbooks"}]
     """
     return [
-        _link("playbooks", "Playbooks", "/playbooks/", "nav-playbooks", "fas fa-book-sparkles", "Browse and manage your engineering playbooks"),
-        _link("workflows", "Workflows", reverse("workflow_global_list"), "nav-workflows", "fas fa-diagram-project", "View all workflows across your playbooks"),
-        _link("phases", "Phases", reverse("phase_list_global"), "nav-phases", "fas fa-bars-progress", "View all phases across your playbooks"),
-        _link("activities", "Activities", reverse("activity_global_list"), "nav-activities", "fas fa-list-check", "View all activities across your playbooks and workflows"),
-        _link("artifacts", "Artifacts", reverse("artifact_list_global"), "nav-artifacts", "fas fa-gift", "View all artifacts across your playbooks"),
-        _link("agents", "Agents", reverse("agent_list"), "nav-agents", "fas fa-brain-circuit", "View all agents across your playbooks"),
-        _link("skills", "Skills", reverse("skill_list"), "nav-skills", "fas fa-hand-holding-magic", "View all skills across your playbooks"),
-        _link("rules", "Rules", reverse("rule_list"), "nav-rules", "fas fa-scale-balanced", "View all IDE rules across your playbooks"),
+        _link(
+            "playbooks",
+            "Playbooks",
+            "/playbooks/",
+            "nav-playbooks",
+            "fas fa-book-sparkles",
+            "Browse and manage your engineering playbooks",
+        ),
+        _link(
+            "workflows",
+            "Workflows",
+            reverse("workflow_global_list"),
+            "nav-workflows",
+            "fas fa-diagram-project",
+            "View all workflows across your playbooks",
+        ),
+        _link(
+            "phases",
+            "Phases",
+            reverse("phase_list_global"),
+            "nav-phases",
+            "fas fa-bars-progress",
+            "View all phases across your playbooks",
+        ),
+        _link(
+            "activities",
+            "Activities",
+            reverse("activity_global_list"),
+            "nav-activities",
+            "fas fa-list-check",
+            "View all activities across your playbooks and workflows",
+        ),
+        _link(
+            "artifacts",
+            "Artifacts",
+            reverse("artifact_list_global"),
+            "nav-artifacts",
+            "fas fa-gift",
+            "View all artifacts across your playbooks",
+        ),
+        _link(
+            "agents",
+            "Agents",
+            reverse("agent_list"),
+            "nav-agents",
+            "fas fa-brain-circuit",
+            "View all agents across your playbooks",
+        ),
+        _link(
+            "skills",
+            "Skills",
+            reverse("skill_list"),
+            "nav-skills",
+            "fas fa-hand-holding-magic",
+            "View all skills across your playbooks",
+        ),
+        _link(
+            "rules",
+            "Rules",
+            reverse("rule_list"),
+            "nav-rules",
+            "fas fa-scale-balanced",
+            "View all IDE rules across your playbooks",
+        ),
     ]
 
 
 def _collaborate_items() -> list:
-    """Return Teams and PIPs sidebar links.
+    """Return Teams, Experts, and PIPs sidebar links in that order.
 
     :return: Link dicts. Example: [{"slug": "teams", "url": "/teams/"}]
+    :raises NoReverseMatch: If a configured Collaborate route is unavailable.
     """
     return [
-        _link("teams", "Teams", "/teams/", "nav-teams", "fas fa-users", "Browse and manage teams"),
-        _link("pips", "PIPs", reverse("pip_list"), "nav-pips", "fas fa-lightbulb", "Playbook Improvement Proposals"),
+        _link(
+            "teams",
+            "Teams",
+            "/teams/",
+            "nav-teams",
+            "fas fa-users",
+            "Browse and manage teams",
+        ),
+        _experts_item(),
+        _link(
+            "pips",
+            "PIPs",
+            reverse("pip_list"),
+            "nav-pips",
+            "fas fa-lightbulb",
+            "Playbook Improvement Proposals",
+        ),
     ]
 
 
-def _link(slug: str, label: str, url: str, testid: str, icon: str, tooltip: str) -> dict:
+def _link(
+    slug: str, label: str, url: str, testid: str, icon: str, tooltip: str
+) -> dict:
     """Build one sidebar link.
 
     :param slug: Active-item key. Example: "playbooks"
@@ -212,7 +297,7 @@ def _link(slug: str, label: str, url: str, testid: str, icon: str, tooltip: str)
     }
 
 
-def _resolve_nav_section(path: str):
+def _resolve_nav_section(path: str) -> str | None:
     """Return nav section string for ``path``, or ``None`` if no match.
 
     More specific entity paths win over playbook nesting so e.g.
@@ -222,16 +307,23 @@ def _resolve_nav_section(path: str):
     Dashboard is checked before the generic ``/activities/`` substring so
     ``/dashboard/activities/`` stays on Home.
 
-    :param path: URL path string.
-    :returns: Section identifier or ``None``.
+    :param path: URL path string. Example: "/experts/".
+    :return: Section identifier or ``None``. Example: "experts".
     """
+    try:
+        if _is_experts_path(path):
+            return "experts"
+    except ValueError:
+        # Malformed Experts candidates must not disrupt the shared shell.
+        pass
+
     if path.startswith("/dashboard/"):
         return "home"
     if path.startswith("/browser/"):
         return "playbooks"
     if path.startswith("/teams/"):
         return "teams"
-    if path.startswith("/pips/") or path.startswith("/pip/"):
+    if path.startswith(("/pips/", "/pip/")):
         return "pips"
 
     # Nested or global entity routes (before bare /playbooks/)
@@ -265,3 +357,37 @@ def notification_count(request):
         count = NotificationService.get_unread_count(request.user)
         return {"unread_notification_count": count}
     return {"unread_notification_count": 0}
+
+
+def _experts_item() -> dict[str, str]:
+    """Describe the public Experts sidebar destination.
+
+    :return: Link mapping. Example: {"slug": "experts", "url": "/experts/",
+        "testid": "nav-experts", "label": "Experts"}.
+    :raises NoReverseMatch: If the S03 experts_list route is unavailable.
+    """
+    return _link(
+        "experts",
+        "Experts",
+        reverse("experts_list"),
+        "nav-experts",
+        "fa-solid fa-user-graduate",
+        "Top contributors by playbook category",
+    )
+
+
+def _is_experts_path(path: str) -> bool:
+    """Recognize the Experts route family without matching similar prefixes.
+
+    :param path: Local request path. Example: "/experts/mrodriguez/".
+    :return: Whether Experts should be active. Example: True.
+    :raises ValueError: If path is not a local absolute path without query or fragment.
+    """
+    if (
+        not isinstance(path, str)
+        or not path.startswith("/")
+        or path.startswith("//")
+        or _INVALID_PATH_CHARACTERS.search(path)
+    ):
+        raise ValueError("Expected a local absolute path without a query or fragment.")
+    return path.startswith(_EXPERTS_PATH_PREFIX)

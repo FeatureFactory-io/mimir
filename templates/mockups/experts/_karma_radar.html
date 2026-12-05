@@ -1,0 +1,36 @@
+<figure class="card hg-card karma-radar-card mb-0" data-testid="{{ test_id }}" aria-labelledby="{{ test_id }}-title">
+  <div class="card-body">
+    <h2 class="h5" id="{{ test_id }}-title">{{ title }}</h2>
+    {% if chart.empty %}
+    <p class="text-muted mb-0">No karma in this breakdown yet</p>
+    {% else %}
+    <div class="karma-radar-plot" data-sides="{{ chart.has_sides|yesno:'true,false' }}" role="img" aria-label="{{ title }}: {{ chart.summary }}">
+      <svg viewBox="0 0 100 100" class="karma-radar-svg" focusable="false" aria-hidden="true">
+        <circle cx="50" cy="50" r="{{ chart.radius }}" class="karma-radar-disk"></circle>
+        {% for ring in chart.rings %}
+        <circle cx="50" cy="50" r="{{ ring }}" class="karma-radar-ring"></circle>
+        {% endfor %}
+        {% for axis in chart.axes %}
+        <line x1="50" y1="50" x2="{{ axis.x2 }}" y2="{{ axis.y2 }}" class="karma-radar-axis"></line>
+        {% endfor %}
+        {% if chart.spokes|length > 2 %}
+        <polygon points="{{ chart.polygon }}" class="karma-radar-shape"></polygon>
+        {% endif %}
+        {% for spoke in chart.spokes %}
+        <line x1="50" y1="50" x2="{{ spoke.x }}" y2="{{ spoke.y }}" class="karma-radar-arm"></line>
+        <circle cx="{{ spoke.x }}" cy="{{ spoke.y }}" r="3.2" class="karma-radar-dot"></circle>
+        {% endfor %}
+      </svg>
+      {% for spoke in chart.spokes %}
+      <p class="karma-radar-label" data-place="{{ spoke.place }}">
+        <span class="karma-radar-name">{{ spoke.label }}</span>
+        <span class="karma-radar-value">{{ spoke.points }}</span>
+      </p>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</figure>
+<script>
+console.log('[mockup:experts-karma-radar] {{ test_id }} spokes={{ chart.spokes|length }}');
+</script>

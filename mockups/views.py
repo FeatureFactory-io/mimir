@@ -1,14 +1,47 @@
 import copy
 import logging
 import re
+from urllib.parse import urlencode
 
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.html import escape, mark_safe
 
+from methodology.services.expert_text import display_initials
+
 logger = logging.getLogger(__name__)
 
 MOCK_INDEX_GROUPS = [
+    {
+        'title': 'Experts and public contribution evidence',
+        'screens': [
+            {'label': 'Experts', 'url_name': 'mockup_experts_list'},
+            {'label': 'Maria public profile', 'url_name': 'mockup_expert_detail', 'kwargs': {'username': 'mrodriguez'}},
+            {'label': 'My contributions', 'url_name': 'mockup_experts_own_profile'},
+            {'label': 'Accessibility Audit Playbook', 'url_name': 'mockup_experts_playbook', 'kwargs': {'pk': 6101}},
+        ],
+    },
+    {
+        "title": "Playbooks list (category pills)",
+        "screens": [
+            {"label": "Playbooks — All categories", "url_name": "mockup_playbooks_list"},
+            {
+                "label": "Playbooks — Design",
+                "url_name": "mockup_playbooks_list",
+                "query": {"category": "design"},
+            },
+            {
+                "label": "Playbooks — Empty Investment",
+                "url_name": "mockup_playbooks_list",
+                "query": {"category": "investment"},
+            },
+            {
+                "label": "Playbooks — Guest",
+                "url_name": "mockup_playbooks_list",
+                "query": {"category": "all", "guest": "1"},
+            },
+        ],
+    },
     {
         "title": "Realm nav + app sidebar",
         "screens": [
@@ -80,11 +113,15 @@ def _index_group_with_hrefs(group: dict) -> dict:
     """
     screens = []
     for screen in group["screens"]:
+        href = reverse(screen["url_name"], kwargs=screen.get("kwargs") or {})
+        query = screen.get("query") or {}
+        if query:
+            href = f"{href}?{urlencode(query)}"
         screens.append(
             {
                 "label": screen["label"],
                 "url_name": screen["url_name"],
-                "href": reverse(screen["url_name"], kwargs=screen.get("kwargs") or {}),
+                "href": href,
             }
         )
     return {"title": group["title"], "screens": screens}
@@ -534,6 +571,9 @@ def profile_view(request):
     """
     logger.info("Mockup: profile_view | user=%s", getattr(request.user, "username", "anonymous"))
     ctx = dict(MOCK_PROFILE)
+    display_name = f"{ctx['first_name']} {ctx['last_name']}".strip()
+    ctx["profile_display_name"] = display_name
+    ctx["profile_initials"] = display_initials(display_name)
     if request.GET.get("unverified"):
         ctx["email_verified"] = False
         logger.info("Mockup: profile_view forcing unverified state via ?unverified=1")

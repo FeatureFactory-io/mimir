@@ -1,0 +1,21 @@
+{% comment %}
+Shared Experts / Playbooks category pill row with FA Pro icons.
+Expects category_options entries with label, url, current, test_id, icon.
+Optional nav_test_id (default experts-category-tabs).
+{% endcomment %}
+<nav class="nav nav-pills flex-wrap justify-content-center mb-3 experts-category-pills"
+     aria-label="Playbook category"
+     data-testid="{{ nav_test_id|default:'experts-category-tabs' }}">
+  {% for category in category_options %}
+  <a class="nav-link{% if category.current %} active{% endif %}"
+     href="{{ category.url }}"
+     {% if category.current %}aria-current="page"{% endif %}
+     data-testid="{{ category.test_id }}"
+     title="{{ category.label }}">
+    {% if category.icon %}
+    <i class="fa-solid {{ category.icon }}" aria-hidden="true"></i>
+    {% endif %}
+    <span>{{ category.label }}</span>
+  </a>
+  {% endfor %}
+</nav>

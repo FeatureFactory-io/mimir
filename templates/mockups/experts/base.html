@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<style>
+  body { padding-top: 3.5rem; }
+  .experts-category-pills { --bs-nav-pills-link-active-bg: var(--hg-primary); --bs-nav-link-padding-y: 0.2rem; --bs-nav-link-padding-x: 0.45rem; gap: 0.25rem; }
+  .experts-category-pills .nav-link { font-size: 0.8125rem; font-weight: 500; line-height: 1.35; white-space: nowrap; }
+  .mm-realm-navbar { top: 3.5rem; }
+  .experts-mockup-banner { height: 3.5rem; z-index: 1060; }
+  .expert-avatar { width: 3rem; height: 3rem; flex: 0 0 3rem; background: var(--hg-primary-100); color: var(--hg-primary); }
+  .expert-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .expert-identity { min-width: 0; flex: 1 1 15rem; overflow-wrap: anywhere; }
+  .expert-rank { flex: 0 0 1.5rem; }
+  .expert-summary-collapsed { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .karma-radar-card .card-body { padding-bottom: 0.85rem; }
+  .karma-radar-card h2 { margin-bottom: 0.25rem; }
+  .karma-radar-plot {
+    display: grid;
+    grid-template-columns: 5.6rem minmax(7.5rem, 1fr) 5.6rem;
+    grid-template-rows: auto minmax(8.5rem, 1fr) auto;
+    grid-template-areas: "north north north" "west plot east" "south south south";
+    align-items: center;
+    justify-items: center;
+    width: 100%;
+  }
+  .karma-radar-plot[data-sides="false"] {
+    grid-template-columns: minmax(8.5rem, 1fr);
+    grid-template-areas: "north" "plot" "south";
+  }
+  .karma-radar-svg { grid-area: plot; width: 100%; height: auto; aspect-ratio: 1; }
+  .karma-radar-disk { fill: var(--hg-primary-100); }
+  .karma-radar-ring { fill: none; stroke: #c5d0e0; stroke-width: 0.55; }
+  .karma-radar-axis { stroke: #8ea0b8; stroke-width: 0.45; }
+  .karma-radar-shape { fill: rgba(31, 58, 95, 0.5); stroke: var(--hg-primary); stroke-width: 1.35; stroke-linejoin: round; }
+  .karma-radar-arm { stroke: var(--hg-primary); stroke-width: 1.5; stroke-linecap: round; }
+  .karma-radar-dot { fill: var(--hg-accent); stroke: #fff; stroke-width: 0.8; }
+  .karma-radar-label { margin: 0; line-height: 1.15; hyphens: manual; }
+  .karma-radar-label[data-place="top"] { grid-area: north; text-align: center; }
+  .karma-radar-label[data-place="bottom"] { grid-area: south; text-align: center; }
+  .karma-radar-label[data-place="left"] { grid-area: west; justify-self: end; width: 5.6rem; text-align: right; }
+  .karma-radar-label[data-place="right"] { grid-area: east; justify-self: start; width: 5.6rem; text-align: left; }
+  .karma-radar-name { display: block; font-size: 0.6875rem; font-weight: 500; color: var(--hg-ink-muted); }
+  .karma-radar-value { display: block; font-size: 0.8125rem; font-weight: 650; color: var(--hg-primary); }
+</style>
+{% endblock %}
+{% block content %}
+<!-- Screen: {{ screen_id }} -->
+<div class="fixed-top alert alert-warning rounded-0 mb-0 py-2 d-flex align-items-center justify-content-center text-center small experts-mockup-banner" data-testid="mockup-banner">Design reference · fictional fixture data · no live account</div>
+<div data-testid="screen-id" class="visually-hidden">{{ screen_id }}</div>
+{% block experts_content %}{% endblock %}
+<footer class="border-top mt-5 pt-3 small" data-testid="mockup-screen-inventory">
+  <h2 class="h6">Design reference screens</h2>
+  <p><a href="{% url 'mockup_experts_list' %}?category=design">Design</a> · <a href="{% url 'mockup_experts_list' %}?category=other">Empty Other</a> · <a href="{% url 'mockup_experts_list' %}?category=design&amp;guest=1">Guest</a> · <a href="{% url 'mockup_experts_list' %}?state=loading">Loading</a> · <a href="{% url 'mockup_experts_list' %}?state=error">Error</a> · <a href="{% url 'mockup_expert_detail' 'skim' %}">No public evidence</a></p>
+  {% for group in mockup_inventory %}<div class="mb-2"><strong>{{ group.title }}:</strong> {% for screen in group.screens %}<a class="me-2" href="{{ screen.href }}">{{ screen.label }}</a>{% endfor %}</div>{% endfor %}
+</footer>
+{% endblock %}

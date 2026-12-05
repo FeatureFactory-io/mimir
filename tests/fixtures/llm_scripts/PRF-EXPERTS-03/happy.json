@@ -1,0 +1,13 @@
+{
+  "owner": "S27",
+  "contract": "GALDR-SUMMARY-05",
+  "responses": [
+    {
+      "kind": "response",
+      "content": "Maria authored Accessibility Audit Playbook and contributed Keyboard Navigation Audit.",
+      "model": "scripted",
+      "usage": {"input_tokens": 210, "output_tokens": 15},
+      "stop_reason": "end_turn"
+    }
+  ]
+}

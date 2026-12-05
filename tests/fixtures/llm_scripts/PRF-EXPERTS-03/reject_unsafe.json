@@ -1,0 +1,13 @@
+{
+  "owner": "S27",
+  "contract": "GALDR-SUMMARY-05",
+  "responses": [
+    {
+      "kind": "response",
+      "content": "Maria contributed Keyboard Navigation Audit. Her contact is proof-mail@example.invalid.",
+      "model": "scripted",
+      "usage": {"input_tokens": 210, "output_tokens": 17},
+      "stop_reason": "end_turn"
+    }
+  ]
+}

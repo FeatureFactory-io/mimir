@@ -914,26 +914,193 @@ mark.mm-search-highlight {
   background: var(--bs-body-bg, #fff);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.75rem;
-  bottom: 1rem;
-  box-shadow: 0 1rem 2.5rem rgba(26, 31, 46, 0.22);
+  box-shadow: var(--bs-box-shadow-sm);
   display: flex;
+  flex-shrink: 0;
   gap: 1rem;
   justify-content: space-between;
-  left: 50%;
-  max-width: min(44rem, calc(100vw - 2rem));
+  margin: 0 auto 1rem;
+  max-width: 44rem;
   padding: 1rem;
-  position: fixed;
-  transform: translateX(-50%);
-  width: 100%;
-  z-index: 1090;
+  width: calc(100% - 2rem);
 }
 
 .analytics-consent[hidden] { display: none; }
 .analytics-consent p { margin: 0; }
-.analytics-consent > div { display: flex; gap: 0.5rem; flex-shrink: 0; }
-.analytics-settings { bottom: 1rem; position: fixed; right: 1rem; z-index: 1089; }
+.analytics-consent > div { display: flex; gap: 0.5rem; flex-shrink: 0; flex-wrap: wrap; }
+.analytics-settings { display: block; margin: 0 1rem 1rem auto; position: static; }
+
+/* Let the guest graph shell share its fixed viewport with the preference controls. */
+body.mm-content-browser[data-analytics-enabled="true"] > .mm-app-shell {
+  min-height: 0;
+}
+
+body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanvas-body {
+  overflow-y: auto;
+}
 
 @media (max-width: 620px) {
   .analytics-consent { align-items: stretch; flex-direction: column; }
   .analytics-consent > div { justify-content: flex-end; }
+}
+
+#own-contribution-summary.profile-summary-collapsed {
+  --profile-summary-preview-lines: 4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--profile-summary-preview-lines);
+  overflow: hidden;
+}
+
+#profile-summary-toggle[aria-expanded="true"] .fa-chevron-down {
+  transform: rotate(180deg);
+}
+
+.experts-category-pills {
+  --bs-nav-pills-link-active-bg: var(--hg-primary);
+  --bs-nav-link-padding-y: 0.2rem;
+  --bs-nav-link-padding-x: 0.45rem;
+  gap: 0.25rem;
+}
+
+.experts-category-pills .nav-link {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.experts-category-pills .nav-link i {
+  font-size: 0.85em;
+  opacity: 0.92;
+}
+
+.experts-card .expert-identification {
+  flex: 1 1 21rem;
+  min-width: 0;
+}
+
+.experts-card .expert-rank {
+  flex: 0 0 1.5rem;
+}
+
+.expert-avatar {
+  --expert-avatar-size: 3rem;
+  flex: 0 0 var(--expert-avatar-size);
+  width: var(--expert-avatar-size);
+  height: var(--expert-avatar-size);
+  background: var(--hg-primary-100);
+  color: var(--hg-primary);
+}
+
+.experts-card .expert-identity,
+.experts-card .expert-score {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.experts-card .expert-hint {
+  --experts-hint-lines: 2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--experts-hint-lines);
+  overflow: hidden;
+}
+
+@media (max-width: 767.98px) {
+  .experts-card .expert-identification,
+  .experts-card .expert-card-actions {
+    flex-basis: 100%;
+  }
+}
+
+/* Profile — static surfaces. hg-card is a clickable plot card; these panels are not. */
+.profile-grid {
+  min-width: 0;
+}
+
+.profile-grid > [class*="col-"] {
+  min-width: 0;
+}
+
+.profile-surface {
+  background: var(--hg-bg-surface);
+  border: 1px solid var(--hg-border);
+  border-radius: 8px;
+  box-shadow: none;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.profile-token-pane .input-group {
+  max-width: 100%;
+}
+
+.profile-token-pane .input-group > .form-control {
+  min-width: 0;
+  width: 1%;
+}
+
+.profile-token-pane .d-flex > .form-control {
+  flex: 1 1 12rem;
+  min-width: 0;
+  width: 1%;
+}
+
+.profile-surface > .profile-surface-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem var(--hg-card-padding-x);
+  background: var(--hg-bg-surface);
+  border-bottom: 1px solid var(--hg-border);
+}
+
+.profile-surface > .card-body {
+  padding: var(--hg-card-padding-y) var(--hg-card-padding-x);
+}
+
+.profile-surface > .card-body.p-0 {
+  padding: 0;
+}
+
+.profile-surface dt.hg-label-caps {
+  font-weight: 600;
+}
+
+.profile-token-pane {
+  border-top: 1px solid var(--hg-border);
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+}
+
+@media (min-width: 992px) {
+  .profile-account-pane {
+    padding-right: 1.5rem;
+  }
+
+  .profile-token-pane {
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 0;
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--hg-border);
+  }
+}
+
+.profile-rail .hg-card,
+.profile-rail .hg-card:hover {
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
+
+.profile-rail .table th,
+.profile-rail .table td {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
 }

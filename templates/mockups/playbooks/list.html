@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Playbooks{% endblock %}
+
+{% block extra_css %}
+<style>
+  body { padding-top: 3.5rem; }
+  .mm-realm-navbar { top: 3.5rem; }
+  .playbooks-mockup-banner { height: 3.5rem; z-index: 1060; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Screen: {{ screen_id }} -->
+<div class="fixed-top alert alert-warning rounded-0 mb-0 py-2 d-flex align-items-center justify-content-center text-center small playbooks-mockup-banner"
+     data-testid="mockup-banner">
+  Design reference · fictional fixture data · no live account
+</div>
+<div data-testid="screen-id" class="visually-hidden">{{ screen_id }}</div>
+<div data-testid="playbooks-list-mockup">
+
+{% if is_guest_browse %}
+<div class="alert alert-info" data-testid="guest-auth-banner">
+  Sign in to create and edit playbooks.
+  <a href="{% url 'login' %}" data-testid="playbooks-guest-login">Sign In</a> ·
+  <a href="{% url 'register' %}" data-testid="playbooks-guest-register">Register</a>
+</div>
+{% endif %}
+
+<div class="hg-page-header mb-3" data-testid="playbooks-list-header">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h1 class="hg-page-title d-flex align-items-center gap-2 mb-1">
+        <i class="fa-solid fa-book-sparkles hg-page-title-icon text-primary" aria-hidden="true"></i>
+        <span>Playbooks</span>
+      </h1>
+      <p class="text-muted small mb-0">
+        {% if is_guest_browse %}
+          Explore public released playbooks
+        {% else %}
+          Browse and manage your engineering playbooks
+        {% endif %}
+      </p>
+    </div>
+    {% if not is_guest_browse %}
+    <div role="toolbar" aria-label="Playbook actions" class="d-flex flex-wrap gap-2 align-items-center">
+      <a href="#"
+         class="btn btn-primary"
+         data-testid="playbook-create-btn"
+         title="Create a new playbook (mockup — not wired)">
+        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Create New Playbook
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% include "includes/category_pills.html" with category_options=category_options nav_test_id="playbooks-category-tabs" %}
+
+{% if has_playbooks %}
+  <div class="row" data-testid="playbooks-list-section" aria-label="Playbooks in {{ selected_category_label }}">
+    {% for playbook in playbooks %}
+    <div class="col-md-6 col-lg-4 mb-4">
+      <div class="playbook-book-card h-100"
+           data-testid="{% if playbook.owned %}playbook-book-card{% else %}public-playbook-card{% endif %}-{{ playbook.pk }}"
+           data-category="{{ playbook.category }}">
+        <div class="card playbook-book-card-inner h-100 border-0 d-flex flex-column">
+          <div class="card-header playbook-book-card-header border-0 pb-0">
+            <div class="d-flex align-items-start gap-2">
+              <span class="text-primary flex-shrink-0 mt-1" aria-hidden="true">
+                <i class="fa-solid fa-book-sparkles fa-lg"></i>
+              </span>
+              <div class="flex-grow-1 min-w-0">
+                <h2 class="h5 card-title playbook-book-card-title mb-1">{{ playbook.name }}</h2>
+                <small class="text-muted playbook-book-card-author"
+                       data-testid="playbook-card-author-{{ playbook.pk }}">
+                  {{ playbook.author_label }}
+                </small>
+              </div>
+            </div>
+          </div>
+          <div class="card-body pt-3 pb-0 d-flex flex-column flex-grow-1">
+            <p class="card-text text-muted small playbook-book-card-description mb-0">
+              {{ playbook.description }}
+            </p>
+          </div>
+          <div class="card-footer bg-transparent border-0 pt-0 mt-auto">
+            <div class="playbook-book-card-meta d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+              <span class="d-flex flex-wrap gap-1">
+                <span class="badge bg-{{ playbook.status_css }}">{{ playbook.status }}</span>
+                <span class="badge text-bg-light border" data-testid="playbook-card-category-{{ playbook.pk }}">
+                  {{ playbook.category_label }}
+                </span>
+              </span>
+              <small class="text-muted">v{{ playbook.version }}</small>
+            </div>
+            <div class="playbook-book-card-actions d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <small class="text-muted mb-0">Updated {{ playbook.updated }}</small>
+              <a href="#"
+                 class="btn btn-primary btn-sm"
+                 data-testid="{% if playbook.owned %}playbook-view{% else %}public-playbook-view{% endif %}-{{ playbook.pk }}">
+                <i class="fa-solid fa-eye me-1" aria-hidden="true"></i>View
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-info" data-testid="playbooks-category-empty">
+    No playbooks in {{ selected_category_label }} yet
+  </div>
+{% endif %}
+
+</div>
+
+<footer class="border-top mt-5 pt-3 small" data-testid="mockup-screen-inventory">
+  <h2 class="h6">Design reference screens</h2>
+  <p>
+    <a href="{% url 'mockup_playbooks_list' %}?category=all">All</a> ·
+    <a href="{% url 'mockup_playbooks_list' %}?category=design">Design</a> ·
+    <a href="{% url 'mockup_playbooks_list' %}?category=investment">Empty Investment</a> ·
+    <a href="{% url 'mockup_playbooks_list' %}?category=all&amp;guest=1">Guest</a>
+  </p>
+  {% for group in mockup_inventory %}
+  <div class="mb-2">
+    <strong>{{ group.title }}:</strong>
+    {% for screen in group.screens %}
+    <a class="me-2" href="{{ screen.href }}">{{ screen.label }}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</footer>
+{% endblock %}

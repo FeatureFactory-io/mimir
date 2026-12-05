@@ -114,25 +114,46 @@ Windows: `%APPDATA%\devin\mcp_config.json`. Project-level (commit or gitignore t
 }
 ```
 
-### Cursor — `~/.cursor/mcp.json`
+### Grok Build — `~/.grok/config.toml`
 
-```json
-{
-  "mcpServers": {
-    "mimir": {
-      "command": "docker",
-      "args": [
-        "run", "--rm", "-i",
-        "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
-        "-v", "/Users/you/GitHub:/Users/you/GitHub",
-        "-e", "MIMIR_SERVER_URL=https://mimir.featurefactory.io",
-        "-e", "MIMIR_TOKEN=<your-token>",
-        "-e", "MCP_TRANSPORT=stdio",
-        "featurefactory/mimir-mcp:latest"
-      ]
-    }
-  }
-}
+Windows: `%USERPROFILE%\.grok\config.toml`. Project-level: `.grok/config.toml`.
+
+The Terminal UI reads this file. The Agents Window also reads `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project) using the same JSON shape as Claude Desktop.
+
+```toml
+[mcp_servers.mimir]
+command = "docker"
+args = [
+  "run", "--rm", "-i",
+  "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
+  "-v", "/Users/you/GitHub:/Users/you/GitHub",
+  "-e", "MIMIR_SERVER_URL=https://mimir.featurefactory.io",
+  "-e", "MIMIR_TOKEN=<your-token>",
+  "-e", "MCP_TRANSPORT=stdio",
+  "featurefactory/mimir-mcp:latest",
+]
+startup_timeout_sec = 60
+```
+
+### Codex — `~/.codex/config.toml`
+
+Windows: `%USERPROFILE%\.codex\config.toml`. Project-level (trusted projects only): `.codex/config.toml`.
+
+Codex CLI, the IDE extension, and the ChatGPT desktop app share this file. `startup_timeout_sec = 60` covers a cold Docker start; Codex’s default wait is 10 seconds.
+
+```toml
+[mcp_servers.mimir]
+command = "docker"
+args = [
+  "run", "--rm", "-i",
+  "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
+  "-v", "/Users/you/GitHub:/Users/you/GitHub",
+  "-e", "MIMIR_SERVER_URL=https://mimir.featurefactory.io",
+  "-e", "MIMIR_TOKEN=<your-token>",
+  "-e", "MCP_TRANSPORT=stdio",
+  "featurefactory/mimir-mcp:latest",
+]
+startup_timeout_sec = 60
 ```
 
 Replace `<your-token>` with your token from Step 2.

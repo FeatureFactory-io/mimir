@@ -99,7 +99,7 @@ curl -s -X POST http://localhost:8000/api/auth/token/ \
 
 The MCP facade is published as a **public Docker Hub image** (`featurefactory/mimir-mcp`) — no registry login needed.
 
-**Devin** (`~/.config/devin/mcp_config.json`), **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`), **Cursor** (`~/.cursor/mcp.json`):
+**Devin** (`~/.config/devin/mcp_config.json`) and **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
 ```json
 {
@@ -121,6 +121,23 @@ The MCP facade is published as a **public Docker Hub image** (`featurefactory/mi
 ```
 
 Replace `<your-token>` with the token from Step 2. Restart your IDE after saving.
+
+**Grok Build** (`~/.grok/config.toml`; project: `.grok/config.toml`) and **Codex** (`~/.codex/config.toml`; trusted project: `.codex/config.toml`) use the same Docker command in TOML. `startup_timeout_sec = 60` covers a cold image pull (Codex’s default wait is 10 seconds). The Grok Build Agents Window also reads `~/.cursor/mcp.json` in the JSON shape above.
+
+```toml
+[mcp_servers.mimir]
+command = "docker"
+args = [
+  "run", "--rm", "-i",
+  "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
+  "-v", "/Users/you/GitHub:/Users/you/GitHub",
+  "-e", "MIMIR_SERVER_URL=http://localhost:8000",
+  "-e", "MIMIR_TOKEN=<your-token>",
+  "-e", "MCP_TRANSPORT=stdio",
+  "featurefactory/mimir-mcp:latest",
+]
+startup_timeout_sec = 60
+```
 
 > **Export/import:** filesystem MCP tools require `MIMIR_DEV_ROOT` and a matching Docker volume mount — see [docs/DOCKER_QUICK_START.md](docs/DOCKER_QUICK_START.md#filesystem-tools-export--import).
 
@@ -148,7 +165,7 @@ Maintainers publishing from CI configure GitHub Actions secrets **`DOCKERHUB_USE
 - **Graphviz** (system `dot` binary — required for workflow activity diagrams; the `graphviz` pip package alone is not enough)
   - macOS: `brew install graphviz`
   - Debian/Ubuntu: `sudo apt-get install graphviz`
-- IDE with MCP support (Claude Desktop, Cursor, Devin, etc.)
+- IDE with MCP support (Claude Desktop, Grok Build, Codex, Devin, etc.)
 - Access credentials for HOMEBASE (optional, for syncing)
 - **Playwright browsers** (optional — only for E2E tests): after `pip install`, run `playwright install`
 
@@ -252,7 +269,8 @@ pytest tests/
 
 - **Devin**: `~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin\mcp_config.json`; project: `.devin/mcp_config.json`)
 - **Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Cursor**: `~/.cursor/mcp.json`
+- **Grok Build**: `~/.grok/config.toml` (Windows: `%USERPROFILE%\.grok\config.toml`; project: `.grok/config.toml`). Agents Window also reads `~/.cursor/mcp.json`.
+- **Codex**: `~/.codex/config.toml` (Windows: `%USERPROFILE%\.codex\config.toml`; trusted project: `.codex/config.toml`)
 
 See the Quick Start section above for the config snippet.
 
@@ -280,7 +298,7 @@ Once logged in, you can:
 
 Register at [mimir.featurefactory.io](https://mimir.featurefactory.io/auth/register/) to get your token, then add to your IDE config:
 
-**Devin** (`~/.config/devin/mcp_config.json`) · **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`) · **Cursor** (`~/.cursor/mcp.json`):
+**Devin** (`~/.config/devin/mcp_config.json`) · **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
 ```json
 {
@@ -302,6 +320,8 @@ Register at [mimir.featurefactory.io](https://mimir.featurefactory.io/auth/regis
 ```
 
 For a local FOB, set `MIMIR_SERVER_URL=http://localhost:8000`. Restart your IDE after saving.
+
+**Grok Build** (`~/.grok/config.toml`) and **Codex** (`~/.codex/config.toml`) use this TOML form of the same Docker command. See [Quick Start](#step-3--configure-mcp-in-your-ide) for the snippet and the Agents Window `~/.cursor/mcp.json` note.
 
 Export/import filesystem tools require `MIMIR_DEV_ROOT` and a matching `-v` bind mount — see [docs/DOCKER_QUICK_START.md](docs/DOCKER_QUICK_START.md#filesystem-tools-export--import).
 
@@ -350,7 +370,8 @@ All tools support async operations and validate user permissions automatically.
    Add Mimir to your IDE's MCP configuration (see section 2 above):
    - **Devin:** `~/.config/devin/mcp_config.json`
    - **Claude Desktop:** `~/Library/Application Support/Claude/claude_desktop_config.json`
-   - **Cursor:** `~/.cursor/mcp.json`
+   - **Grok Build:** `~/.grok/config.toml`
+   - **Codex:** `~/.codex/config.toml`
    
    Restart your IDE after configuration.
 
@@ -402,7 +423,8 @@ All tools support async operations and validate user permissions automatically.
 3. **Check IDE logs:**
    - **Devin**: View logs in MCP settings panel
    - **Claude Desktop**: Check `~/Library/Logs/Claude/`
-   - **Cursor**: Check IDE console for MCP connection errors
+   - **Grok Build**: Run `grok mcp doctor mimir`; stderr is under `~/.grok/logs/mcp/`
+   - **Codex**: Run `codex mcp list`, then restart the CLI or IDE extension
 
 4. **Common issues:**
    - **"Image not found"**: Run `docker pull featurefactory/mimir-mcp:latest`

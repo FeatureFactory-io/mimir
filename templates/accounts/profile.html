@@ -2,107 +2,203 @@
 {% block title %}My Profile — Mimir{% endblock %}
 
 {% block content %}
-<div class="container" data-testid="profile-page">
-    <h1 class="h3 mb-4"><i class="fas fa-user-circle me-2"></i>My profile</h1>
+<div data-testid="profile-page">
+    <nav aria-label="breadcrumb" class="mb-3" data-testid="profile-breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item">
+                <a href="{% url 'dashboard' %}" data-testid="profile-breadcrumb-home">Home</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">My profile</li>
+        </ol>
+    </nav>
 
-    <div class="row g-4">
-        <div class="col-lg-6">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-id-card me-1"></i> Account</span>
-                    <a href="{% url 'profile_edit' %}"
-                       class="btn btn-sm btn-outline-secondary"
-                       data-testid="profile-edit-btn"
-                       data-bs-toggle="tooltip"
-                       title="Edit your name and email">
-                        <i class="fas fa-pencil me-1"></i> Edit
-                    </a>
-                </div>
-                <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4">First name</dt>
-                        <dd class="col-sm-8" data-testid="profile-first-name">{{ first_name|default:"—" }}</dd>
-                        <dt class="col-sm-4">Last name</dt>
-                        <dd class="col-sm-8" data-testid="profile-last-name">{{ last_name|default:"—" }}</dd>
-                        <dt class="col-sm-4">Email</dt>
-                        <dd class="col-sm-8" data-testid="profile-email">{{ email|default:"—" }}</dd>
-                        <dt class="col-sm-4">Username</dt>
-                        <dd class="col-sm-8"><code>{{ username }}</code></dd>
-                    </dl>
-                </div>
+    <header class="hg-page-header rounded-2 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            {% include "includes/person_avatar.html" with name=profile_display_name initials=profile_initials test_id="profile-initials" only %}
+            <div class="min-w-0">
+                <h1 class="hg-page-title mb-1">My profile</h1>
+                <p class="text-muted small mb-0">Your account and contribution record</p>
             </div>
         </div>
-
-        <div class="col-lg-6">
-            <div class="card shadow-sm">
-                <div class="card-header">
-                    <i class="fas fa-key me-1"></i> API token (MCP / REST)
-                </div>
-                <div class="card-body">
-                    <p class="text-muted small mb-2">
-                        Use this token as <code>Authorization: Token …</code> for the Mimir API and MCP when configured.
-                    </p>
-                    <div class="input-group input-group-sm mb-3">
-                        <input type="password"
-                               class="form-control font-monospace"
-                               readonly
-                               id="profile-api-token"
-                               value="{{ api_token }}"
-                               data-testid="profile-token-field"
-                               autocomplete="off">
-                        <button class="btn btn-outline-secondary" type="button"
-                                id="profile-token-toggle"
-                                data-testid="profile-token-toggle"
-                                title="Show or hide token">Show</button>
-                        <button class="btn btn-outline-primary" type="button"
-                                id="profile-token-copy"
-                                data-testid="profile-token-copy"
-                                title="Copy token to clipboard">
-                            <i class="fas fa-copy"></i> Copy
-                        </button>
-                    </div>
-                    <form method="post"
-                          action="{% url 'profile_regenerate_token' %}"
-                          class="border rounded p-3 bg-body-secondary"
-                          data-testid="profile-token-regenerate-form">
-                        {% csrf_token %}
-                        <label for="profile-current-password" class="form-label small mb-1">
-                            Regenerate token <span class="text-muted">(requires current password)</span>
-                        </label>
-                        <div class="input-group input-group-sm">
-                            <input type="password"
-                                   name="current_password"
-                                   id="profile-current-password"
-                                   class="form-control"
-                                   placeholder="Current password"
-                                   autocomplete="current-password"
-                                   data-testid="profile-token-regenerate-password"
-                                   required>
-                            <button type="submit"
-                                    class="btn btn-warning"
-                                    data-testid="profile-token-regenerate-submit">
-                                <i class="fas fa-rotate me-1"></i> Regenerate token
-                            </button>
-                        </div>
-                        <p class="small text-muted mt-2 mb-0">
-                            The previous token stops working immediately. You can also rotate via
-                            <code>POST /api/auth/token/refresh/</code> when authenticated with the old token.
-                        </p>
-                    </form>
-                    <p class="text-muted small mt-3 mb-0">
-                        <i class="fa-solid fa-circle-info me-1"></i>
-                        <a href="{% url 'index' %}#mcp-config" class="text-decoration-none">Configure your AI Assistant</a>
-                        — IDE setup instructions and config snippet.
-                    </p>
-                </div>
-            </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center" role="toolbar" aria-label="Profile actions">
+            <a href="{% url 'profile_edit' %}"
+               class="btn btn-outline-secondary"
+               data-testid="profile-edit-btn"
+               data-bs-toggle="tooltip"
+               title="Edit your name and email">
+                <i class="fa-solid fa-pencil me-1" aria-hidden="true"></i>Edit
+            </a>
         </div>
+        </header>
 
+    <div class="row g-3 profile-grid">
         <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-lightbulb me-1"></i> My PIPs</span>
-                    <a href="{% url 'pip_list' %}" class="btn btn-sm btn-outline-primary">All PIPs</a>
+            <section class="card profile-surface" aria-label="Account and API token">
+                <div class="card-body">
+                    <div class="row g-0">
+                        <div class="col-lg-4">
+                            <div class="profile-account-pane">
+                                <h2 class="h5 mb-3">Account</h2>
+                                <div class="row g-3">
+                                    <div class="col-6">
+                                        <div class="hg-label-caps mb-1">First name</div>
+                                        <div data-testid="profile-first-name">{{ first_name|default:"—" }}</div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="hg-label-caps mb-1">Last name</div>
+                                        <div data-testid="profile-last-name">{{ last_name|default:"—" }}</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="hg-label-caps mb-1">Email</div>
+                                        <div class="text-break" data-testid="profile-email">{{ email|default:"—" }}</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="hg-label-caps mb-1">Username</div>
+                                        <div class="font-monospace text-break">{{ username }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="profile-token-pane">
+                                <h2 class="h5 mb-2">API token <span class="text-muted fw-normal small">MCP / REST</span></h2>
+                                <p class="text-muted small mb-2">
+                                    Use this token as <code>Authorization: Token …</code> for the Mimir API and MCP when configured.
+                                </p>
+                                <div class="input-group input-group-sm mb-3">
+                                    <input type="password"
+                                           class="form-control font-monospace"
+                                           readonly
+                                           id="profile-api-token"
+                                           value="{{ api_token }}"
+                                           data-testid="profile-token-field"
+                                           autocomplete="off">
+                                    <button class="btn btn-outline-secondary" type="button"
+                                            id="profile-token-toggle"
+                                            data-testid="profile-token-toggle"
+                                            data-bs-toggle="tooltip"
+                                            title="Show or hide token">
+                                        <i class="fa-solid fa-eye me-1" aria-hidden="true"></i><span data-token-toggle-label>Show</span>
+                                    </button>
+                                    <button class="btn btn-outline-primary" type="button"
+                                            id="profile-token-copy"
+                                            data-testid="profile-token-copy"
+                                            data-bs-toggle="tooltip"
+                                            title="Copy token to clipboard">
+                                        <i class="fa-solid fa-copy me-1" aria-hidden="true"></i>Copy
+                                    </button>
+                                </div>
+                                <form method="post"
+                                      action="{% url 'profile_regenerate_token' %}"
+                                      class="border-top pt-3"
+                                      data-testid="profile-token-regenerate-form">
+                                    {% csrf_token %}
+                                    <label for="profile-current-password" class="form-label small mb-1">
+                                        Regenerate token <span class="text-muted">(requires current password)</span>
+                                    </label>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <input type="password"
+                                               name="current_password"
+                                               id="profile-current-password"
+                                               class="form-control form-control-sm flex-grow-1"
+                                               placeholder="Current password"
+                                               autocomplete="current-password"
+                                               data-testid="profile-token-regenerate-password"
+                                               required>
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-danger"
+                                                data-testid="profile-token-regenerate-submit"
+                                                data-bs-toggle="tooltip"
+                                                title="Replace the current token. The previous token stops working immediately.">
+                                            <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Regenerate token
+                                        </button>
+                                    </div>
+                                    <p class="small text-muted mt-2 mb-0">
+                                        The previous token stops working immediately. You can also rotate via
+                                        <code>POST /api/auth/token/refresh/</code> when authenticated with the old token.
+                                    </p>
+                                </form>
+                                <p class="text-muted small mt-3 mb-0">
+                                    <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+                                    <a href="{% url 'index' %}#mcp-config">Configure your AI Assistant</a>
+                                    — IDE setup instructions and config snippet.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="col-lg-8" aria-labelledby="profile-contributions-heading">
+            <div class="card profile-surface" data-testid="profile-karma-card">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                        <h2 class="h5 mb-0" id="profile-contributions-heading">Your contributions</h2>
+                        <p class="mb-0">
+                            <span class="h3 text-primary" data-testid="profile-karma-total">{{ contributions.formatted_karma }}</span>
+                            <span class="text-muted">Karma</span>
+                            <span class="text-muted mx-1" aria-hidden="true">·</span>
+                            <span class="badge text-bg-light border" data-testid="profile-primary-category">{{ contributions.primary_category|default:"No primary category" }}</span>
+                        </p>
+                    </div>
+                    <form method="post" action="{% url 'profile' %}" class="mb-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="privacy_form" value="1">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="show_on_experts" id="profile-show-on-experts"
+                                           data-testid="profile-show-on-experts" {% if show_on_experts %}checked{% endif %}>
+                                    <label class="form-check-label" for="profile-show-on-experts">Show me on Experts</label>
+                                    <div class="form-text">Karma still accrues when this is off.</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="share_email" id="profile-share-email"
+                                           data-testid="profile-share-email" {% if share_email %}checked{% endif %}>
+                                    <label class="form-check-label" for="profile-share-email">Share my email for Reach out</label>
+                                    <div class="form-text">Reach out stays disabled for everyone when this is off.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm" data-testid="profile-privacy-save"
+                                data-bs-toggle="tooltip"
+                                title="Save your Experts visibility and contact preferences">
+                            <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save
+                        </button>
+                    </form>
+                    {% if contributions.summary %}
+                    <p id="own-contribution-summary" class="text-break mb-0" data-testid="profile-contribution-summary">{{ contributions.summary }}</p>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mt-2"
+                            aria-expanded="false" aria-controls="own-contribution-summary"
+                            aria-describedby="profile-summary-toggle-help"
+                            id="profile-summary-toggle"
+                            data-testid="profile-summary-toggle" hidden>
+                        <i class="fa-solid fa-chevron-down me-1" aria-hidden="true"></i><span>Show more</span>
+                    </button>
+                    <span id="profile-summary-toggle-help" hidden>Show or hide the full contribution summary</span>
+                    {% else %}
+                    <p class="text-muted mb-0" data-testid="profile-numeric-fallback">{{ contributions.numeric_fallback }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+        <aside class="col-lg-4 profile-rail" aria-label="Karma breakdown">
+            {% include "experts/_breakdown.html" with person=contributions source_chart=source_chart category_chart=category_chart source_title="How you contribute" category_title="Where you contribute" source_breakdown_test_id="profile-karma-source-breakdown" category_breakdown_test_id="profile-karma-category-breakdown" only %}
+        </aside>
+
+        <div class="col-lg-6 d-flex">
+            <div class="card profile-surface w-100">
+                <div class="profile-surface-head">
+                    <h2 class="h5 mb-0"><i class="fa-solid fa-lightbulb text-primary me-2" aria-hidden="true"></i>My PIPs</h2>
+                    <a href="{% url 'pip_list' %}"
+                       class="btn btn-sm btn-outline-primary"
+                       data-bs-toggle="tooltip"
+                       title="Open the full PIP list">
+                        <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>All PIPs
+                    </a>
                 </div>
                 <div class="card-body p-0">
                     {% if pips %}
@@ -123,7 +219,12 @@
                                     <td>{{ pip.playbook.name }}</td>
                                     <td><span class="badge bg-secondary">{{ pip.get_status_display }}</span></td>
                                     <td class="text-end">
-                                        <a href="{% url 'pip_detail' pip.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+                                        <a href="{% url 'pip_detail' pip.pk %}"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           data-bs-toggle="tooltip"
+                                           title="View this PIP">
+                                            <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>View
+                                        </a>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -137,11 +238,65 @@
             </div>
         </div>
 
+        <div class="col-lg-6 d-flex">
+            <div class="card profile-surface w-100">
+                <div class="profile-surface-head">
+                    <h2 class="h5 mb-0"><i class="fa-solid fa-book-open text-primary me-2" aria-hidden="true"></i>My playbooks</h2>
+                    <a href="{% url 'playbook_list' %}"
+                       class="btn btn-sm btn-outline-primary"
+                       data-bs-toggle="tooltip"
+                       title="Open the full playbook list">
+                        <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>All playbooks
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    {% if playbooks %}
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0 align-middle" data-testid="profile-playbooks-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Version</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for pb in playbooks %}
+                                <tr>
+                                    <td>{{ pb.name }}</td>
+                                    <td>v{{ pb.version }}</td>
+                                    <td><span class="badge bg-secondary">{{ pb.get_status_display }}</span></td>
+                                    <td class="text-end">
+                                        <a href="{% url 'playbook_detail' pb.pk %}"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           data-bs-toggle="tooltip"
+                                           title="View this playbook">
+                                            <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted p-3 mb-0">You do not own any playbooks yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
         <div class="col-12" data-testid="profile-teams-section">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-users me-1"></i> My teams</span>
-                    <a href="/teams/" class="btn btn-sm btn-outline-secondary">Browse Teams</a>
+            <div class="card profile-surface">
+                <div class="profile-surface-head">
+                    <h2 class="h5 mb-0"><i class="fa-solid fa-users text-primary me-2" aria-hidden="true"></i>My teams</h2>
+                    <a href="/teams/"
+                       class="btn btn-sm btn-outline-secondary"
+                       data-bs-toggle="tooltip"
+                       title="Browse teams you can join">
+                        <i class="fa-solid fa-users me-1" aria-hidden="true"></i>Browse Teams
+                    </a>
                 </div>
                 <div class="card-body p-0">
                     {% if team_memberships %}
@@ -178,7 +333,12 @@
                                     <td>{{ membership.team.memberships.count }}</td>
                                     <td>{{ membership.team.team_playbooks.count }}</td>
                                     <td class="text-end">
-                                        <a href="/teams/{{ membership.team.pk }}/" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="/teams/{{ membership.team.pk }}/"
+                                           class="btn btn-sm btn-outline-primary"
+                                           data-bs-toggle="tooltip"
+                                           title="View this team">
+                                            <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>View
+                                        </a>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -190,45 +350,6 @@
                         You are not a member of any team yet.
                         <a href="/teams/">Browse teams</a>.
                     </p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-book-sparkles me-1"></i> My playbooks</span>
-                    <a href="{% url 'playbook_list' %}" class="btn btn-sm btn-outline-primary">All playbooks</a>
-                </div>
-                <div class="card-body p-0">
-                    {% if playbooks %}
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0 align-middle" data-testid="profile-playbooks-table">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Version</th>
-                                    <th>Status</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for pb in playbooks %}
-                                <tr>
-                                    <td>{{ pb.name }}</td>
-                                    <td>v{{ pb.version }}</td>
-                                    <td><span class="badge bg-secondary">{{ pb.get_status_display }}</span></td>
-                                    <td class="text-end">
-                                        <a href="{% url 'playbook_detail' pb.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <p class="text-muted p-3 mb-0">You do not own any playbooks yet.</p>
                     {% endif %}
                 </div>
             </div>
@@ -248,7 +369,15 @@
     toggle.addEventListener('click', function () {
         var showing = input.type === 'text';
         input.type = showing ? 'password' : 'text';
-        toggle.textContent = showing ? 'Show' : 'Hide';
+        var label = toggle.querySelector('[data-token-toggle-label]');
+        if (label) {
+            label.textContent = showing ? 'Show' : 'Hide';
+        }
+        var icon = toggle.querySelector('i');
+        if (icon) {
+            icon.classList.toggle('fa-eye', showing);
+            icon.classList.toggle('fa-eye-slash', !showing);
+        }
         console.log('[profile] token visibility toggled, revealed=' + (!showing));
     });
 
@@ -271,6 +400,59 @@
             console.log('[profile] regenerate token form submitted');
         });
     }
+})();
+
+(function () {
+    const summary = document.getElementById('own-contribution-summary');
+    const toggle = document.getElementById('profile-summary-toggle');
+    if (!summary || !toggle) return;
+
+    const collapsedClass = 'profile-summary-collapsed';
+    const label = toggle.querySelector('span');
+    const header = document.querySelector('.mm-realm-navbar');
+
+    function updatePreview() {
+        if (toggle.getAttribute('aria-expanded') === 'true') return;
+
+        summary.classList.add(collapsedClass);
+        const overflows = summary.scrollHeight > summary.clientHeight;
+        summary.classList.toggle(collapsedClass, overflows);
+        toggle.hidden = !overflows;
+    }
+
+    function revealCollapsedPreview() {
+        if (toggle.hidden || toggle.getAttribute('aria-expanded') === 'true') return;
+
+        const visibleTop = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+        const visibleBottom = document.documentElement.clientHeight;
+        const summaryTop = summary.getBoundingClientRect().top;
+        const button = toggle.getBoundingClientRect();
+        // At extreme zoom the preview may not fit. Keep its focused control visible.
+        const previewFits = button.bottom - summaryTop <= visibleBottom - visibleTop;
+        const topOffset = (previewFits ? summaryTop : button.top) - visibleTop;
+        const bottomOffset = button.bottom - visibleBottom;
+        if (topOffset >= 0 && bottomOffset <= 0) return;
+
+        const scrollOffset = topOffset < 0 ? Math.floor(topOffset) : Math.ceil(bottomOffset);
+        window.scrollBy({ top: scrollOffset, behavior: 'instant' });
+    }
+
+    toggle.addEventListener('click', function () {
+        const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(expanded));
+        label.textContent = expanded ? 'Show less' : 'Show more';
+        if (expanded) {
+            summary.classList.remove(collapsedClass);
+        } else {
+            updatePreview();
+            // Measure after the collapsed layout and the browser's scroll anchoring settle.
+            requestAnimationFrame(revealCollapsedPreview);
+        }
+    });
+
+    updatePreview();
+    new ResizeObserver(updatePreview).observe(summary);
+    document.fonts.ready.then(updatePreview);
 })();
 </script>
 {% endblock %}

@@ -1,13 +1,20 @@
 """Authentication views for user login and logout."""
+
+from __future__ import annotations
+
 import logging
-from django.conf import settings
-from django.contrib.auth import authenticate, login as auth_login, logout
-from django.contrib.auth.models import User
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
+from typing import NotRequired, TypedDict
 from urllib.parse import quote
 
-from django.shortcuts import render, redirect
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import authenticate, logout
+from django.contrib.auth import login as auth_login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -24,12 +31,35 @@ from accounts.models import (
     mark_onboarding_completed,
 )
 from accounts.services.email_service import EmailService
-from methodology.models import Playbook, ProcessImprovementProposal, TeamMembership
+from methodology.expert_views import _request_correlation_id
+from methodology.karma_radar import radar_chart_for_rows
+from methodology.services.expert_profile_preferences import (
+    read_privacy_preferences,
+    save_privacy_preferences,
+)
+from methodology.models import (
+    ExpertProfile,
+    Playbook,
+    ProcessImprovementProposal,
+    TeamMembership,
+)
+from methodology.services.expert_text import (
+    category_label,
+    display_initials,
+    format_karma,
+    format_numeric_fallback,
+)
+from methodology.services.experts_service import (
+    SOURCE_BUCKETS,
+    ExpertProjection,
+    ExpertsService,
+)
 
 logger = logging.getLogger(__name__)
 
 _PROFILE_PLAYBOOKS_LIMIT = 50
 _PROFILE_PIPS_LIMIT = 50
+_PROFILE_CONTEXT_LOG = "accounts.views._profile_contribution_context"
 
 
 def _redirect_if_authenticated(request):
@@ -50,8 +80,9 @@ def _redirect_if_authenticated(request):
 def _profile_playbooks_for(user):
     """Return playbooks authored by user (newest first), capped for the profile page."""
     return list(
-        Playbook.objects.filter(author=user)
-        .order_by("-updated_at")[:_PROFILE_PLAYBOOKS_LIMIT]
+        Playbook.objects.filter(author=user).order_by("-updated_at")[
+            :_PROFILE_PLAYBOOKS_LIMIT
+        ]
     )
 
 
@@ -278,22 +309,25 @@ def custom_logout_view(request):
         logger.info(f"User {username} logged out successfully")
     else:
         logger.warning("Logout attempted by unauthenticated user")
-    
-    return redirect(reverse('login'))
+
+    return redirect(reverse("login"))
 
 
 @login_required
-def profile_view(request):
-    """FOB profile: account fields, API token, PIPs, playbooks, and teams for the current user."""
+@require_http_methods(["GET", "POST"])
+def profile_view(request: HttpRequest) -> HttpResponse:
+    """Render the current user's account profile and contribution context.
+
+    :param request: Authenticated request. Example: GET /auth/user/profile/.
+    :return: Account profile HTML. Example: HTTP 200 for the signed-in owner.
+    """
     user = request.user
-    logger.info(
-        "[PROFILE] Page GET user_id=%s username=%s",
-        user.pk,
-        user.username,
-    )
+    if request.method == "POST" and request.POST.get("privacy_form") == "1":
+        _save_profile_privacy_preferences(request)
+        return redirect(reverse("profile"))
+    contributions = _profile_contribution_context(request)
     token, _ = Token.objects.get_or_create(user=user)
-    playbooks = _profile_playbooks_for(user)
-    pips = _profile_pips_for(user)
+    playbooks, pips = _profile_playbooks_for(user), _profile_pips_for(user)
     team_memberships = _profile_team_memberships_for(user)
     logger.info(
         "[PROFILE] Render user_id=%s playbook_count=%s pip_count=%s team_count=%s",
@@ -302,19 +336,71 @@ def profile_view(request):
         len(pips),
         team_memberships.count(),
     )
-    return render(
-        request,
-        "accounts/profile.html",
-        {
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "email": user.email,
-            "username": user.username,
-            "api_token": token.key,
-            "playbooks": playbooks,
-            "pips": pips,
-            "team_memberships": team_memberships,
-        },
+    show_on_experts, share_email = read_privacy_preferences(user.pk)
+    identity = _profile_identity(user)
+    context = {
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "username": user.username,
+        **identity,
+        "api_token": token.key,
+        "playbooks": playbooks,
+        "pips": pips,
+        "team_memberships": team_memberships,
+        "show_on_experts": show_on_experts,
+        "share_email": share_email,
+        **contributions,
+        "source_chart": radar_chart_for_rows(contributions["contributions"]["source_rows"]),
+        "category_chart": radar_chart_for_rows(
+            contributions["contributions"]["category_rows"]
+        ),
+    }
+    return render(request, "accounts/profile.html", context)
+
+
+def _profile_identity(user: User) -> dict[str, str]:
+    """Build the signed-in person's display name and initials circle.
+
+    :param user: Authenticated account. Example: first_name "Pat", last_name "Profile".
+    :return: Template fields. Example: {"profile_display_name": "Pat Profile", "profile_initials": "PP"}.
+    :raises ValueError: When the resolved display name is blank.
+    """
+    display_name = (
+        " ".join(
+            part.strip()
+            for part in (user.first_name, user.last_name)
+            if part and part.strip()
+        )
+        or user.username
+    )
+    initials = display_initials(display_name)
+    logger.info(
+        "[PROFILE] Identity display_name=%s initials=%s user_id=%s",
+        display_name,
+        initials,
+        user.pk,
+    )
+    return {
+        "profile_display_name": display_name,
+        "profile_initials": initials,
+    }
+
+
+def _save_profile_privacy_preferences(request: HttpRequest) -> None:
+    """Persist Experts privacy checkboxes from the Karma card form.
+
+    :param request: Authenticated POST. Example: Maria saves board-off.
+    :return: None. Example: None.
+    :raises PermissionDenied: If the caller is not the profile owner.
+    """
+    show_on_experts = request.POST.get("show_on_experts") == "on"
+    share_email = request.POST.get("share_email") == "on"
+    save_privacy_preferences(
+        request.user,
+        show_on_experts=show_on_experts,
+        share_email=share_email,
+        request_id=_request_correlation_id(request),
     )
 
 
@@ -353,8 +439,7 @@ def _complete_email_change_reverification(request, user: User):
     )
     logout(request)
     login_url = (
-        f"{reverse('login')}?email_changed=1"
-        f"&resend_email={quote(user.email)}"
+        f"{reverse('login')}?email_changed=1" f"&resend_email={quote(user.email)}"
     )
     return redirect(login_url)
 
@@ -367,13 +452,17 @@ def profile_edit_view(request):
     logger.info("[PROFILE-EDIT] %s user_id=%s", request.method, user.pk)
 
     if request.method == "GET":
-        return render(request, "accounts/profile_edit.html", {
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "email": user.email,
-            "username": user.username,
-            "errors": {},
-        })
+        return render(
+            request,
+            "accounts/profile_edit.html",
+            {
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+                "email": user.email,
+                "username": user.username,
+                "errors": {},
+            },
+        )
 
     first_name = (request.POST.get("first_name") or "").strip()
     last_name = (request.POST.get("last_name") or "").strip()
@@ -381,14 +470,22 @@ def profile_edit_view(request):
 
     errors = _validate_profile_edit(first_name, last_name, email, user)
     if errors:
-        logger.warning("[PROFILE-EDIT] validation failed user_id=%s errors=%s", user.pk, list(errors))
-        return render(request, "accounts/profile_edit.html", {
-            "first_name": first_name,
-            "last_name": last_name,
-            "email": email,
-            "username": user.username,
-            "errors": errors,
-        })
+        logger.warning(
+            "[PROFILE-EDIT] validation failed user_id=%s errors=%s",
+            user.pk,
+            list(errors),
+        )
+        return render(
+            request,
+            "accounts/profile_edit.html",
+            {
+                "first_name": first_name,
+                "last_name": last_name,
+                "email": email,
+                "username": user.username,
+                "errors": errors,
+            },
+        )
 
     old_email = user.email
     email_changed = _profile_email_changed(old_email, email)
@@ -504,7 +601,7 @@ def skip_onboarding(request):
     )
 
     logger.info("[ONBOARD-04] Redirecting user %s to dashboard after skip", username)
-    return redirect('/dashboard/')
+    return redirect("/dashboard/")
 
 
 def _registration_public_base_url(request):
@@ -599,13 +696,13 @@ def verify_email(request, token: str):
             },
         )
     mark_email_verified(user)
-    
+
     # Activate user if currently inactive (e.g., from team invite auto-registration)
     if not user.is_active:
         user.is_active = True
         user.save(update_fields=["is_active"])
         logger.info("[VERIFY_EMAIL] Activated user_id=%s (was inactive)", user.pk)
-    
+
     messages.success(
         request,
         "Your email has been verified. You can sign in now.",
@@ -968,3 +1065,173 @@ def password_reset_confirm(request, uidb64, token):
         'errors': {},
         'success': True
     })
+
+
+class ProfileContributionRow(TypedDict):
+    """Presentation-only source/category row; contains no domain aggregation."""
+
+    label: str
+    points: int
+    formatted_points: str
+
+
+class ProfileContributions(TypedDict):
+    """Owner contribution context consumed by the existing profile template."""
+
+    total_karma: int
+    formatted_karma: str
+    primary_category: str | None
+    summary: str
+    numeric_fallback: NotRequired[str]
+    source_rows: tuple[ProfileContributionRow, ...]
+    category_rows: tuple[ProfileContributionRow, ...]
+
+
+def _validate_profile_contribution_request(request: HttpRequest) -> int:
+    """Resolve the authenticated persisted request owner.
+
+    :param request: Profile request; example: authenticated Maria GET.
+    :return: Owner primary key; example: 42.
+    :raises PermissionDenied: If anonymous; example: missing session.
+    :raises ValueError: If owner has no valid persisted ID; example: None.
+    """
+    user = getattr(request, "user", None)
+    user_id = getattr(user, "pk", None)
+    error: PermissionDenied | ValueError
+    if not getattr(user, "is_authenticated", False):
+        reason = "authentication_required"
+        error = PermissionDenied("An authenticated profile owner is required.")
+    elif type(user_id) is not int or user_id <= 0 or user._state.adding:
+        reason = "invalid_user_id"
+        error = ValueError("Profile owner must be a saved account with a positive ID.")
+    else:
+        return user_id
+    logger.info(
+        "accounts.views._validate_profile_contribution_request | "
+        "beat=validation outcome=rejected reason=%s request_id=%s",
+        reason,
+        _request_correlation_id(request),
+    )
+    raise error
+
+
+def _profile_stored_summary_for(user_id: int) -> str:
+    """Read stored prose without creating a profile or requesting generation.
+
+    :param user_id: Persisted subject PK; example: 42.
+    :return: Stored paragraph or empty string; example: "Maria maintains...".
+    :raises ValueError: If ID is invalid; example: -1.
+    """
+    if type(user_id) is not int or user_id <= 0:
+        raise ValueError("Profile owner ID must be a positive integer.")
+    summary = (
+        ExpertProfile.objects.filter(user_id=user_id)
+        .values_list("contribution_summary", flat=True)
+        .first()
+    )
+    return summary if summary and summary.strip() else ""
+
+
+def _profile_contribution_display(
+    projection: ExpertProjection, summary: str
+) -> ProfileContributions:
+    """Format an immutable numeric projection for the profile template.
+
+    :param projection: S03 result; example: total_points=8200, category=Design.
+    :param summary: Stored prose for template autoescaping; example: "Maria maintains...".
+    :return: Context with missing-only numeric fallback; example: formatted_karma="8,200".
+    :raises ValueError: If numeric/source/category data is invalid.
+    :raises TypeError: If summary is not text; example: None.
+    """
+    if not isinstance(projection, ExpertProjection):
+        raise ValueError("An expert projection is required.")  # noqa: TRY004
+    if not isinstance(summary, str):
+        raise TypeError("Profile contribution summary must be text.")
+    if tuple(label for label, _ in projection.source_points) != SOURCE_BUCKETS:
+        raise ValueError("Profile projection must contain the four sources in order.")
+    return {
+        "total_karma": projection.total_points,
+        "formatted_karma": format_karma(projection.total_points),
+        "primary_category": (
+            category_label(projection.primary_category)
+            if projection.primary_category is not None
+            else None
+        ),
+        "summary": summary,
+        **_profile_numeric_fallback_context(projection, summary),
+        "source_rows": tuple(
+            {"label": label, "points": points, "formatted_points": format_karma(points)}
+            for label, points in projection.source_points
+        ),
+        "category_rows": tuple(
+            {
+                "label": category_label(slug),
+                "points": points,
+                "formatted_points": format_karma(points),
+            }
+            for slug, points in projection.category_points
+        ),
+    }
+
+
+def _profile_numeric_fallback_context(
+    projection: ExpertProjection, summary: str
+) -> dict[str, str]:
+    """Format live missing-prose counts without changing stored-summary context.
+
+    :param projection: Validated live projection. Example: two releases/47 copies.
+    :param summary: Validated normalized stored prose. Example: empty string.
+    :return: Missing-only fallback mapping. Example: {"numeric_fallback": "2 released playbooks · 47 copies"}.
+    :raises ValueError: If shared formatter rejects invalid numeric counts.
+    """
+    if summary:
+        return {}
+    return {
+        "numeric_fallback": format_numeric_fallback(
+            projection.released_public_playbook_count,
+            projection.successful_gui_copy_count,
+        )
+    }
+
+
+def _profile_contribution_context(
+    request: HttpRequest,
+) -> dict[str, ProfileContributions]:
+    """Build namespaced contribution context for the authenticated owner.
+
+    :param request: Real profile request; example: Maria with X-Request-ID.
+    :return: One namespaced value; example: {"contributions": display_context}.
+    :raises PermissionDenied: If no authenticated owner is available.
+    :raises ValueError: If the owner ID or projection violates its contract.
+    """
+    user_id = _validate_profile_contribution_request(request)
+    request_id = _request_correlation_id(request)
+    request.request_id = request_id
+    logger.info(
+        "%s | beat=entry actor_user_id=%s request_id=%s",
+        _PROFILE_CONTEXT_LOG,
+        user_id,
+        request_id,
+    )
+    projection = ExpertsService().project_user(user_id)
+    if projection.user_id != user_id:
+        raise ValueError("Profile projection must belong to the authenticated owner.")
+    summary = _profile_stored_summary_for(user_id)
+    logger.info(
+        "%s | beat=branch summary_state=%s subject_user_id=%s request_id=%s",
+        _PROFILE_CONTEXT_LOG,
+        "stored" if summary else "missing",
+        user_id,
+        request_id,
+    )
+    contributions = _profile_contribution_display(projection, summary)
+    logger.info(
+        "%s | beat=exit total_points=%s primary_category=%s source_count=%s category_count=%s request_id=%s",
+        _PROFILE_CONTEXT_LOG,
+        contributions["total_karma"],
+        contributions["primary_category"],
+        len(contributions["source_rows"]),
+        len(contributions["category_rows"]),
+        request_id,
+    )
+    return {"contributions": contributions}

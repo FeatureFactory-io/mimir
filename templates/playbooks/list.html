@@ -35,8 +35,10 @@
   </div>
 </div>
 
+{% include "includes/category_pills.html" with category_options=category_options nav_test_id="playbooks-category-tabs" %}
+
 {% if has_playbooks %}
-  <div class="row" data-testid="playbooks-list-section">
+  <div class="row" data-testid="playbooks-list-section" aria-label="Playbooks in {{ selected_category_label }}">
     {% for playbook in playbooks %}
       {% include "playbooks/_playbook_list_card.html" %}
     {% endfor %}
@@ -46,6 +48,10 @@
     {% for playbook in team_playbooks %}
       {% include "playbooks/_playbook_list_card.html" %}
     {% endfor %}
+  </div>
+{% elif selected_category != "all" %}
+  <div class="alert alert-info" data-testid="playbooks-category-empty">
+    No playbooks in {{ selected_category_label }} yet
   </div>
 {% else %}
   <div class="alert alert-info text-center" data-testid="playbooks-empty-state">

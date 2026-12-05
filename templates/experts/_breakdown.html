@@ -1,0 +1,4 @@
+<div class="d-flex flex-column gap-3">
+  {% include "experts/_karma_radar.html" with title=source_title|default:"How they contribute" test_id=source_breakdown_test_id|default:"karma-source-breakdown" chart=source_chart only %}
+  {% include "experts/_karma_radar.html" with title=category_title|default:"Where they contribute" test_id=category_breakdown_test_id|default:"karma-category-breakdown" chart=category_chart only %}
+</div>

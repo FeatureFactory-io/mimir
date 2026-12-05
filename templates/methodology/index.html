@@ -82,8 +82,13 @@
           </button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link" id="tab-cursor" data-bs-toggle="tab" data-bs-target="#pane-cursor" type="button" role="tab">
-            <img src="{% static 'images/cursor.svg' %}" height="16" alt="" class="me-1" style="vertical-align: text-top;"> Cursor
+          <button class="nav-link" id="tab-grok" data-testid="tab-grok" data-bs-toggle="tab" data-bs-target="#pane-grok" type="button" role="tab">
+            <img src="{% static 'images/grok.svg' %}" height="16" alt="" class="me-1" style="vertical-align: text-top;"> Grok Build
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-codex" data-testid="tab-codex" data-bs-toggle="tab" data-bs-target="#pane-codex" type="button" role="tab">
+            <img src="{% static 'images/openai.svg' %}" height="16" alt="" class="me-1" style="vertical-align: text-top;"> Codex
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -133,24 +138,37 @@
   }
 }</code></pre>
         </div>
-        <div class="tab-pane fade" id="pane-cursor" role="tabpanel">
-          <p class="text-muted small mb-2">File: <code>~/.cursor/mcp.json</code></p>
-          <pre class="bg-dark text-light rounded p-3 small"><code>{
-  "mcpServers": {
-    "mimir": {
-      "command": "docker",
-      "args": [
-        "run", "--rm", "-i",
-        "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
-        "-v", "/Users/you/GitHub:/Users/you/GitHub",
-        "-e", "MIMIR_SERVER_URL=https://mimir.featurefactory.io",
-        "-e", "MIMIR_TOKEN=&lt;your-token&gt;",
-        "-e", "MCP_TRANSPORT=stdio",
-        "featurefactory/mimir-mcp:latest"
-      ]
-    }
-  }
-}</code></pre>
+        <div class="tab-pane fade" id="pane-grok" role="tabpanel" data-testid="pane-grok">
+          <p class="text-muted small mb-2">File: <code>~/.grok/config.toml</code></p>
+          <p class="text-muted small mb-2">Windows: <code>%USERPROFILE%\.grok\config.toml</code>. Project-level: <code>.grok/config.toml</code>. The Agents Window also reads <code>~/.cursor/mcp.json</code> (same JSON as Claude Desktop).</p>
+          <pre class="bg-dark text-light rounded p-3 small"><code>[mcp_servers.mimir]
+command = "docker"
+args = [
+  "run", "--rm", "-i",
+  "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
+  "-v", "/Users/you/GitHub:/Users/you/GitHub",
+  "-e", "MIMIR_SERVER_URL=https://mimir.featurefactory.io",
+  "-e", "MIMIR_TOKEN=&lt;your-token&gt;",
+  "-e", "MCP_TRANSPORT=stdio",
+  "featurefactory/mimir-mcp:latest",
+]
+startup_timeout_sec = 60</code></pre>
+        </div>
+        <div class="tab-pane fade" id="pane-codex" role="tabpanel" data-testid="pane-codex">
+          <p class="text-muted small mb-2">File: <code>~/.codex/config.toml</code></p>
+          <p class="text-muted small mb-2">Windows: <code>%USERPROFILE%\.codex\config.toml</code>. Project-level (trusted projects): <code>.codex/config.toml</code>. Shared by Codex CLI, the IDE extension, and the ChatGPT desktop app. <code>startup_timeout_sec = 60</code> covers a cold Docker start (Codex’s default is 10 seconds).</p>
+          <pre class="bg-dark text-light rounded p-3 small"><code>[mcp_servers.mimir]
+command = "docker"
+args = [
+  "run", "--rm", "-i",
+  "-e", "MIMIR_DEV_ROOT=/Users/you/GitHub",
+  "-v", "/Users/you/GitHub:/Users/you/GitHub",
+  "-e", "MIMIR_SERVER_URL=https://mimir.featurefactory.io",
+  "-e", "MIMIR_TOKEN=&lt;your-token&gt;",
+  "-e", "MCP_TRANSPORT=stdio",
+  "featurefactory/mimir-mcp:latest",
+]
+startup_timeout_sec = 60</code></pre>
         </div>
         <div class="tab-pane fade" id="pane-source" role="tabpanel">
           <p class="text-muted small mb-2">Self-host Mimir using Docker Compose — web app + MCP facade in one command.</p>

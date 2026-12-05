@@ -6,7 +6,8 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -15,6 +16,15 @@ from django.views.generic import RedirectView
 from methodology.models import PipChange
 from methodology.models import ProcessImprovementProposal as PipModel
 from methodology.services.copy_prompt_service import CopyPromptService
+from methodology.services.pip_admin_service import (
+    DECIDED_STATUSES,
+    PIPAdminService,
+    PIPAlreadyDecidedError,
+)
+from methodology.services.pip_service import (
+    PIPService,
+    _normalize_processing_correlation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +63,15 @@ def _validated_pip_focus_ids(pip, request) -> tuple[int | None, int | None]:
     act_id = int(act_raw) if act_raw and str(act_raw).isdigit() else None
     from methodology.models import Activity, Workflow
 
-    if wf_id is not None and not Workflow.objects.filter(pk=wf_id, playbook=pip.playbook).exists():
+    if (
+        wf_id is not None
+        and not Workflow.objects.filter(pk=wf_id, playbook=pip.playbook).exists()
+    ):
         wf_id = None
     if act_id is not None:
-        act = Activity.objects.filter(pk=act_id, workflow__playbook=pip.playbook).first()
+        act = Activity.objects.filter(
+            pk=act_id, workflow__playbook=pip.playbook
+        ).first()
         if act is None:
             act_id = None
         elif wf_id is not None and act.workflow_id != wf_id:
@@ -175,9 +190,7 @@ def _pip_detail_status_banner(pip) -> str:
         )
     if st == PipModel.STATUS_ACCEPTED_PARTIAL:
         qs = list(pip.changes.all())
-        accepted_n = sum(
-            1 for ch in qs if ch.admin_decision == PipChange.ADMIN_ACCEPT
-        )
+        accepted_n = sum(1 for ch in qs if ch.admin_decision == PipChange.ADMIN_ACCEPT)
         return (
             f"Partially accepted — {accepted_n} of {len(qs)} changes applied. "
             f"{pip.playbook.name} is now v{pip.playbook.version}."
@@ -201,10 +214,15 @@ def _pip_detail_context(pip, user):
         PipModel.STATUS_REVIEWED,
     }
     banner = _pip_detail_status_banner(pip)
-    can_submit = pip.status in {
-        PipModel.STATUS_DRAFT,
-        PipModel.STATUS_SUBMITTED,
-    } and change_count > 0 and pip.created_by_id == user.pk
+    can_submit = (
+        pip.status
+        in {
+            PipModel.STATUS_DRAFT,
+            PipModel.STATUS_SUBMITTED,
+        }
+        and change_count > 0
+        and pip.created_by_id == user.pk
+    )
     submit_label = (
         "Re-submit for Galdr review"
         if pip.status == PipModel.STATUS_SUBMITTED
@@ -214,7 +232,8 @@ def _pip_detail_context(pip, user):
     ctx = {
         "pip": pip,
         "status_banner": banner,
-        "can_edit": pip.status == PipModel.STATUS_DRAFT and pip.created_by_id == user.pk,
+        "can_edit": pip.status == PipModel.STATUS_DRAFT
+        and pip.created_by_id == user.pk,
         "can_submit": bool(can_submit),
         "submit_label": submit_label,
         "can_withdraw": withdrawable and pip.created_by_id == user.pk,
@@ -224,10 +243,7 @@ def _pip_detail_context(pip, user):
         "copy_prompt_text": CopyPromptService.build_pip_prompt(pip),
         "copy_prompt_text_testid": f"copy-prompt-text-pip-{pip.pk}",
     }
-    if (
-        getattr(user, "is_staff", False)
-        and pip.status == PipModel.STATUS_REVIEWED
-    ):
+    if getattr(user, "is_staff", False) and pip.status == PipModel.STATUS_REVIEWED:
         try:
             base = reverse("pip_admin_review", kwargs={"pk": pip.pk})
             ctx["admin_review_url"] = base
@@ -262,9 +278,7 @@ def _pip_list_params(request):
     status_filters = request.GET.getlist("status")
     playbook_raw = request.GET.get("playbook")
     playbook_pk = (
-        int(playbook_raw)
-        if playbook_raw and str(playbook_raw).isdigit()
-        else None
+        int(playbook_raw) if playbook_raw and str(playbook_raw).isdigit() else None
     )
     return scope, status_filters, playbook_pk
 
@@ -305,9 +319,7 @@ def pip_list(request):
             playbook_id=playbook_pk,
         )
     pips = list(queryset)
-    CopyPromptService.attach_copy_prompts(
-        pips, CopyPromptService.build_pip_prompt
-    )
+    CopyPromptService.attach_copy_prompts(pips, CopyPromptService.build_pip_prompt)
     rows = [
         {"pip": pip, "unread_dot": pip.status_changed_since_visit(last_visit)}
         for pip in pips
@@ -353,7 +365,9 @@ def pip_create(request):
     released = Playbook.objects.filter(status="released").order_by("name")
 
     prefill_raw = request.GET.get("playbook")
-    prefill_id = int(prefill_raw) if prefill_raw and str(prefill_raw).isdigit() else None
+    prefill_id = (
+        int(prefill_raw) if prefill_raw and str(prefill_raw).isdigit() else None
+    )
 
     pb_pre = Playbook.objects.filter(pk=prefill_id).first() if prefill_id else None
     if prefill_id and (
@@ -380,16 +394,23 @@ def pip_create(request):
             focus_raw = (request.POST.get("focus_workflow") or "").strip()
             focus_wf_id = int(focus_raw) if focus_raw.isdigit() else None
             if focus_wf_id is not None:
-                if not Workflow.objects.filter(pk=focus_wf_id, playbook_id=playbook_id).exists():
+                if not Workflow.objects.filter(
+                    pk=focus_wf_id, playbook_id=playbook_id
+                ).exists():
                     focus_wf_id = None
 
             focus_act_raw = (request.POST.get("focus_activity") or "").strip()
             focus_act_id = int(focus_act_raw) if focus_act_raw.isdigit() else None
             if focus_act_id is not None:
-                q = Activity.objects.filter(pk=focus_act_id, workflow__playbook_id=playbook_id)
+                q = Activity.objects.filter(
+                    pk=focus_act_id, workflow__playbook_id=playbook_id
+                )
                 if not q.exists():
                     focus_act_id = None
-                elif focus_wf_id is not None and not q.filter(workflow_id=focus_wf_id).exists():
+                elif (
+                    focus_wf_id is not None
+                    and not q.filter(workflow_id=focus_wf_id).exists()
+                ):
                     focus_act_id = None
 
             pip = PIPService.create_draft_for_playbook(
@@ -399,9 +420,9 @@ def pip_create(request):
                 summary=summary,
             )
             messages.success(request, f"Saved draft {pip}.")
-            url = reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_suffix_from_focus(
-                focus_wf_id, focus_act_id
-            )
+            url = reverse(
+                "pip_edit", kwargs={"pk": pip.pk}
+            ) + _pip_edit_suffix_from_focus(focus_wf_id, focus_act_id)
             return redirect(url)
         except (TypeError, ValueError) as exc:
             messages.error(request, f"Invalid playbook id: {exc}")
@@ -525,7 +546,9 @@ def pip_add_change(request, pk: int):
             insert_after_activity_id=insert_id,
             insert_after_activity_ref=insert_ref,
             phase_ref=(post.get("phase_ref") or "").strip(),
-            produced_by_activity_ref=(post.get("produced_by_activity_ref") or "").strip(),
+            produced_by_activity_ref=(
+                post.get("produced_by_activity_ref") or ""
+            ).strip(),
             artifact_type=(post.get("artifact_type") or "").strip(),
             artifact_is_required=post.get("artifact_is_required") == "on",
             append_to_playbook_end=post.get("append_end") == "on",
@@ -537,7 +560,9 @@ def pip_add_change(request, pk: int):
         messages.success(request, "Change added.")
     except ValidationError as exc:
         messages.error(request, _format_validation_error(exc))
-    return redirect(reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_query_suffix(request))
+    return redirect(
+        reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_query_suffix(request)
+    )
 
 
 @login_required
@@ -551,7 +576,9 @@ def pip_remove_change(request, pk: int, change_id: int):
         messages.success(request, "Change removed.")
     except ValidationError as exc:
         messages.error(request, _format_validation_error(exc))
-    return redirect(reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_query_suffix(request))
+    return redirect(
+        reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_query_suffix(request)
+    )
 
 
 @login_required
@@ -565,16 +592,26 @@ def pip_preview(request, pk: int):
 
 @login_required
 @require_POST
-def pip_submit_review(request, pk: int):
-    from methodology.services.pip_service import PIPService
+def pip_submit_review(request: HttpRequest, pk: int) -> HttpResponseRedirect:
+    """Submit through the owner-only lifecycle, preserving safe request correlation.
 
+    :param request: Authenticated POST. Example: a request with X-Request-ID.
+    :param pk: Target PIP primary key. Example: 7301.
+    :return: Redirect to the proposal or its edit page after validation failure.
+    """
     pip = PIPService.get_pip(pk, request.user)
     try:
-        PIPService.submit_for_review(actor=request.user, pip=pip)
+        PIPService.submit_for_review(
+            actor=request.user,
+            pip=pip,
+            correlation_id=_processing_correlation_from_request(request),
+        )
         messages.success(request, "PIP submitted — Galdr is reviewing your changes.")
     except ValidationError as exc:
         messages.error(request, _format_validation_error(exc))
-        return redirect(reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_query_suffix(request))
+        return redirect(
+            reverse("pip_edit", kwargs={"pk": pip.pk}) + _pip_edit_query_suffix(request)
+        )
     return redirect("pip_detail", pk=pip.pk)
 
 
@@ -607,99 +644,135 @@ def pip_revert_to_draft(request, pk: int):
 
 
 @login_required
-def pip_admin_review(request, pk: int):
+def pip_admin_review(request: HttpRequest, pk: int) -> HttpResponse:
+    """Show the staff review form or submit choices through the review service.
+
+    :param request: Staff review GET or POST. Example: action=finalize.
+    :param pk: Existing proposal ID. Example: 42.
+    :return: Rendered form or redirect. Example: proposal details after finalization.
+    :raises PermissionDenied: When the authenticated user is not staff.
     """
-    Staff-only PIP review page showing Galdr recommendations and editable admin decisions.
-
-    GET: render review form with per-change Galdr output + decision dropdowns.
-    POST action=save_decisions: persist admin_decision + admin_note for each change.
-    POST action=finalize: save decisions then call PIPAdminService.finalize_pip.
-    """
-    from django.core.exceptions import PermissionDenied
-
-    from methodology.services.pip_admin_service import PIPAdminService
-    from methodology.services.pip_service import PIPService
-
     if not request.user.is_staff:
         logger.warning(
-            f"Non-staff user {request.user.pk} attempted to access admin review for PIP {pk}"
+            "Non-staff user %s attempted to access admin review for PIP %s",
+            request.user.pk,
+            pk,
         )
         raise PermissionDenied("Only staff users can review PIPs.")
 
     pip = PIPService.get_pip_with_changes(pk, request.user)
-    changes = list(pip.changes.order_by("order"))
-
-    is_decided = pip.status in (
-        PipModel.STATUS_ACCEPTED,
-        PipModel.STATUS_ACCEPTED_PARTIAL,
-        PipModel.STATUS_REJECTED,
-    )
-
     if request.method == "POST":
+        if pip.status in DECIDED_STATUSES:
+            return _already_decided_response(request, pk)
         action = request.POST.get("action", "")
+        if action in ("save_decisions", "finalize"):
+            return _submit_admin_review(request, pip, action)
+    return _render_admin_review(request, pip)
 
-        if is_decided:
-            messages.error(request, "This PIP has already been decided and cannot be modified.")
-            return redirect("pip_detail", pk=pip.pk)
 
-        if action == "save_decisions":
-            for change in changes:
-                decision = request.POST.get(f"decision_{change.pk}", "").strip()
-                note = request.POST.get(f"note_{change.pk}", "").strip()
-                if decision in ("ACCEPT", "REJECT"):
-                    change.admin_decision = decision
-                    change.admin_note = note
-                    change.save(update_fields=["admin_decision", "admin_note"])
-            messages.success(request, "Decisions saved.")
-            return redirect("pip_admin_review", pk=pip.pk)
+def _already_decided_response(request: HttpRequest, pk: int) -> HttpResponseRedirect:
+    """Redirect a decided proposal to its details with the established error message.
 
-        elif action == "finalize":
-            for change in changes:
-                decision = request.POST.get(f"decision_{change.pk}", "").strip()
-                note = request.POST.get(f"note_{change.pk}", "").strip()
-                if decision in ("ACCEPT", "REJECT"):
-                    change.admin_decision = decision
-                    change.admin_note = note
-                    change.save(update_fields=["admin_decision", "admin_note"])
-
-            try:
-                finalized_pip = PIPAdminService.finalize_pip(pip, request.user)
-                status_label = (
-                    "accepted"
-                    if finalized_pip.status == PipModel.STATUS_ACCEPTED
-                    else "partially accepted"
-                    if finalized_pip.status == PipModel.STATUS_ACCEPTED_PARTIAL
-                    else "rejected"
-                )
-                messages.success(request, f"PIP {status_label} — changes applied.")
-            except ValidationError as exc:
-                messages.error(request, _format_validation_error(exc))
-                return redirect("pip_admin_review", pk=pip.pk)
-            return redirect("pip_detail", pk=pip.pk)
-
-    all_decided = all(ch.admin_decision in ("ACCEPT", "REJECT") for ch in changes)
-    can_finalize = all_decided and pip.status == PipModel.STATUS_REVIEWED
-
-    accepted_count = sum(1 for ch in changes if ch.admin_decision == "ACCEPT")
-    rejected_count = sum(1 for ch in changes if ch.admin_decision == "REJECT")
-    pending_count = len(changes) - accepted_count - rejected_count
-
+    :param request: Authenticated staff POST.
+    :param pk: Decided proposal ID. Example: 42.
+    :return: Redirect to the read-only proposal details.
+    """
     logger.info(
-        f"Staff user {request.user.pk} viewing admin review for PIP {pk} "
-        f"(status={pip.status}, changes={len(changes)})"
+        "pip_admin_review | branch | reason=already_decided pip_id=%s actor_id=%s "
+        "correlation_id=pip_review:%s",
+        pk,
+        request.user.pk,
+        pk,
     )
+    messages.error(request, "This PIP has already been decided and cannot be modified.")
+    return redirect("pip_detail", pk=pk)
 
+
+def _submit_admin_review(
+    request: HttpRequest, pip: PipModel, action: str
+) -> HttpResponseRedirect:
+    """Read form fields and present the service's save or finalization result.
+
+    :param request: Real staff POST.
+    :param pip: Proposal loaded before the service transaction.
+    :param action: Recognized form action. Example: save_decisions.
+    :return: Redirect to the review page or the decided proposal.
+    :raises DatabaseError: If the real finalization cannot access its storage.
+    """
+    decisions = {
+        change.pk: (
+            request.POST.get(f"decision_{change.pk}", "").strip(),
+            request.POST.get(f"note_{change.pk}", "").strip(),
+        )
+        for change in pip.changes.all()
+    }
+    try:
+        if action == "finalize":
+            finalized = PIPAdminService.finalize_pip(
+                pip, request.user, decisions=decisions
+            )
+            label = finalized.get_status_display().lower()
+            outcome = (
+                "no changes applied"
+                if finalized.status == PipModel.STATUS_REJECTED
+                else "changes applied"
+            )
+            messages.success(request, f"PIP {label} — {outcome}.")
+            return redirect("pip_detail", pk=pip.pk)
+        PIPAdminService.save_decisions(pip, request.user, decisions)
+        messages.success(request, "Decisions saved.")
+    except PIPAlreadyDecidedError:
+        return _already_decided_response(request, pip.pk)
+    except ValidationError as exc:
+        messages.error(request, _format_validation_error(exc))
+    return redirect("pip_admin_review", pk=pip.pk)
+
+
+def _render_admin_review(request: HttpRequest, pip: PipModel) -> HttpResponse:
+    """Render Galdr output and the staff decision form using the loaded proposal.
+
+    :param request: Authenticated staff request.
+    :param pip: Existing proposal with its ordered changes.
+    :return: Existing PIP review template populated with counts and decision state.
+    """
+    changes = list(pip.changes.order_by("order"))
+    accepted_count = sum(ch.admin_decision == PipChange.ADMIN_ACCEPT for ch in changes)
+    rejected_count = sum(ch.admin_decision == PipChange.ADMIN_REJECT for ch in changes)
+    pending_count = len(changes) - accepted_count - rejected_count
+    logger.info(
+        "Staff user %s viewing admin review for PIP %s (status=%s, changes=%s)",
+        request.user.pk,
+        pip.pk,
+        pip.status,
+        len(changes),
+    )
     return render(
         request,
         "pips/admin_review.html",
         {
             "pip": pip,
             "changes": changes,
-            "can_finalize": can_finalize,
-            "is_decided": is_decided,
+            "can_finalize": pending_count == 0
+            and pip.status == PipModel.STATUS_REVIEWED,
+            "is_decided": pip.status in DECIDED_STATUSES,
             "accepted_count": accepted_count,
             "rejected_count": rejected_count,
             "pending_count": pending_count,
         },
     )
 
+
+def _processing_correlation_from_request(request: HttpRequest) -> str:
+    """Carry the middleware request ID into normal PIP processing.
+
+    :param request: Real request. Example: authenticated pip_submit_review POST.
+    :return: Safe correlation. Example: "cedar-submit-01".
+    :raises ValueError: For an invalid request object.
+    """
+    if not isinstance(request, HttpRequest):
+        # Preserve this established ValueError contract for existing callers.
+        raise ValueError("A Django HTTP request is required.")  # noqa: TRY004
+    identifier = getattr(request, "request_id", None) or request.headers.get(
+        "X-Request-ID"
+    )
+    return _normalize_processing_correlation(identifier)

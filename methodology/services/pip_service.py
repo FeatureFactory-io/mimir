@@ -8,12 +8,16 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from typing import Iterable, Optional
+from uuid import uuid4
 
+from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Max, QuerySet
 from django.utils import timezone
 
+from methodology.llm.base import BaseLLM
 from methodology.models import (
     Activity,
     Agent,
@@ -27,6 +31,12 @@ from methodology.models import (
     UserPIPListVisit,
     Workflow,
 )
+from methodology.models.agent_interaction import _CREDENTIAL
+from methodology.services.contribution_summary_boundary import _CORRELATION_ID
+from methodology.services.contribution_summary_factory import resolve_processing_llm
+from methodology.services.galdr_client import _select_galdr_port
+from methodology.services.galdr_engine import GaldrEngine
+from methodology.services.galdr_validator import GaldrStructuralValidator
 from methodology.services.pip_link_service import (
     collect_pip_internal_refs,
     link_change_summary_label,
@@ -35,9 +45,16 @@ from methodology.services.pip_link_service import (
     validate_no_internal_ref_leakage_in_content,
     validate_pending_or_live_ref,
 )
+from methodology.services.pip_locking import lock_proposal_queryset
 from methodology.services.playbook_service import PlaybookService
+from methodology.services.public_contribution_evidence import (
+    _MAX_DATABASE_ID,
+    _SENSITIVE_TEXT,
+)
 
 logger = logging.getLogger(__name__)
+
+_INVALID_PROVIDER = "provider_configuration_invalid"
 
 _WITHDRAW_ALLOWED = frozenset(
     {
@@ -67,14 +84,16 @@ def _last_list_visit(user) -> Optional[datetime]:
 
 
 def _pip_require_submitter_for_submitter_tools(
-    pip: ProcessImprovementProposal, actor
+    pip: ProcessImprovementProposal, actor: AbstractBaseUser
 ) -> None:
     """Owner-only UX actions (withdraw, submit, draft edits)."""
     if pip.created_by_id != actor.pk:
         raise ValidationError("Only the submitter can perform this action.")
 
 
-def _pip_allow_submit_for_review(pip: ProcessImprovementProposal, actor) -> None:
+def _pip_allow_submit_for_review(
+    pip: ProcessImprovementProposal, actor: AbstractBaseUser
+) -> None:
     """
     Submit from Draft or re-queue after Galdr rollback to ``submitted``.
 
@@ -91,11 +110,43 @@ def _pip_allow_submit_for_review(pip: ProcessImprovementProposal, actor) -> None
         raise ValidationError("Submit is only allowed from Draft or a retry queue.")
 
 
-def _pip_require_draft(pip: ProcessImprovementProposal, actor) -> None:
-    """Guard mutating draft builder operations."""
+def _pip_require_draft(
+    pip: ProcessImprovementProposal, actor: AbstractBaseUser
+) -> None:
+    """Lock and check the current proposal for a draft builder operation."""
+    _lock_submitter_proposal(pip)
     _pip_require_submitter_for_submitter_tools(pip, actor)
     if pip.status != ProcessImprovementProposal.STATUS_DRAFT:
         raise ValidationError("Editable only while Draft.")
+
+
+def _lock_submitter_proposal(pip: ProcessImprovementProposal) -> None:
+    """Refresh the caller's instance while holding its persisted parent-row lock.
+
+    :param pip: Existing proposal, possibly stale. Example: the draft editor's PIP.
+    :return: None. Example: the same instance now has the latest owner and status.
+    :raises ProcessImprovementProposal.DoesNotExist: If the proposal was deleted.
+    """
+    proposals = ProcessImprovementProposal.objects.filter(pk=pip.pk)
+    pip.refresh_from_db(from_queryset=lock_proposal_queryset(proposals))
+
+
+def _validate_submission(
+    pip: ProcessImprovementProposal, actor: AbstractBaseUser
+) -> None:
+    """Check the owner and current proposal structure while the parent is locked.
+
+    :param pip: Locked draft or retry proposal. Example: a draft with one ADD change.
+    :param actor: Requesting submitter. Example: Maria's account.
+    :return: None. Example: the proposal can enter processing.
+    :raises ValidationError: If permission, status or structure blocks submission.
+    """
+    _pip_allow_submit_for_review(pip, actor)
+    if not pip.changes.exists():
+        raise ValidationError("Add at least one Change before submitting.")
+    structural = GaldrStructuralValidator.validate_pip_structure(pip)
+    if not structural.ok:
+        raise ValidationError("; ".join(structural.errors))
 
 
 def _next_change_sequence(pip: ProcessImprovementProposal) -> int:
@@ -224,52 +275,79 @@ def _persist_pip_change(
     producer_ref = _normalize_entity_ref(produced_by_activity_ref)
 
     _validate_ref_pair(
-        pip=pip, fk_set=bool(parent_workflow_id), ref_raw=parent_ref,
+        pip=pip,
+        fk_set=bool(parent_workflow_id),
+        ref_raw=parent_ref,
         field_label="parent_workflow",
     )
     _validate_ref_pair(
-        pip=pip, fk_set=bool(insert_after_activity_id), ref_raw=insert_ref,
+        pip=pip,
+        fk_set=bool(insert_after_activity_id),
+        ref_raw=insert_ref,
         field_label="insert_after_activity",
     )
 
     if ct == PipChange.CHANGE_ADD and et == PipChange.ENTITY_ACTIVITY:
         if not parent_workflow_id and not parent_ref:
-            raise ValidationError("ADD Activity requires parent_workflow_id or parent_workflow_ref.")
+            raise ValidationError(
+                "ADD Activity requires parent_workflow_id or parent_workflow_ref."
+            )
         if parent_ref:
             validate_pending_or_live_ref(
-                pip=pip, ref=parent_ref, expected_type=PipChange.ENTITY_WORKFLOW,
-                order_hint=order_val, playbook_id=pb.pk,
+                pip=pip,
+                ref=parent_ref,
+                expected_type=PipChange.ENTITY_WORKFLOW,
+                order_hint=order_val,
+                playbook_id=pb.pk,
             )
         if insert_ref:
             validate_pending_or_live_ref(
-                pip=pip, ref=insert_ref, expected_type=PipChange.ENTITY_ACTIVITY,
-                order_hint=order_val, playbook_id=pb.pk,
+                pip=pip,
+                ref=insert_ref,
+                expected_type=PipChange.ENTITY_ACTIVITY,
+                order_hint=order_val,
+                playbook_id=pb.pk,
             )
         if phase_ref_norm:
             validate_pending_or_live_ref(
-                pip=pip, ref=phase_ref_norm, expected_type=PipChange.ENTITY_PHASE,
-                order_hint=order_val, playbook_id=pb.pk,
+                pip=pip,
+                ref=phase_ref_norm,
+                expected_type=PipChange.ENTITY_PHASE,
+                order_hint=order_val,
+                playbook_id=pb.pk,
             )
 
     if ct == PipChange.CHANGE_ADD and et == PipChange.ENTITY_ARTIFACT:
         if not producer_ref:
             raise ValidationError("ADD Artifact requires produced_by_activity_ref.")
         validate_pending_or_live_ref(
-            pip=pip, ref=producer_ref, expected_type=PipChange.ENTITY_ACTIVITY,
-            order_hint=order_val, playbook_id=pb.pk,
+            pip=pip,
+            ref=producer_ref,
+            expected_type=PipChange.ENTITY_ACTIVITY,
+            order_hint=order_val,
+            playbook_id=pb.pk,
         )
 
-    if ct == PipChange.CHANGE_ALTER and et == PipChange.ENTITY_ACTIVITY and phase_ref_norm:
+    if (
+        ct == PipChange.CHANGE_ALTER
+        and et == PipChange.ENTITY_ACTIVITY
+        and phase_ref_norm
+    ):
         validate_pending_or_live_ref(
-            pip=pip, ref=phase_ref_norm, expected_type=PipChange.ENTITY_PHASE,
-            order_hint=order_val, playbook_id=pb.pk,
+            pip=pip,
+            ref=phase_ref_norm,
+            expected_type=PipChange.ENTITY_PHASE,
+            order_hint=order_val,
+            playbook_id=pb.pk,
         )
 
     display_name = nm
     if ct == PipChange.CHANGE_ADD and not nm:
         raise ValidationError("Name is required for ADD changes.")
     if ct == PipChange.CHANGE_ALTER and not nm and not body and display_order is None:
-        raise ValidationError("ALTER requires at least one of name, content, or display_order.")
+        raise ValidationError(
+            "ALTER requires at least one of name, content, or display_order."
+        )
     if ct == PipChange.CHANGE_DROP and not body:
         raise ValidationError("Rationale is required for DROP changes.")
     tgt = target_id
@@ -331,19 +409,20 @@ def _persist_pip_change(
 _MAX_DISPLAY_ORDER = 32767  # Portable PositiveSmallIntegerField limit.
 
 
-def _validate_display_order(
-    change_type: str, entity_type: str, position: Optional[int]
-) -> None:
-    """Validate an optional position before storing a draft change.
+def _normalize_change_type(
+    change_type: str, entity_type: str, position: int | None
+) -> str:
+    """Normalize a draft operation and validate its optional display position.
 
-    :param change_type: Normalized change operation, e.g. ALTER.
+    :param change_type: Change operation as entered. Example: " alter ".
     :param entity_type: Entity being repositioned, e.g. Workflow.
     :param position: One-based container position or None.
-    :return: None when valid.
+    :return: Normalized change operation. Example: "ALTER".
     :raises ValidationError: For unsupported operations or invalid positions.
     """
+    change_type = (change_type or "").upper().strip()
     if position is None:
-        return
+        return change_type
     if change_type != PipChange.CHANGE_ALTER or entity_type.strip() not in {
         PipChange.ENTITY_ACTIVITY,
         PipChange.ENTITY_WORKFLOW,
@@ -355,6 +434,7 @@ def _validate_display_order(
         raise ValidationError(
             f"display_order must be an integer from 1 to {_MAX_DISPLAY_ORDER}."
         )
+    return change_type
 
 
 def _persist_link_change(
@@ -407,7 +487,9 @@ class PIPService:
     """CRUD-ish workflow helpers for ProcessImprovementProposal records."""
 
     @staticmethod
-    def create_pip_from_protocol(protocol_file: str, pip_title: str, actor=None) -> dict:
+    def create_pip_from_protocol(
+        protocol_file: str, pip_title: str, actor=None
+    ) -> dict:
         """
         MCP / API façade for WorkflowProtocolService (protocol-path PIPs).
 
@@ -420,8 +502,11 @@ class PIPService:
             WorkflowProtocolService,
         )
 
-        logger.info("PIPService.create_pip_from_protocol title=%s actor=%s",
-                    pip_title, getattr(actor, 'pk', None))
+        logger.info(
+            "PIPService.create_pip_from_protocol title=%s actor=%s",
+            pip_title,
+            getattr(actor, "pk", None),
+        )
         return WorkflowProtocolService.create_pip_from_protocol(
             protocol_file, pip_title, actor=actor
         )
@@ -521,9 +606,7 @@ class PIPService:
         :raises PermissionError: when neither owner nor staff.
         """
         pip = (
-            ProcessImprovementProposal.objects.select_related(
-                "playbook", "created_by"
-            )
+            ProcessImprovementProposal.objects.select_related("playbook", "created_by")
             .prefetch_related("changes")
             .get(pk=pip_id)
         )
@@ -533,66 +616,70 @@ class PIPService:
 
     @staticmethod
     @transaction.atomic
-    def withdraw_pip(pip: ProcessImprovementProposal, actor) -> None:
-        """
-        Mark a PIP as withdrawn (status=withdrawn) for proposals still in editable / pre-review queues.
+    def withdraw_pip(pip: ProcessImprovementProposal, actor: AbstractBaseUser) -> None:
+        """Cancel an eligible proposal using its current persisted state.
 
-        :raises ValidationError: if already progressed past Galdr inbox.
+        :param pip: Existing proposal. Example: a draft or reviewed PIP.
+        :param actor: Original submitter. Example: Maria's account.
+        :return: None. Example: the proposal now has status withdrawn.
+        :raises ValidationError: If the current owner or status disallows cancellation.
         """
+        _lock_submitter_proposal(pip)
         _pip_require_submitter_for_submitter_tools(pip, actor)
         if pip.status not in _WITHDRAW_ALLOWED:
+            logger.info(
+                "PIPService.withdraw_pip denied pip=%s actor=%s status=%s",
+                pip.pk,
+                actor.pk,
+                pip.status,
+            )
             raise ValidationError("This PIP can no longer be withdrawn.")
         pip.status = ProcessImprovementProposal.STATUS_WITHDRAWN
         pip.save(update_fields=["status"])
-        logger.info("PIPService.withdraw_pip set pip=%s to withdrawn actor=%s", pip.pk, actor.pk)
+        logger.info(
+            "PIPService.withdraw_pip set pip=%s to withdrawn actor=%s", pip.pk, actor.pk
+        )
 
     cancel_pip = withdraw_pip
 
     @staticmethod
     @transaction.atomic
-    def revert_to_draft(pip: ProcessImprovementProposal, actor) -> None:
-        """
-        Revert a Submitted or Processing PIP back to Draft for editing and resubmission.
+    def revert_to_draft(
+        pip: ProcessImprovementProposal, actor: AbstractBaseUser
+    ) -> None:
+        """Return an eligible proposal to Draft and clear its Galdr assessments.
 
-        Clears Galdr assessments on all associated changes and the holistic assessment
-        on the PIP itself so the next submission starts fresh.
-
-        :raises ValidationError: if the PIP is not in a revertible state.
+        :param pip: Existing proposal. Example: a reviewed PIP.
+        :param actor: Original submitter. Example: Maria's account.
+        :return: None. Example: the same proposal can now be edited and resubmitted.
+        :raises ValidationError: If the current owner or status disallows withdrawal.
         """
+        _lock_submitter_proposal(pip)
+        action = "PIPService.revert_to_draft"
         logger.info(
-            "PIPService.revert_to_draft entry pip=%s actor=%s status=%s",
-            pip.pk,
-            actor.pk,
-            pip.status,
+            "%s entry pip=%s actor=%s status=%s", action, pip.pk, actor.pk, pip.status
         )
         _pip_require_submitter_for_submitter_tools(pip, actor)
         if pip.status not in _REVERT_ALLOWED:
             logger.info(
-                "PIPService.revert_to_draft error cannot revert pip=%s status=%s",
-                pip.pk,
-                pip.status,
+                "%s error cannot revert pip=%s status=%s", action, pip.pk, pip.status
             )
             raise ValidationError(
                 f"Cannot revert PIP to Draft from status '{pip.status}'."
             )
         logger.info(
-            "PIPService.revert_to_draft validation allowed from status=%s pip=%s",
-            pip.status,
-            pip.pk,
+            "%s validation allowed from status=%s pip=%s", action, pip.status, pip.pk
         )
-        changes_cleared = pip.changes.update(galdr_recommendation="", galdr_reasoning="")
+        changes_cleared = pip.changes.update(
+            galdr_recommendation="", galdr_reasoning=""
+        )
         logger.info(
-            "PIPService.revert_to_draft processing changes_cleared=%s pip=%s",
-            changes_cleared,
-            pip.pk,
+            "%s processing changes_cleared=%s pip=%s", action, changes_cleared, pip.pk
         )
         pip.status = ProcessImprovementProposal.STATUS_DRAFT
         pip.galdr_holistic_assessment = ""
         pip.save(update_fields=["status", "galdr_holistic_assessment"])
-        logger.info(
-            "PIPService.revert_to_draft exit pip=%s status=draft",
-            pip.pk,
-        )
+        logger.info("%s exit pip=%s status=draft", action, pip.pk)
 
     @staticmethod
     @transaction.atomic
@@ -627,8 +714,21 @@ class PIPService:
     @staticmethod
     @transaction.atomic
     def save_draft_header(
-        *, actor, pip: ProcessImprovementProposal, title: str, summary: str = ""
+        *,
+        actor: AbstractBaseUser,
+        pip: ProcessImprovementProposal,
+        title: str,
+        summary: str = "",
     ) -> ProcessImprovementProposal:
+        """Save the current draft's title and summary for its submitter.
+
+        :param actor: Original submitter. Example: Maria's account.
+        :param pip: Existing proposal. Example: the draft editor's PIP.
+        :param title: Required title. Example: "Improve form review".
+        :param summary: Optional overview. Example: "Clarify accessibility checks".
+        :return: The supplied proposal instance with its saved header.
+        :raises ValidationError: If the owner, current state or title is invalid.
+        """
         _pip_require_draft(pip, actor)
         ttl = title.strip()
         if not ttl:
@@ -642,16 +742,16 @@ class PIPService:
     @transaction.atomic
     def add_change(
         *,
-        actor,
+        actor: AbstractBaseUser,
         pip: ProcessImprovementProposal,
         change_type: str,
         entity_type: str = "",
         name: str = "",
         content: str = "",
-        target_id: Optional[int] = None,
-        parent_workflow_id: Optional[int] = None,
+        target_id: int | None = None,
+        parent_workflow_id: int | None = None,
         parent_workflow_ref: str = "",
-        insert_after_activity_id: Optional[int] = None,
+        insert_after_activity_id: int | None = None,
         insert_after_activity_ref: str = "",
         phase_ref: str = "",
         produced_by_activity_ref: str = "",
@@ -662,11 +762,36 @@ class PIPService:
         relationship_type: str = "",
         source_entity_ref: str = "",
         target_entity_ref: str = "",
-        display_order: Optional[int] = None,
+        display_order: int | None = None,
     ) -> PipChange:
+        """Append a typed entity or relationship change to the current draft.
+
+        :param actor: Original submitter. Example: Maria's account.
+        :param pip: Existing proposal. Example: the draft editor's PIP.
+        :param change_type: Operation. Example: ADD, ALTER, DROP, LINK or UNLINK.
+        :param entity_type: Entity for ADD, ALTER or DROP. Example: Activity.
+        :param name: Entity name. Example: "Verify error recovery".
+        :param content: Entity guidance, change rationale or relationship note.
+        :param target_id: Existing entity ID for ALTER or DROP. Example: 42.
+        :param parent_workflow_id: Existing parent workflow ID. Example: 12.
+        :param parent_workflow_ref: Parent workflow reference for a pending ADD.
+        :param insert_after_activity_id: Existing activity after which to insert.
+        :param insert_after_activity_ref: Alternative pending activity reference.
+        :param phase_ref: Phase reference for an Activity.
+        :param produced_by_activity_ref: Activity reference for an Artifact.
+        :param artifact_type: Artifact classification. Example: Document.
+        :param artifact_is_required: Whether the Artifact is required.
+        :param append_to_playbook_end: Whether to append the entity.
+        :param internal_ref: Reference label for later changes. Example: "#audit".
+        :param relationship_type: Kind of LINK or UNLINK.
+        :param source_entity_ref: Source reference for LINK or UNLINK.
+        :param target_entity_ref: Target reference for LINK or UNLINK.
+        :param display_order: Optional positive workflow or activity position.
+        :return: The persisted change in the current draft.
+        :raises ValidationError: If the owner, current state or proposed change is invalid.
+        """
         _pip_require_draft(pip, actor)
-        ct = (change_type or "").upper().strip()
-        _validate_display_order(ct, entity_type, display_order)
+        ct = _normalize_change_type(change_type, entity_type, display_order)
         if ct in {PipChange.CHANGE_LINK, PipChange.CHANGE_UNLINK}:
             return _persist_link_change(
                 pip=pip,
@@ -699,8 +824,16 @@ class PIPService:
     @staticmethod
     @transaction.atomic
     def remove_change(
-        *, actor, pip: ProcessImprovementProposal, change_id: int
+        *, actor: AbstractBaseUser, pip: ProcessImprovementProposal, change_id: int
     ) -> None:
+        """Remove a change from the current draft and renumber the remaining changes.
+
+        :param actor: Original submitter. Example: Maria's account.
+        :param pip: Existing proposal. Example: the draft editor's PIP.
+        :param change_id: Primary key within this proposal. Example: 42.
+        :return: None. Example: the remaining changes start at order 1.
+        :raises ValidationError: If the owner or state is invalid or the change is missing.
+        """
         _pip_require_draft(pip, actor)
         deleted_count, _ = PipChange.objects.filter(pk=change_id, pip=pip).delete()
         if not deleted_count:
@@ -747,47 +880,112 @@ class PIPService:
         return rows
 
     @staticmethod
-    def submit_for_review(*, actor, pip: ProcessImprovementProposal):
-        """Move Draft/Submitted retry → processing_galdr and enqueue Galdr."""
-        from django.conf import settings
+    def submit_for_review(
+        *,
+        actor: AbstractBaseUser,
+        pip: ProcessImprovementProposal,
+        llm: BaseLLM | None = None,
+        correlation_id: str | None = None,
+    ) -> ProcessImprovementProposal:
+        """Move a valid draft or retry into processing and register Galdr.
 
-        from methodology.services.galdr_engine import GaldrEngine
-
-        _pip_allow_submit_for_review(pip, actor)
-        if not PipChange.objects.filter(pip=pip).exists():
-            raise ValidationError("Add at least one Change before submitting.")
-
-        from methodology.services.galdr_validator import GaldrStructuralValidator
-
-        structural = GaldrStructuralValidator.validate_pip_structure(pip)
-        if not structural.ok:
-            raise ValidationError("; ".join(structural.errors))
-
-        pk_holder = pip.pk
-
-        def _enqueue() -> None:
-            GaldrEngine.schedule(pk_holder)
-
-        now = timezone.now()
+        :param actor: Original submitter. Example: Maria's account.
+        :param pip: Persisted proposal. Example: a draft with one ADD change.
+        :param llm: Optional explicit provider shared by summary and assessment.
+        :param correlation_id: Optional safe request ID. Example: "cedar-submit-01".
+        :return: Latest persisted proposal state.
+        :raises ValidationError: For an unauthorized or invalid submission.
+        """
         with transaction.atomic():
-            locked = ProcessImprovementProposal.objects.select_for_update().get(
-                pk=pk_holder
+            proposals = ProcessImprovementProposal.objects.filter(pk=pip.pk)
+            locked = lock_proposal_queryset(proposals).get()
+            _validate_submission(locked, actor)
+            correlation_id = _normalize_processing_correlation(correlation_id)
+            # Capture configuration only. Completion remains after commit.
+            port, invalid_configuration = _select_galdr_port(
+                resolve_processing_llm(llm)
             )
-            _pip_allow_submit_for_review(locked, actor)
-            if not PipChange.objects.filter(pip_id=locked.pk).exists():
-                raise ValidationError("Add at least one Change before submitting.")
             locked.status = ProcessImprovementProposal.STATUS_PROCESSING_GALDR
-            if locked.submitted_at is None:
-                locked.submitted_at = now
-            locked.save(
-                update_fields=["status", "submitted_at", "updated_at"],
-            )
+            locked.submitted_at = locked.submitted_at or timezone.now()
+            locked.save(update_fields=["status", "submitted_at", "updated_at"])
 
-        # Tests wrap each case in ambient transactions; ``on_commit`` would defer
-        # until teardown. Production keeps the daemon thread tied to HTTP commits.
-        if getattr(settings, "GALDR_EAGER", False):
-            _enqueue()
+        PIPService._schedule_processing(
+            pip.pk, actor.pk, port, correlation_id, invalid_configuration
+        )
+        return ProcessImprovementProposal.objects.get(pk=pip.pk)
+
+    @staticmethod
+    def _schedule_processing(
+        pip_id: int,
+        actor_id: int,
+        llm: BaseLLM | None,
+        correlation_id: str,
+        invalid_configuration: bool,
+    ) -> None:
+        """Dispatch existing Galdr processing with captured provider/correlation.
+
+        Register the worker after validation and a successful processing
+        transition. A real outer transaction must commit before dispatch.
+        Only the legacy provider-free eager path runs synchronously inside
+        Django TestCase's rollback-only atomic blocks.
+
+        :param pip_id: Committed processing proposal. Example: 7301.
+        :param actor_id: Validated submitter. Example: 42.
+        :param llm: Explicit/scoped port or None. Example: ScriptedLLM([...]).
+        :param correlation_id: Safe run ID. Example: "cedar-submit-01".
+        :param invalid_configuration: Default provider was invalid at submission.
+        :return: None. Example: None after existing scheduler dispatch.
+        :raises ValueError: For malformed callback arguments.
+        """
+        if any(
+            type(pk) is not int or not 0 < pk <= _MAX_DATABASE_ID
+            for pk in (pip_id, actor_id)
+        ):
+            raise ValueError("Processing requires positive PIP and actor IDs.")
+
+        def _dispatch() -> None:
+            reason = _INVALID_PROVIDER if invalid_configuration else "submission"
+            logger.info(
+                "PIPService._schedule_processing | entry | pip_id=%s actor_id=%s "
+                "correlation_id=%s reason=%s",
+                pip_id,
+                actor_id,
+                correlation_id,
+                reason,
+            )
+            if invalid_configuration:
+                return GaldrEngine._mark_submitted_retry(pip_id)
+            GaldrEngine.schedule(pip_id, llm=llm, correlation_id=correlation_id)
+
+        if (
+            llm is None
+            and not invalid_configuration
+            and settings.GALDR_EAGER
+            and connection.atomic_blocks
+            and all(block._from_testcase for block in connection.atomic_blocks)
+        ):
+            _dispatch()
         else:
-            transaction.on_commit(_enqueue)
-        logger.info("PIP queued for Galdr pk=%s", pk_holder)
-        return ProcessImprovementProposal.objects.get(pk=pk_holder)
+            transaction.on_commit(_dispatch)
+
+
+def _normalize_processing_correlation(correlation_id: str | None) -> str:
+    """Accept a safe bounded request ID or generate a background identifier.
+
+    The bound is 100 characters, matching canonical ExpertProfile metadata.
+    Replace IDs rejected by the public boundary or interaction storage before logging.
+
+    :param correlation_id: Optional request identifier. Example: "cedar-submit-01".
+    :return: Safe correlation. Example: "cedar-submit-01".
+    :raises ValueError: For a non-string supplied value.
+    """
+    if correlation_id is not None and not isinstance(correlation_id, str):
+        raise ValueError("A request correlation ID must be a string.")
+    if (
+        correlation_id
+        and _CORRELATION_ID.fullmatch(correlation_id)
+        and not _SENSITIVE_TEXT.search(correlation_id)
+        and not _CREDENTIAL.search(correlation_id)
+    ):
+        return correlation_id
+    return uuid4().hex

@@ -1,0 +1,31 @@
+{
+  "owner": "S29-N1",
+  "contract": "GALDR-SUMMARY-07",
+  "note": "Explicit finite transport fixture; actual public evidence, orchestration, parser and database remain real.",
+  "responses": [
+    {
+      "kind": "error",
+      "code": "s29_private_provider_failure_marker"
+    },
+    {
+      "kind": "response",
+      "model": "scripted",
+      "stop_reason": "end_turn",
+      "content": {
+        "recommendation": "ACCEPT",
+        "reasoning": "The proposed activity fits the review workflow.",
+        "holistic_assessment": {
+          "overall_coherence": "COHERENT",
+          "reasoning": "The proposed activity has a clear place in the workflow."
+        },
+        "change_assessments": [
+          {
+            "change_id": "$CHANGE_ID",
+            "recommendation": "ACCEPT",
+            "reasoning": "The proposed activity fits the review workflow."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -28,6 +28,7 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     | J6 GUI  | UAT-06-00, UAT-06-01-neg, UAT-06-02, UAT-06-06, UAT-06-07 | MCP-08/08b/08c/08d(revert+resubmit)/09 |
     | J7      | UAT-07-01, UAT-07-02                                 | MCP-11 (post-finalize inventory)       |
     | J8      | UAT-08-00 … UAT-08-10 (Teams: browse/create/detail/join/manage/leave/profile) | — |
+    | J18     | UAT-18-01 … UAT-18-05 (Experts discovery, profile charts, privacy) | MCP-18 (list_experts, search_experts, get_expert) |
 
   ==============================================================================
   OPERATOR SCRIPT CONTRACT
@@ -54,6 +55,8 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     | Family/Homebase playbook sharing GUI | Deferred; FOB MVP uses Private vs Public. |
     | Browse public playbooks before register | J0 guest path (UAT-00-01 … UAT-00-07); no MCP counterpart. |
     | Submit PIP UX lock until changes | Browser may allow click; SEE server `Add at least one Change before submitting.` |
+    | Experts category control is a select | Shipped control is the compact pill row, including All categories. |
+    | Experts profile shows a source table and a category list | Shipped profile shows two radar charts. Each spoke shows its name with its amount. |
 
   ==============================================================================
   PLACEHOLDER REGISTRY
@@ -762,11 +765,12 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
     # SEE: Team artifact name visible in global artifacts list
     # IF DIFFER: UAT-08-15
 #############################################################################
-# APPENDIX A — MCP 61-tool checklist → see mcp-uat-flow.feature
+# APPENDIX A — MCP tool checklist → see mcp-uat-flow.feature
 #############################################################################
   # All MCP tool coverage (Playbooks/Workflows/Activities/Phases/Skills/Agents/
   # Artifacts/Rules CRUDLF, export/import/apply, create_pip_from_protocol,
-  # PIP 8-tool lifecycle) is exercised in mcp-uat-flow.feature.
+  # PIP 8-tool lifecycle, Experts list_experts/search_experts/get_expert)
+  # is exercised in mcp-uat-flow.feature.
   # The browser-only E2E file contains no MCP calls — no checklist needed here.
 #############################################################################
 # APPENDIX B — Galdr failure / rollback workaround
@@ -781,8 +785,84 @@ Feature: Mimir E2E UAT — browser-only flow (registration → GUI CRUDL → rel
   # | UAT-03-xx | docs/features/act-2-playbooks + act-4 … act-8 |
   # | UAT-06/07 | docs/features/act-9-pips (browser); act-13-mcp → mcp-uat-flow.feature |
   # | UAT-08-xx | docs/features/act-11-teams/ (browse/create/view/manage) |
+  # | UAT-18-xx | docs/features/act-18-experts/ ; MCP-18 in mcp-uat-flow.feature |
 #############################################################################
 # APPENDIX D — Spec vs implementation note + optional branching
 ############################################################################
   # When SEE diverges materially, FIRST confirm whether DEVIATIONS block intentionally documents mismatch.
   # Optional exploratory branch AFTER happy path: deliberately reject single change combinations (UAT-07-04) — defer unless stakeholders request destructive admin experiment on disposable clone.
+
+#############################################################################
+# Journey 18 — Cedar contribution discovery job
+#############################################################################
+  # DATA: CEDAR-RFP-01; restore before each independent scenario.
+  # BASE_URL: selected isolated environment; session 1 uses http://127.0.0.1:18180.
+  # ACTORS: Elena esvensson; Maria mrodriguez; anonymous Bob; separate Administrator.
+  # These comments are operator instructions, not executable AT bindings.
+
+  @manual @uat @experts @cedar
+  Scenario: UAT-18-01 Elena supplies a defensible Cedar nomination
+    # E01 DO: Start authenticated as Elena with Noor's brief; start timer on Experts navigation.
+    # E01 SEE: Existing Mimir app sidebar offers Experts; no developer guidance is needed.
+    # E02 DO: Open Experts; choose the Design pill. There is no category dropdown.
+    # E02 SEE: /experts/?category=design; Sofia 15,400, Maria 8,200, Priya 7,600, Daniel 6,900, Hana 5,800. No Mike or Theo card. Each card shows View profile, Recommend, then Reach out.
+    # E03 DO: Open Sofia's View profile and read her public contribution evidence.
+    # E03 SEE: Service-blueprint/design-operations evidence, without a system claim that first place fits Cedar.
+    # E04 DO: Return to the leaderboard; open Maria's View profile.
+    # E04 SEE: Design preserved; /experts/mrodriguez/; 8,200, Design, complete contribution paragraph. How they contribute shows Released playbooks 5,000, PIP contributions 1,600, Consumption 1,200, Learning 400, each name on its spoke. Where they contribute shows Design 7,200 and Development 1,000, each name on its spoke.
+    # E05 DO: Read the full public summary; inspect listed playbooks.
+    # E05 SEE: Accessibility Audit Playbook v1.0; no Cedar Bid Pricing, Internal staffing notes for Cedar or account token.
+    # E06 DO: Open Accessibility Audit Playbook and inspect Lead an Accessibility Review.
+    # E06 SEE: Trace Keyboard Focus and Review Form Feedback provide relevant public examples.
+    # E07 DO: Return to Maria's profile; inspect Reach out and Recommend without activating external mail.
+    # E07 SEE: Reach out is still mailto:maria.rodriguez@example.com. Recommend has an empty To, subject "My recommendation: Maria Rodriguez", and a body with the public profile link and no expert email. STOP before any Send action. Do not send either message.
+    # E08 DO: Write an external nomination note and stop timer.
+    # E08 SEE: Maria; relevant public playbook; keyboard/form-feedback reason; discussion as next step; availability unconfirmed.
+    # RECORD: elapsed time, nomination text, screenshot/clip, fixture hash, commit and actual viewport. Proposed target <=5 minutes.
+    # IF DIFFER: File UAT-18-01 + E-step, expected and observed; do not replace evidence with the scripted success.
+
+  @manual @uat @experts @guest
+  Scenario: UAT-18-02 Bob can inspect evidence but contact requires sign-in
+    # G01 DO: In fresh anonymous context, open Design and Maria's public profile.
+    # G01 SEE: Same public ranks, complete contribution text and public released playbook.
+    # G02 DO: Hover then keyboard-focus the disabled Reach out wrapper on list and detail. Inspect Recommend without sending.
+    # G02 SEE: Reach out says "You need to be logged in to reach out to the expert" and has no mailto destination. Guest Recommend opens the same empty-To mailto.
+    # G03 DO: Inspect the public page and follow its public playbook.
+    # G03 SEE: Public evidence accessible; no private sentinels or account token.
+    # G04 DO: Open Other; then request /experts/nberg/ and /experts/no-such-cedar-user/.
+    # G04 SEE: Honest empty Other; both ineligible/missing public profiles return 404.
+    # IF DIFFER: File UAT-18-02 + G-step with actual evidence.
+
+  @manual @uat @experts @profile
+  Scenario: UAT-18-03 Maria understands her record and the proposal/acceptance distinction
+    # C01 DO: Restore baseline, sign in as Maria and open her own profile.
+    # C01 SEE: 8,200, Design. How you contribute shows Released 5000, PIP 1600, Consumption 1200, Learning 400, each name on its spoke. Where you contribute shows Design 7200 and Development 1000, each name on its spoke. Existing account controls remain. Both privacy checkboxes are on: Show me on Experts, and Share my email for Reach out.
+    # C02 DO: Activate Show more, then Show less by keyboard.
+    # C02 SEE: Full paragraph then four-line preview; accessible expanded state follows the control.
+    # C03 DO: Submit ADD Screen Reader Error Recovery against Hana's Accessible Forms Review v2.0 through the normal PIP UI.
+    # C03 SEE: Normal processing/review; summary refresh requested; total stays 8,200; new proposal is not described as accepted.
+    # C04 DO: As separate Administrator accept the ADD using the existing decision flow.
+    # C04 SEE: Maria 8,700. Where you contribute shows Design 7700 and Development 1000. Hana v3.0.
+    # COMPANION EVIDENCE (outside browser steps): AT/evidence operator records the local PIP decision-mail artifact; no in-app mail viewer is added.
+    # C05 DO: Reopen public and own profiles.
+    # C05 SEE: Both radar charts show the current amounts. Stable cached prose remains valid without an additional refresh.
+    # IF DIFFER: File UAT-18-03 + C-step with actual evidence.
+
+  @manual @uat @experts @copy
+  Scenario: UAT-18-04 Signed-in consumption and guest consumption differ only in awards
+    # A01 DO: Restore baseline; sign in as Maria; copy Mike's activity 6203.
+    # A01 SEE: Actual prompt in clipboard; Maria 8,205 and Mike 12,455; Development attribution.
+    # A02 DO: Restore baseline; in fresh anonymous context copy the same public activity.
+    # A02 SEE: Clipboard still works; Mike 12,450; no Bob account or award.
+    # A03 DO: Restore baseline; as Mike copy his own activity.
+    # A03 SEE: Clipboard works; Mike remains 12,450.
+    # IF DIFFER: File UAT-18-04 + A-step with actual evidence.
+    # Leave UAT-18-04 consumption awards unchanged.
+
+  @manual @uat @experts @privacy
+  Scenario: UAT-18-05 Maria controls board listing and email sharing
+    # P01 DO: Restore baseline. Sign in as Maria. Turn off Show me on Experts and save.
+    # P01 SEE: Karma remains. Elena no longer sees Maria on Design, and /experts/mrodriguez/ is the generic 404.
+    # P02 DO: Restore the board checkbox. Turn off Share my email for Reach out and save.
+    # P02 SEE: Maria stays on the board. Reach out shows "Expert chose not to share contact information." Recommend still opens an empty-To mailto. Do not send mail.
+    # IF DIFFER: File UAT-18-05 + P-step with actual evidence.
