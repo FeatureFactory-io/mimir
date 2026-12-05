@@ -19,7 +19,7 @@ CATEGORY_ICONS = {
     "creative": "fa-paintbrush",
     "business": "fa-briefcase",
     "investment": "fa-chart-line",
-    "management": "fa-sitemap",
+    "management": "fa-arrow-progress",
     "other": "fa-ellipsis",
 }
 
