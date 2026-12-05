@@ -2008,3 +2008,50 @@ and cleaned; ordinary idle was not deployed/promoted and their address is not
 a persistent demo. Global lint, Analytics and the older failed self-copy private
 evidence retention remain open and unwaived. No project-wide DoD, main merge,
 release, production database read/copy or production promotion is granted.
+
+### December 5 release-candidate repair — BPE-09
+
+Local bug record for `936ed92e`. The December 4 contact optimization made
+anonymous Reach out skip the visibility flag, and selected hidden mailboxes for
+signed-in visitors before dropping them. Earlier guest tests checked that no
+mailbox query ran, while the signed-in privacy test checked only the rendered
+response. The existing list/detail acceptance case and new real-query checks
+reproduced the gaps. The category acceptance step still inspected a dropdown,
+and `makemigrations --check` reported missing KarmaAward choices after the branch
+migration merge. The existing staging guest guard rejected even an empty-To
+Recommend link, reproduced with synthetic markup in the actual guard.
+
+The contact fix reads guest sharing flags in one mailbox-free query and masks an
+opted-out signed-in target's mailbox in the existing batch query. The category
+acceptance case checks the rendered All categories link, selected state, cap and
+fallback. Migration 0031 records the expanded choices without DDL or data changes.
+The committed seed upgrade was prepared from the repository's seed in a disposable
+checkout. The local runtime seed and backups were excluded from the repair.
+
+The December 4 browser changes needed new observed evidence. Runtime and browser
+assertions now cover the pill row, three card actions in keyboard order, the Expert
+actions toolbar, guest Recommend with an empty To, and both charts' visible labels
+and amounts. Existing staged cases still check their original totals and contact
+boundary. The S04 historical manifest again uses the original hashes checked
+against acquisition revision `d291f420`. Candidate source pins for the visual
+runner identify the current test source, independent of that capture.
+
+The acceptance harness passed. The full Experts AT selection produced 80 passes
+and 11 loopback setup errors, with zero assertion failures. All four Experts MCP
+acceptance cases passed. The SQLite seed upgrade and migration state check passed.
+The repair suite passed 168 tests, including the corrected staging browser
+import and historical artifact checks. Comparing the upgraded SQLite seed to
+the committed input found identical schema and application rows. Only migration
+bookkeeping and its SQLite sequence changed.
+Chromium failed before page creation because the execution sandbox denied Mach
+bootstrap access. Repository-wide lint reported 909 diagnostics, while changed
+Python files passed scoped lint and formatting. No full regression, browser or
+staging pass is claimed.
+
+Fresh independent review found the signed-in mailbox projection, stale staging
+selectors and immutable image pins. The exact candidate needs a new browser
+image derived from the successful build-only web image. The prior aggregate960
+measurement is tied to the old app and browser digests. A new isolated run must
+use the reviewed receipt, an eligible resource profile and current capacity
+checks. The existing eleven-case staging suite does not itself certify the new
+privacy toggle, MCP directory reads or historical-contribution backfill.

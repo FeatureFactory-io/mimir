@@ -56,7 +56,7 @@ def test_reach_out_with_authenticated_browser_exposes_exact_destination(
     expect(summary).to_be_visible()
     assert summary.inner_text() == stored_summary
     expect(summary).to_have_css("-webkit-line-clamp", "none")
-    contact_toolbar = page.get_by_role("toolbar", name="Expert contact", exact=True)
+    contact_toolbar = page.get_by_role("toolbar", name="Expert actions", exact=True)
     _assert_maria_reach_out(contact_toolbar.get_by_test_id(REACH_OUT_TEST_ID))
 
 

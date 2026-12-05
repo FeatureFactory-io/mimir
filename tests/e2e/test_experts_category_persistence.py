@@ -11,7 +11,7 @@ from tests.support.experts_data import CEDAR_PASSWORD, CedarDataset
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
-CATEGORY_LABELS = [label for _, label in Playbook.CATEGORY_CHOICES]
+CATEGORY_LABELS = ["All categories", *(label for _, label in Playbook.CATEGORY_CHOICES)]
 
 
 def test_category_navigation_with_reload_and_history_preserves_query(

@@ -25,7 +25,10 @@ from tests.support.experts_guest_browser import (
     guest_contact_wrapper,
     tab_to_guest_control,
 )
-from tests.support.experts_guest_contact import GUEST_CONTACT_EXPLANATION
+from tests.support.experts_guest_contact import (
+    GUEST_CONTACT_EXPLANATION,
+    assert_guest_mailto_policy,
+)
 from tests.support.experts_privacy import (
     _assert_private_markers_absent,
     _assert_public_html,
@@ -244,7 +247,7 @@ def _assert_guest_privacy(page: Page, dataset: CedarDataset) -> None:
     :raises AssertionError: If hidden or visible markup leaks a private value.
     """
     _assert_private_markers_absent(page.content(), dataset, allow_contact=False)
-    expect(page.locator('a[href^="mailto:"]')).to_have_count(0)
+    assert_guest_mailto_policy(page.content())
 
 
 def _assert_public_layout(page: Page, width: int) -> None:
@@ -317,11 +320,7 @@ def _assert_native_explanations(
     expect(wrapper).to_have_accessible_description(GUEST_CONTACT_EXPLANATION)
     for activation in ("hover", "keyboard"):
         if activation == "keyboard":
-            focus_before_reach_out = (
-                page.get_by_test_id(f"experts-view-profile-{_MARIA}")
-                if container_test_id is not None
-                else page.get_by_test_id(f"experts-recommend-{_MARIA}")
-            )
+            focus_before_reach_out = page.get_by_test_id(f"experts-recommend-{_MARIA}")
             tab_to_guest_control(page, focus_before_reach_out)
         tooltip = activate_guest_tooltip(page, wrapper, activation)
         _settle_native_tooltip(tooltip)

@@ -21,6 +21,7 @@ from tests.support.experts_guest_assertions import (
     assert_guest_auth_banner,
     assert_no_private_account_controls,
 )
+from tests.support.experts_guest_contact import assert_guest_mailto_policy
 
 _DESIGN = (
     ("sreed", "Sofia Reed", "15,400"),
@@ -184,7 +185,7 @@ def _assert_guest_document(
     for html in (response.text(), page.content()):
         assert_no_private_account_controls(html)
         surface = unescape(html).casefold()
-        assert "mailto:" not in surface, "A guest document exposed a contact URL"
+        assert_guest_mailto_policy(html)
         leaked = any(value.casefold() in surface for value in private_values)
         assert not leaked, "A guest document exposed private Cedar data"
 
@@ -387,7 +388,7 @@ def _follow_public_evidence(
     body = page.get_by_test_id("expert-contribution-summary")
     expect(body).to_be_visible()
     expect(body).to_have_text(summary)
-    contact = page.get_by_role("toolbar", name="Expert contact")
+    contact = page.get_by_role("toolbar", name="Expert actions")
     _assert_disabled_contact(contact, "mrodriguez", "Maria Rodriguez")
     evidence = page.get_by_test_id("expert-public-playbooks")
     expect(evidence.get_by_role("heading", name=_EVIDENCE_TITLE)).to_be_visible()

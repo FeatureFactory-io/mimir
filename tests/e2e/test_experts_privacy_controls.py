@@ -53,7 +53,24 @@ def test_maria_email_off_disables_reach_out_but_recommend_works(
     page.goto(f"{base}{reverse('experts_list')}?category=design")
     recommend = page.get_by_test_id("experts-recommend-mrodriguez")
     expect(recommend).to_have_attribute("href", re.compile(r"^mailto:\?"))
-    expect(page.get_by_test_id("experts-reach-out-disabled-mrodriguez")).to_be_disabled()
+    expect(
+        page.get_by_test_id("experts-reach-out-disabled-mrodriguez")
+    ).to_be_disabled()
+    page.context.clear_cookies()
+    for path in (
+        f"{reverse('experts_list')}?category=design",
+        reverse("expert_detail", kwargs={"username": maria.username}),
+    ):
+        page.goto(f"{base}{path}")
+        wrapper = page.get_by_test_id("experts-reach-out-hidden-tooltip")
+        disabled = wrapper.get_by_test_id("experts-reach-out-disabled-mrodriguez")
+        expect(disabled).to_be_disabled()
+        expect(disabled).not_to_have_attribute("href", re.compile(r".*"))
+        expect(wrapper).to_contain_text(
+            "Expert chose not to share contact information."
+        )
+        expect(recommend).to_have_attribute("href", re.compile(r"^mailto:\?"))
+        assert maria.email not in page.content()
 
 
 def test_guest_recommend_has_empty_to(

@@ -37,7 +37,7 @@ Feature: CEDAR-RFP-01 Complete Elena's contribution-evidence job in the browser
     Given the viewport is <width> by <height> CSS pixels
     When Elena opens "/experts/?category=design"
     Then the five contributors remain in the specified rank order
-    And category links, names, scores and both card actions are reachable
+    And category links, names, scores and all card actions are reachable
     And there is no clipping, overlap or page-level horizontal overflow
     Examples:
       | width | height |

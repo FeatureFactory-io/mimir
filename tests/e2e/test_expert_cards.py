@@ -37,7 +37,7 @@ _LONG_SUMMARY = (
     "Availability and project fit require a conversation."
 )
 _GUEST_EXPLANATION = "You need to be logged in to reach out to the expert"
-_CATEGORIES = tuple(label for _, label in Playbook.CATEGORY_CHOICES)
+_CATEGORIES = ("All categories", *(label for _, label in Playbook.CATEGORY_CHOICES))
 _MIKE_FALLBACK = "2 released playbooks · 47 copies"
 _MAX_HINT_LINES = 2
 _BOOTSTRAP_MD = 768
@@ -195,7 +195,7 @@ def _check_list(
         tab_stops.extend(_card_actions(card, contributor, authenticated))
     _assert_tab_order(page, tab_stops)
     for index, action in enumerate(tab_stops):
-        if authenticated or index % 2 == 0:
+        if authenticated or index % 3 != 2:
             action.click(trial=True)
         else:
             action.hover()
@@ -343,11 +343,14 @@ def _assert_disjoint(first: dict[str, float], second: dict[str, float]) -> None:
 
 def _card_actions(
     card: Locator, person: _Contributor, authenticated: bool
-) -> tuple[Locator, Locator]:
-    """Check both action names, access policy and destination within one article."""
+) -> tuple[Locator, Locator, Locator]:
+    """Check action names, access policy and destination within one article."""
     profile = card.get_by_test_id(f"experts-view-profile-{person.username}")
     expect(profile).to_have_accessible_name("View profile")
     expect(profile).to_have_attribute("href", f"/experts/{person.username}/")
+    recommendation = card.get_by_test_id(f"experts-recommend-{person.username}")
+    expect(recommendation).to_have_accessible_name("Recommend")
+    assert (recommendation.get_attribute("href") or "").startswith("mailto:?subject=")
     if authenticated:
         contact = card.get_by_test_id(f"experts-reach-out-{person.username}")
         expect(contact).to_have_accessible_name("Reach out")
@@ -362,8 +365,8 @@ def _card_actions(
         expect(button).to_have_accessible_name(f"Reach out to {person.name}")
         contact = card.get_by_test_id("experts-reach-out-guest-tooltip")
         expect(contact).to_have_accessible_description(_GUEST_EXPLANATION)
-        expect(card.get_by_role("link")).to_have_count(1)
-    return profile, contact
+        expect(card.get_by_role("link")).to_have_count(2)
+    return profile, recommendation, contact
 
 
 def _assert_tab_order(page: Page, actions: list[Locator]) -> None:

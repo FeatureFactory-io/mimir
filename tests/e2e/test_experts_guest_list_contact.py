@@ -28,13 +28,19 @@ from tests.support.experts_guest_browser import (
     guest_contact_wrapper,
     tab_to_guest_control,
 )
-from tests.support.experts_guest_contact import GUEST_CONTACT_EXPLANATION
+from tests.support.experts_guest_contact import (
+    GUEST_CONTACT_EXPLANATION,
+    assert_guest_mailto_policy,
+)
 
 _MARIA = "mrodriguez"
 _AFTER_MARIA = "pnair"
 _DESIGN_CARD_COUNT = 5
 _ACTION_TIMEOUT_MS = 2500
-_CATEGORY_LABELS = tuple(label for _, label in Playbook.CATEGORY_CHOICES)
+_CATEGORY_LABELS = (
+    "All categories",
+    *(label for _, label in Playbook.CATEGORY_CHOICES),
+)
 _ExpertState = tuple[tuple[dict[str, object], ...], ...]
 
 
@@ -113,9 +119,7 @@ def test_experts_reach_02_with_guest_activation_explains_restriction(
 
     wrapper = guest_contact_wrapper(page, f"experts-card-{_MARIA}")
     if activation == "keyboard":
-        tab_to_guest_control(
-            page, page.get_by_test_id(f"experts-view-profile-{_MARIA}")
-        )
+        tab_to_guest_control(page, page.get_by_test_id(f"experts-recommend-{_MARIA}"))
     tooltip = activate_guest_tooltip(page, wrapper, activation)
     assert_guest_tooltip_in_viewport(page, tooltip, viewport)
     _dismiss_tooltip(page, wrapper, tooltip, activation)
@@ -175,9 +179,8 @@ def _assert_guest_privacy(document: str, dataset: CedarDataset) -> None:
     tokens = tuple(Token.objects.values_list("key", flat=True))
     assert emails and tokens, "Expected private Cedar email and token sentinels"
     surface = unquote(unescape(document)).casefold()
-    if "mailto:" in surface or any(
-        secret.casefold() in surface for secret in (*emails, *tokens)
-    ):
+    assert_guest_mailto_policy(document)
+    if any(secret.casefold() in surface for secret in (*emails, *tokens)):
         pytest.fail(
             "The guest document displayed a private account value or mail destination"
         )
@@ -234,7 +237,7 @@ def _assert_guest_card(page: Page, username: str) -> None:
 
     :param page: Actual anonymous Design list.
     :param username: Expected expert account. Example: "mrodriguez".
-    :return: None when both initial browser actions meet the guest contract.
+    :return: None when all card actions meet the guest contract.
     :raises AssertionError: If the card offers contact or no usable profile action.
     """
     card = page.get_by_test_id(f"experts-card-{username}")
@@ -245,7 +248,10 @@ def _assert_guest_card(page: Page, username: str) -> None:
     expect(profile).to_have_js_property("tabIndex", 0)
     expect(profile).to_be_visible()
     expect(profile).to_be_enabled()
-    expect(card.get_by_role("link")).to_have_count(1)
+    recommendation = card.get_by_test_id(f"experts-recommend-{username}")
+    expect(recommendation).to_have_accessible_name("Recommend")
+    assert (recommendation.get_attribute("href") or "").startswith("mailto:?subject=")
+    expect(card.get_by_role("link")).to_have_count(2)
     wrapper = guest_contact_wrapper(page, f"experts-card-{username}")
     expect(wrapper).to_have_attribute(
         "aria-describedby", f"reach-explanation-{username}"

@@ -13,7 +13,7 @@ from tests.support.experts_data import CedarDataset
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
 _CATEGORY_PATH = "/experts/?category="
-_CATEGORIES = Playbook.CATEGORY_CHOICES
+_CATEGORIES = (("all", "All categories"), *Playbook.CATEGORY_CHOICES)
 _DEVELOPMENT_RANKING = (
     ("mchen", "Mike Chen", "12,450"),
     ("jlee", "Jordan Lee", "6,100"),
@@ -204,12 +204,17 @@ def _assert_card_actions(page: Page, username: str, name: str) -> None:
     contact = card.get_by_test_id(f"experts-reach-out-disabled-{username}")
     expect(contact).to_be_disabled()
     expect(contact).to_have_accessible_name(f"Reach out to {name}")
-    expect(card.get_by_role("link")).to_have_count(1)
+    recommendation = card.get_by_test_id(f"experts-recommend-{username}")
+    expect(recommendation).to_have_accessible_name("Recommend")
+    assert (recommendation.get_attribute("href") or "").startswith("mailto:?subject=")
+    expect(card.get_by_role("link")).to_have_count(2)
     explanation = card.get_by_test_id("experts-reach-out-guest-tooltip")
     expect(explanation).to_have_accessible_description(_GUEST_EXPLANATION)
     _assert_readable_text(contact)
     page.keyboard.press("Tab")
     expect(profile).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(recommendation).to_be_focused()
     page.keyboard.press("Tab")
     expect(explanation).to_be_focused()
 

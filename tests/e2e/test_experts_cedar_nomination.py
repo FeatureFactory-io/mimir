@@ -453,7 +453,7 @@ def _return_to_contact(page: Page, origin: str, candidate: str) -> str:
     _go_back(page, f"{origin}{_MARIA_PATH}")
     expect(page.get_by_test_id("user-display")).to_have_text(_ELENA)
     expect(page.get_by_role("heading", name=candidate, exact=True)).to_be_visible()
-    toolbar = page.get_by_role("toolbar", name="Expert contact")
+    toolbar = page.get_by_role("toolbar", name="Expert actions")
     contact = toolbar.get_by_role("link", name="Reach out", exact=True)
     contact.scroll_into_view_if_needed()
     expect(contact).to_be_in_viewport(ratio=1)

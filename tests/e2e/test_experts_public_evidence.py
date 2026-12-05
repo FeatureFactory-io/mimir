@@ -90,14 +90,17 @@ def _assert_profile_permissions(page: Page, username: str | None) -> None:
     :return: None when the expected identity and permission controls are present.
     :raises AssertionError: If the current session or contact access differs.
     """
-    contact = page.get_by_role("toolbar", name="Expert contact")
+    contact = page.get_by_role("toolbar", name="Expert actions")
     if username is None:
         expect(page.get_by_test_id("login-link")).to_be_visible()
         expect(page.get_by_test_id("user-display")).to_have_count(0)
         expect(
             contact.get_by_role("button", name="Reach out to Maria Rodriguez")
         ).to_be_disabled()
-        expect(contact.get_by_role("link")).to_have_count(0)
+        expect(contact.get_by_role("link")).to_have_count(1)
+        expect(
+            contact.get_by_role("link", name="Recommend", exact=True)
+        ).to_be_visible()
     else:
         expect(page.get_by_test_id("user-display")).to_have_text(username)
         expect(

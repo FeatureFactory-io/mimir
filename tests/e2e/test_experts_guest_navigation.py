@@ -24,6 +24,7 @@ from tests.support.experts_guest_assertions import (
     assert_no_private_account_controls,
     assert_public_design_ranking,
 )
+from tests.support.experts_guest_contact import assert_guest_mailto_policy
 
 _DESIGN = ("sreed", "mrodriguez", "pnair", "dortiz", "hkim")
 _DEVELOPMENT = (("mchen", "12,450"), ("jlee", "6,100"))
@@ -170,7 +171,7 @@ def _assert_document(
     for html in (response.text(), page.content()):
         assert_no_private_account_controls(html)
         surface = unescape(html).casefold()
-        assert "mailto:" not in surface
+        assert_guest_mailto_policy(html)
         assert not any(value.casefold() in surface for value in private_values)
     for hook in _PRIVATE_HOOKS:
         expect(page.get_by_test_id(hook)).to_have_count(0)
