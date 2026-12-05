@@ -20,7 +20,7 @@ Add the same **Category** filter used on **Experts** (`FOB-EXPERTS-LIST+FIND-1`)
 | User journey | `docs/features/user_journey.md` § FOB-PLAYBOOKS-LIST+FIND-1 | Card grid; mentions search/filter in prose; **no category pill bar** described | **Y** | Needs category pill row + empty-category copy |
 | Scenarios | `docs/features/act-2-playbooks/playbooks-list-find.feature` LIST+FIND-07 | Category filter as **dropdown** + filter badge `"Category: Design"` | **Y** | Align to Experts **pills**; drop badge wording or redefine as active pill |
 | Guest browse | `docs/features/act-2-playbooks/playbooks-guest-browse.feature` | Guest list has no category control | **Y** | Same pills for guests on released-public set |
-| Mockups | `templates/mockups/**` | No playbooks-list category mockup | **Gap** | Optional; Experts list is the visual reference |
+| Mockups | `templates/mockups/playbooks/list.html` | `/mockups/playbooks/` with Experts pills + card grid | **N** (filled) | ESM-06 design reference; inventory linked |
 | Screen flow | `docs/ux/2_dialogue-maps/screen-flow.drawio` | LIST+FIND entry; no category query note | **Y** | Note `?category=` on playbooks list |
 | IA guidelines | `docs/ux/IA_guidelines.md` | Playbooks = book-card grid (not table). LIST+FIND filters elsewhere use `form-select-sm`. Experts uses **compact category pills** | **Y** | Explicit exception: Playbooks list reuses Experts pill pattern (same as EXPERT-RECOMMEND reconciliation) |
 | Prior plan | `docs/plans/` | No playbooks category-filter plan | **Gap** | BPE-01 after approval |

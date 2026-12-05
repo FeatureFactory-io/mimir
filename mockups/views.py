@@ -1,6 +1,7 @@
 import copy
 import logging
 import re
+from urllib.parse import urlencode
 
 from django.shortcuts import render
 from django.urls import reverse
@@ -18,6 +19,27 @@ MOCK_INDEX_GROUPS = [
             {'label': 'Maria public profile', 'url_name': 'mockup_expert_detail', 'kwargs': {'username': 'mrodriguez'}},
             {'label': 'My contributions', 'url_name': 'mockup_experts_own_profile'},
             {'label': 'Accessibility Audit Playbook', 'url_name': 'mockup_experts_playbook', 'kwargs': {'pk': 6101}},
+        ],
+    },
+    {
+        "title": "Playbooks list (category pills)",
+        "screens": [
+            {"label": "Playbooks — All categories", "url_name": "mockup_playbooks_list"},
+            {
+                "label": "Playbooks — Design",
+                "url_name": "mockup_playbooks_list",
+                "query": {"category": "design"},
+            },
+            {
+                "label": "Playbooks — Empty Investment",
+                "url_name": "mockup_playbooks_list",
+                "query": {"category": "investment"},
+            },
+            {
+                "label": "Playbooks — Guest",
+                "url_name": "mockup_playbooks_list",
+                "query": {"category": "all", "guest": "1"},
+            },
         ],
     },
     {
@@ -91,11 +113,15 @@ def _index_group_with_hrefs(group: dict) -> dict:
     """
     screens = []
     for screen in group["screens"]:
+        href = reverse(screen["url_name"], kwargs=screen.get("kwargs") or {})
+        query = screen.get("query") or {}
+        if query:
+            href = f"{href}?{urlencode(query)}"
         screens.append(
             {
                 "label": screen["label"],
                 "url_name": screen["url_name"],
-                "href": reverse(screen["url_name"], kwargs=screen.get("kwargs") or {}),
+                "href": href,
             }
         )
     return {"title": group["title"], "screens": screens}
