@@ -28,9 +28,10 @@ Feature: FOB-EXPERT-RECOMMEND-1 Recommend a public expert
 
   Scenario: EXPERT-RECOMMEND-03 Choose a category from the compact pills
     When Elena opens "/experts/"
-    Then the first category option is "All categories"
+    Then the first category pill is "All categories" and links to "/experts/?category=all"
     And the "Development" category is current
     When Elena opens "/experts/?category=all"
-    Then the leaderboard shows five ranked cards
+    Then the "All categories" category is current
+    And the leaderboard shows five ranked cards
     When Elena opens "/experts/?category=unrecognized"
     Then the "Development" category is current

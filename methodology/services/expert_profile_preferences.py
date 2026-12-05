@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
@@ -67,32 +68,23 @@ def load_share_email_by_username(usernames: tuple[str, ...]) -> dict[str, bool]:
 
     :param usernames: Distinct public usernames. Example: ("mrodriguez",).
     :return: Username to share flag. Example: {"mrodriguez": True}.
-    :raises ValueError: For empty or invalid usernames.
+    :raises TypeError: A supplied username is not a string.
+    :raises ValidationError: A supplied username is invalid.
     """
-    from django.contrib.auth import get_user_model
-
     if not usernames:
         return {}
     user_model = get_user_model()
     username_field = user_model._meta.get_field("username")
     for username in usernames:
         if not isinstance(username, str):
-            raise ValueError("Each username must be a string.")
+            raise TypeError("Each username must be a string.")
         username_field.clean(username, None)
-    user_ids = dict(
-        user_model.objects.filter(username__in=usernames).values_list(
-            "username", "id"
-        )
-    )
-    profile_flags = dict(
-        ExpertProfile.objects.filter(user_id__in=user_ids.values()).values_list(
-            "user_id", "share_email"
-        )
+    rows = user_model.objects.filter(username__in=usernames).values_list(
+        "username", "expert_profile__share_email"
     )
     return {
-        username: profile_flags.get(user_ids[username], _DEFAULT_SHARE)
-        for username in usernames
-        if username in user_ids
+        username: _DEFAULT_SHARE if share_email is None else share_email
+        for username, share_email in rows
     }
 
 

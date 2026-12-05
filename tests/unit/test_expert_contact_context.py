@@ -12,7 +12,11 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
 from methodology.expert_views import _with_expert_contacts
-from methodology.services.expert_contact_context import build_expert_contact_context
+from methodology.services.expert_contact_context import (
+    _load_targets_with_share_flag,
+    build_expert_contact_context,
+)
+from methodology.services.expert_profile_preferences import save_privacy_preferences
 from methodology.services.experts_service import ExpertsService
 from tests.support.experts_data import CEDAR_PASSWORD, CedarDataset
 
@@ -65,30 +69,81 @@ def test_build_expert_contact_context_with_authenticated_request_returns_exact_m
     assert not hasattr(projection, "contact") and not hasattr(projection, "email")
 
 
-def test_build_expert_contact_context_with_guest_request_does_not_query_email(
-    client: Client, cedar_dataset: CedarDataset
+@pytest.mark.parametrize(
+    ("share_email", "state", "explanation"),
+    [
+        (
+            True,
+            "authentication_required",
+            "You need to be logged in to reach out to the expert",
+        ),
+        (False, "contact_hidden", "Expert chose not to share contact information."),
+    ],
+)
+def test_build_expert_contact_context_with_guest_request_reads_only_sharing_flags(
+    client: Client,
+    cedar_dataset: CedarDataset,
+    share_email: bool,
+    state: str,
+    explanation: str,
 ) -> None:
-    """Prove guest short-circuit before any target-email query.
+    """Prove the guest explanation honors privacy without querying mailboxes.
 
     :param client: Real anonymous client. Example: Bob with guest=0.
     :param cedar_dataset: Fixture with real account rows. Example: Maria.
-    :return: None. Example: zero lookup queries and disabled contact verified.
+    :param share_email: Maria's preference. Example: False.
+    :param state: Expected contact state. Example: contact_hidden.
+    :param explanation: Expected explanation. Example: the hidden-email message.
+    :return: None. Example: disabled contact with no mailbox lookup.
     :raises AssertionError: For a lookup, leaked href or bypassed restriction.
     """
+    save_privacy_preferences(
+        cedar_dataset.users_by_username[_MARIA],
+        show_on_experts=True,
+        share_email=share_email,
+        request_id="cedar-guest-privacy",
+    )
     request = client.get(_MARIA_PATH, {"guest": "0", "authenticated": "1"}).wsgi_request
     assert request.user.is_anonymous
     with CaptureQueriesContext(connection) as queries:
-        contacts = build_expert_contact_context(request, [_MARIA])
+        contacts = build_expert_contact_context(request, [_MARIA, "missing-expert"])
 
-    assert len(queries) == 0
     contact = contacts[_MARIA]
-    assert contact.state == "authentication_required"
+    assert contact.state == state
     assert contact.href is None
-    assert contact.explanation == "You need to be logged in to reach out to the expert"
+    assert contact.explanation == explanation
+    assert contacts["missing-expert"].state == "authentication_required"
+    assert len(queries) == 1
+    assert '"auth_user"."email"' not in queries[0]["sql"]
     with pytest.raises(TypeError):
         contacts[_MARIA] = contact
     with pytest.raises(FrozenInstanceError):
         contact.explanation = ""
+
+
+def test_contact_lookup_with_sharing_off_omits_hidden_mailbox(
+    cedar_dataset: CedarDataset,
+) -> None:
+    """Read one batch and confirm a hidden mailbox never reaches the app.
+
+    :param cedar_dataset: Two experts with real stored mailboxes.
+    :return: None after only the shareable mailbox is returned.
+    :raises AssertionError: The hidden mailbox is read into the app or batching changes.
+    """
+    save_privacy_preferences(
+        cedar_dataset.users_by_username[_MARIA],
+        show_on_experts=True,
+        share_email=False,
+        request_id="cedar-hidden-mailbox",
+    )
+    with CaptureQueriesContext(connection) as queries:
+        records = _load_targets_with_share_flag((_MARIA, "hkim"), tag="cedar-s14")
+
+    assert len(queries) == 1
+    assert records == {
+        _MARIA: (None, False),
+        "hkim": (cedar_dataset.users_by_username["hkim"].email, True),
+    }
 
 
 @pytest.mark.parametrize(

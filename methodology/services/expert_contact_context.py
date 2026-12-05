@@ -14,11 +14,21 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.backends.base import SessionBase
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.http import HttpRequest
-from django.db.models import BooleanField, OuterRef, Subquery, Value
+from django.db.models import (
+    BooleanField,
+    Case,
+    EmailField,
+    F,
+    OuterRef,
+    Subquery,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce
+from django.http import HttpRequest
 
 from methodology.models import ExpertProfile
+from methodology.services.expert_profile_preferences import load_share_email_by_username
 from methodology.services.experts_service import _CORRELATION_ID
 
 logger = logging.getLogger(__name__)
@@ -33,9 +43,7 @@ _EXIT_LOG = f"{_LOG} | exit | available_count=%s disabled_count=%s %s"
 _SIGN_IN_EXPLANATION = "You need to be logged in to reach out to the expert"
 _UNAVAILABLE_EXPLANATION = "Contact information is unavailable"
 _HIDDEN_EXPLANATION = "Expert chose not to share contact information."
-_HIDDEN_LOG = (
-    f"{_LOG} | branch | reason=contact_hidden email_lookup=false unavailable_count=%s %s"
-)
+_HIDDEN_LOG = f"{_LOG} | branch | reason=contact_hidden email_lookup=false unavailable_count=%s %s"
 
 ContactState = Literal[
     "available", "authentication_required", "unavailable", "contact_hidden"
@@ -57,7 +65,7 @@ def build_expert_contact_context(
 ) -> Mapping[str, ExpertContactContext]:
     """Build request-local handoffs for already eligible public experts.
 
-    Validate request and usernames; short-circuit guests before email lookup;
+    Validate request and usernames; guests read only sharing preferences;
     batch-load authenticated targets; validate destinations; return immutable
     mapping and emit the declared body-free log story.
 
@@ -77,28 +85,33 @@ def build_expert_contact_context(
     actor_id = request.user.pk if authenticated else "anonymous"
     logger.info(_ENTRY_LOG, actor_id, len(usernames), tag)
     contacts: dict[str, ExpertContactContext] = {}
+    hidden_count = 0
     if not authenticated:
         logger.info(_GUEST_LOG, tag)
+        share_flags = load_share_email_by_username(usernames)
         for username in usernames:
-            contacts[username] = _guest_contact(username)
+            if share_flags.get(username, True):
+                contacts[username] = _guest_contact(username)
+            else:
+                contacts[username] = _hidden_contact(username)
+                hidden_count += 1
     else:
         records = _load_targets_with_share_flag(usernames, tag=tag)
-        hidden_count = 0
         for username in usernames:
             email, share_email = records.get(username, (None, True))
             if not share_email:
-                contacts[username] = ExpertContactContext(
-                    username, "contact_hidden", None, _HIDDEN_EXPLANATION
-                )
+                contacts[username] = _hidden_contact(username)
                 hidden_count += 1
             else:
                 contacts[username] = _contact_for_email(username, email)
-        if hidden_count:
-            logger.info(_HIDDEN_LOG, hidden_count, tag)
+    if hidden_count:
+        logger.info(_HIDDEN_LOG, hidden_count, tag)
     available_count = sum(contact.state == "available" for contact in contacts.values())
     disabled_count = len(contacts) - available_count
     if authenticated and disabled_count:
-        unavailable = sum(contact.state == "unavailable" for contact in contacts.values())
+        unavailable = sum(
+            contact.state == "unavailable" for contact in contacts.values()
+        )
         if unavailable:
             logger.info(_UNAVAILABLE_LOG, unavailable, tag)
     logger.info(_EXIT_LOG, available_count, disabled_count, tag)
@@ -159,7 +172,7 @@ def _validated_usernames(expert_usernames: Sequence[str]) -> tuple[str, ...]:
 def _load_targets_with_share_flag(
     expert_usernames: tuple[str, ...], *, tag: str
 ) -> Mapping[str, tuple[str | None, bool]]:
-    """Read mailboxes and share-email flags in one query.
+    """Read sharing flags and only shareable mailboxes in one query.
 
     :param expert_usernames: Already eligible names. Example: ("mrodriguez",).
     :param tag: Safe log context. Example: "correlation_id=cedar-s14".
@@ -179,13 +192,15 @@ def _load_targets_with_share_flag(
         get_user_model()
         .objects.filter(username__in=expert_usernames)
         .annotate(
-            share_email=Coalesce(share_flag, Value(True), output_field=BooleanField())
+            share_email=Coalesce(share_flag, Value(True), output_field=BooleanField()),
+            shared_email=Case(
+                When(share_email=True, then=F("email")), output_field=EmailField()
+            ),
         )
-        .values_list("username", "email", "share_email")
+        .values_list("username", "shared_email", "share_email")
     )
     return {
-        username: (email, bool(share_email))
-        for username, email, share_email in rows
+        username: (email, bool(share_email)) for username, email, share_email in rows
     }
 
 
@@ -224,6 +239,15 @@ def _contact_for_email(username: str, email: str | None) -> ExpertContactContext
             username, "unavailable", None, _UNAVAILABLE_EXPLANATION
         )
     return ExpertContactContext(username, "available", href, "")
+
+
+def _hidden_contact(username: str) -> ExpertContactContext:
+    """Explain the expert's choice without a contact destination.
+
+    :param username: Eligible public expert. Example: mrodriguez.
+    :return: Disabled Reach out action with its privacy explanation.
+    """
+    return ExpertContactContext(username, "contact_hidden", None, _HIDDEN_EXPLANATION)
 
 
 def _guest_contact(username: str) -> ExpertContactContext:

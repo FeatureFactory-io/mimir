@@ -14,8 +14,8 @@ from rest_framework.test import APIClient
 
 from methodology.models import EventChannel, KarmaAward
 from methodology.services.expert_profile_preferences import save_privacy_preferences
+from tests.support.experts_category_html import category_anchors
 from tests.support.experts_html import (
-    _parse_root,
     _walk_elements,
     element_text,
     find_by_test_id,
@@ -85,7 +85,10 @@ def karma_total_remains(context: Context, total: str) -> None:
     :return: None. Example: None.
     :raises AssertionError: If the displayed total differs.
     """
-    assert element_text(find_by_test_id(context.response.content, "profile-karma-total")) == total
+    assert (
+        element_text(find_by_test_id(context.response.content, "profile-karma-total"))
+        == total
+    )
 
 
 @given('she turns off "{label}"')
@@ -118,7 +121,9 @@ def later_award_increases_total(context: Context) -> None:
     :raises AssertionError: If the displayed total does not increase.
     """
     maria = context.cedar_dataset.users_by_username[_MARIA]
-    before = element_text(find_by_test_id(context.response.content, "profile-karma-total"))
+    before = element_text(
+        find_by_test_id(context.response.content, "profile-karma-total")
+    )
     KarmaAward.objects.create(
         recipient=maria,
         event_identity="at-privacy-later-award",
@@ -129,7 +134,9 @@ def later_award_increases_total(context: Context) -> None:
         occurred_at=timezone.now(),
     )
     context.response = context.client.get(reverse("profile"))
-    after = element_text(find_by_test_id(context.response.content, "profile-karma-total"))
+    after = element_text(
+        find_by_test_id(context.response.content, "profile-karma-total")
+    )
     assert before == "8,200", before
     assert after == "8,205", after
 
@@ -197,9 +204,9 @@ def response_is_generic_404(context: Context) -> None:
     :raises AssertionError: If status or the unavailable heading differs.
     """
     assert context.response.status_code == 404
-    assert element_text(find_by_test_id(context.response.content, "expert-unavailable")) == (
-        "Expert unavailable"
-    )
+    assert element_text(
+        find_by_test_id(context.response.content, "expert-unavailable")
+    ) == ("Expert unavailable")
 
 
 @then('card "{card_id}" is present')
@@ -370,36 +377,20 @@ def recommend_has_empty_to(context: Context) -> None:
     assert urlparse(href).path in ("", None)
 
 
-@then('the category select is labeled "{label}"')
-def category_select_label(context: Context, label: str) -> None:
-    """Assert the compact category control's label.
-
-    :param context: Experts list response. Example: /experts/.
-    :param label: Visible label. Example: "Category".
-    :return: None. Example: None.
-    :raises AssertionError: If the label differs.
-    """
-    labels = [
-        element_text(node)
-        for node in _walk_elements(_parse_root(context.response.content))
-        if node.name == "label"
-        and dict(node.attributes).get("for") == "experts-category-select"
-    ]
-    assert labels == [label], labels
-
-
-@then('the first category option is "{label}"')
-def first_category_option(context: Context, label: str) -> None:
-    """Assert the first select option.
+@then('the first category pill is "{label}" and links to "{href}"')
+def first_category_pill(context: Context, label: str, href: str) -> None:
+    """Assert the first category navigation link's text and destination.
 
     :param context: Experts list response. Example: default Development page.
-    :param label: Option text. Example: "All categories".
-    :return: None. Example: None.
-    :raises AssertionError: If the first option differs.
+    :param label: Pill text. Example: "All categories".
+    :param href: Pill destination. Example: "/experts/?category=all".
+    :return: None after verifying the link.
+    :raises AssertionError: If the first link text or destination differs.
     """
-    select = find_by_test_id(context.response.content, "experts-category-select")
-    options = [node for node in _walk_elements(select) if node.name == "option"]
-    assert options and element_text(options[0]) == label
+    first = category_anchors(context.response.content.decode(context.response.charset))[
+        0
+    ]
+    assert (first.label, first.href) == (label, href), first
 
 
 @then("the leaderboard shows five ranked cards")
@@ -465,9 +456,7 @@ def elena_calls_get_expert(context: Context, username: str) -> None:
     :return: None. Example: None.
     """
     context.karma_before = KarmaAward.objects.count()
-    response = _api(context).get(
-        reverse("api-expert-detail", kwargs={"pk": username})
-    )
+    response = _api(context).get(reverse("api-expert-detail", kwargs={"pk": username}))
     context.expert_tool_response = response
 
 

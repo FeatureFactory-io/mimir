@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from html import unescape
 from urllib.parse import unquote
 
@@ -10,6 +9,7 @@ from django.http import HttpResponse
 from django.test.html import Element
 from django.urls import reverse
 
+from tests.support.experts_guest_mailto import assert_guest_mailto_policy
 from tests.support.experts_html import (
     _parse_root,
     _walk_elements,
@@ -21,18 +21,6 @@ GUEST_CONTACT_EXPLANATION = "You need to be logged in to reach out to the expert
 _GUEST_WRAPPER = "experts-reach-out-guest-tooltip"
 _DISABLED_BUTTON_PREFIX = "experts-reach-out-disabled-"
 _INACTIVE_ATTRIBUTES = frozenset({"hidden", "inert"})
-_MAILTO_WITH_RECIPIENT = re.compile(r"mailto:[^?\"'\s]+@", re.IGNORECASE)
-
-
-def assert_guest_mailto_policy(document: str) -> None:
-    """Allow Recommend mailto links while forbidding Reach out recipient addresses.
-
-    :param document: Decoded HTML. Example: guest Experts list response.
-    :return: None when only empty-To mailto links appear.
-    :raises AssertionError: If a mailto includes a recipient mailbox.
-    """
-    if _MAILTO_WITH_RECIPIENT.search(document):
-        raise AssertionError("Guest HTML contains a Reach out mail destination")
 
 
 def assert_guest_contact_markup(
