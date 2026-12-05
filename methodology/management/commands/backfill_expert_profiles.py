@@ -14,8 +14,10 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection, transaction
+from django.utils import timezone
 
 from methodology.models import (
+    EventChannel,
     ExpertProfile,
     KarmaAward,
     Playbook,
@@ -23,6 +25,7 @@ from methodology.models import (
     ProcessImprovementProposal,
     VersionSource,
 )
+from methodology.models.karma_award import CATEGORY_SLUGS
 from methodology.services.contribution_summary_boundary import _CORRELATION_ID
 from methodology.services.contribution_summary_factory import (
     build_contribution_summary_service,
@@ -31,6 +34,7 @@ from methodology.services.contribution_summary_factory import (
 from methodology.services.contribution_summary_service import ContributionSummaryService
 from methodology.services.karma_service import (
     AWARD_CORRELATION_ID,
+    FIRST_RELEASE_POINTS,
     FIRST_RELEASE_VERSION,
     AwardSpec,
     KarmaService,
@@ -300,7 +304,11 @@ def _plan_user(user, *, tables_ready: bool) -> _BackfillPlan:
 
 
 def _release_specs(user) -> tuple[AwardSpec, ...]:
-    """Build first-release specs the live receipt rules already accept.
+    """Build first-release specs from live receipts, then retrospective gaps.
+
+    Live v1.0 RELEASE receipts win when eligible. Released books that never
+    received a first-release award get one retrospective award snapshotting
+    the playbook's current category.
 
     :param user: Playbook author. Example: nora.
     :return: Eligible 5000-point specs. Example: (product_release_spec,).
@@ -312,10 +320,137 @@ def _release_specs(user) -> tuple[AwardSpec, ...]:
         source=VersionSource.RELEASE,
         is_major=True,
     ).select_related("playbook")
-    return tuple(
+    receipt_specs = tuple(
         spec
         for receipt in receipts
         if (spec := _eligible_release_spec(user, receipt)) is not None
+    )
+    covered = {
+        spec.playbook_id_snapshot
+        for spec in receipt_specs
+        if spec.playbook_id_snapshot is not None
+    }
+    retrospective = _retrospective_release_specs(user, covered_playbook_ids=covered)
+    return receipt_specs + retrospective
+
+
+def _retrospective_release_specs(
+    user, *, covered_playbook_ids: set[int]
+) -> tuple[AwardSpec, ...]:
+    """Award released books that lack a first-release row or receipt plan.
+
+    Snapshot the playbook's current category. Skip unrecognized categories and
+    books already planned from a live receipt. Idempotent via first_release
+    event identity and the unique playbook release constraint.
+
+    :param user: Author being replayed. Example: nora.
+    :param covered_playbook_ids: Playbook IDs already planned from receipts.
+        Example: {6302}.
+    :return: Retrospective 5000-point specs. Example: (design_release_spec,).
+    """
+    released = Playbook.objects.filter(author_id=user.pk, status="released").order_by(
+        "pk"
+    )
+    awarded_ids = set(
+        KarmaAward.objects.filter(
+            recipient_id=user.pk,
+            source_kind=KarmaAward.SourceKind.RELEASE,
+            playbook_id_snapshot__isnull=False,
+        ).values_list("playbook_id_snapshot", flat=True)
+    )
+    receipt_owned_ids = set(
+        PlaybookVersion.objects.filter(
+            playbook__author_id=user.pk,
+            playbook__status="released",
+            version_number=FIRST_RELEASE_VERSION,
+            source=VersionSource.RELEASE,
+            is_major=True,
+        ).values_list("playbook_id", flat=True)
+    )
+    specs: list[AwardSpec] = []
+    for playbook in released:
+        if playbook.pk in covered_playbook_ids:
+            continue
+        if playbook.pk in receipt_owned_ids:
+            _log_release_skip(user.pk, playbook.pk, "receipt_ineligible_no_fallback")
+            continue
+        if playbook.pk in awarded_ids:
+            existing = _existing_release_specification(user.pk, playbook.pk)
+            if existing is not None:
+                specs.append(existing)
+            continue
+        if playbook.category not in CATEGORY_SLUGS:
+            _log_release_skip(user.pk, playbook.pk, "unrecognized_category")
+            continue
+        specs.append(_retrospective_release_specification(playbook))
+        logger.info(
+            "%s | branch | user_id=%s playbook_id=%s reason=retrospective_current_category "
+            "category=%s",
+            _COMMAND,
+            user.pk,
+            playbook.pk,
+            playbook.category,
+        )
+    return tuple(specs)
+
+
+def _existing_release_specification(
+    user_id: int, playbook_id: int
+) -> AwardSpec | None:
+    """Rebuild a stored first-release award for idempotent dry-run accounting.
+
+    :param user_id: Recipient ID. Example: 42.
+    :param playbook_id: Playbook snapshot ID. Example: 50.
+    :return: Matching AwardSpec, or None if the row is missing. Example: release spec.
+    """
+    row = KarmaAward.objects.filter(
+        recipient_id=user_id,
+        source_kind=KarmaAward.SourceKind.RELEASE,
+        playbook_id_snapshot=playbook_id,
+    ).first()
+    if row is None:
+        return None
+    return AwardSpec(
+        recipient_id=row.recipient_id,
+        source_kind="release",
+        points=row.points,
+        category=row.category,
+        event_identity=row.event_identity,
+        playbook_id_snapshot=row.playbook_id_snapshot,
+        change_id_snapshot=row.change_id_snapshot,
+        occurred_at=row.occurred_at,
+        event_channel=row.event_channel,
+        entity_type_snapshot=row.entity_type_snapshot,
+        entity_id_snapshot=row.entity_id_snapshot,
+    )
+
+
+def _retrospective_release_specification(playbook: Playbook) -> AwardSpec:
+    """Build a first-release award from the playbook's current category.
+
+    :param playbook: Released playbook with a recognized category. Example: pk=50.
+    :return: Immutable 5000-point release award. Example: data_science release.
+    """
+    occurred_at = (
+        PlaybookVersion.objects.filter(playbook_id=playbook.pk)
+        .order_by("created_at")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    if occurred_at is None:
+        occurred_at = playbook.created_at if playbook.created_at else timezone.now()
+    return AwardSpec(
+        recipient_id=playbook.author_id,
+        source_kind="release",
+        points=FIRST_RELEASE_POINTS,
+        category=playbook.category,
+        event_identity=KarmaService.first_release_identity(playbook.pk),
+        playbook_id_snapshot=playbook.pk,
+        change_id_snapshot=None,
+        occurred_at=occurred_at,
+        event_channel=EventChannel.RELEASE,
+        entity_type_snapshot=None,
+        entity_id_snapshot=None,
     )
 
 

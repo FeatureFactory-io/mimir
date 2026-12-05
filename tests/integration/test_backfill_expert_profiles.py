@@ -250,6 +250,47 @@ def test_backfill_expert_profiles_apply_skips_blank_category_release() -> None:
     assert playbook.category == "product"
 
 
+def test_backfill_retrospective_release_uses_current_category_without_v1_receipt() -> None:
+    """Released books without a v1.0 receipt get one award from current category.
+
+    :return: None. Example: None.
+    :raises AssertionError: If the award category, points, or replay count differs.
+    """
+    author = _author("backfill_retro")
+    playbook = Playbook.objects.create(
+        name="Legacy high version",
+        description="Released before Experts ledger receipts existed.",
+        category="data_science",
+        visibility="public",
+        status="released",
+        version=Decimal("30.8"),
+        author=author,
+    )
+    PlaybookVersion.objects.create(
+        playbook=playbook,
+        version_number=Decimal("30.8"),
+        snapshot_data={"note": "bump only"},
+        change_summary="Historical bump",
+        is_major=True,
+        source=VersionSource.AUTHOR,
+        created_by=author,
+    )
+
+    output = _run(usernames=author.username, apply=True)
+    second = _run(usernames=author.username, apply=True)
+
+    assert "points_to_create=5000" in output
+    assert "points_to_create=0 points_present=5000" in second
+    award = KarmaAward.objects.get(recipient=author)
+    assert award.event_identity == f"first_release:{playbook.pk}"
+    assert award.points == 5000
+    assert award.source_kind == KarmaAward.SourceKind.RELEASE
+    assert award.category == "data_science"
+    assert award.playbook_id_snapshot == playbook.pk
+    assert ExpertProfile.objects.filter(user=author).count() == 1
+    assert KarmaAward.objects.filter(recipient=author).count() == 1
+
+
 def test_backfill_expert_profiles_apply_awards_accepted_add_and_alter() -> None:
     """Accepted ADD Activity is 500 and accepted ALTER is 100, once each.
 
@@ -265,10 +306,14 @@ def test_backfill_expert_profiles_apply_awards_accepted_add_and_alter() -> None:
         award.event_identity: award
         for award in KarmaAward.objects.filter(recipient=author)
     }
+    playbook_id = add.pip.playbook_id
     assert set(awards) == {
+        f"first_release:{playbook_id}",
         f"accepted_change:{add.pk}",
         f"accepted_change:{alter.pk}",
     }
+    assert awards[f"first_release:{playbook_id}"].points == 5000
+    assert awards[f"first_release:{playbook_id}"].category == "design"
     assert (awards[f"accepted_change:{add.pk}"].source_kind, awards[f"accepted_change:{add.pk}"].points) == (
         KarmaAward.SourceKind.MAJOR,
         500,
@@ -369,10 +414,17 @@ def test_backfill_updates_karma_and_profile_for_existing_contributions() -> None
     with override_settings(CONTRIBUTION_SUMMARY_LLM=llm, GALDR_USE_ANTHROPIC=False):
         output = _run(usernames=author.username, apply=True, summaries=True)
 
-    assert "points_to_create=5600" in output
-    assert _karma(author.pk) == 5600
+    # Workshop starter (v1.0 receipt) + accepted-changes book (retrospective) + PIP awards.
+    assert "points_to_create=10600" in output
+    assert _karma(author.pk) == 10600
     assert KarmaAward.objects.filter(
         recipient=author, event_identity=f"first_release:{playbook.pk}", points=5000
+    ).exists()
+    assert KarmaAward.objects.filter(
+        recipient=author,
+        event_identity=f"first_release:{add.pip.playbook_id}",
+        points=5000,
+        category="design",
     ).exists()
     assert KarmaAward.objects.filter(
         recipient=author, event_identity=f"accepted_change:{add.pk}", points=500
