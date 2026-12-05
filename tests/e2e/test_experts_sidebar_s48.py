@@ -207,12 +207,12 @@ def _assert_destination(page: Page) -> None:
     expect(page.get_by_role("heading", name="Experts", exact=True)).to_be_visible()
     expect(page.get_by_test_id("experts-leaderboard")).to_be_visible()
     _assert_current(
-        page.get_by_test_id("experts-category-tabs"), "experts-category-development"
+        page.get_by_test_id("experts-category-tabs"), "experts-category-all"
     )
     cards = page.get_by_test_id("experts-leaderboard").get_by_role("article")
-    expect(cards).to_have_count(2)
-    expect(cards.nth(0).get_by_role("heading", name="Mike Chen")).to_be_visible()
-    expect(cards.nth(1).get_by_role("heading", name="Jordan Lee")).to_be_visible()
+    expect(cards).to_have_count(5)
+    expect(cards.nth(0).get_by_role("heading", name="Sofia Reed")).to_be_visible()
+    expect(cards.nth(1).get_by_role("heading", name="Mike Chen")).to_be_visible()
     assert "/mockups/" not in page.url
     _assert_bounds(page, page.get_by_role("heading", name="Experts", exact=True))
     assert page.evaluate(

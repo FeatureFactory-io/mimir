@@ -980,5 +980,24 @@ body.hg-landing main.hg-main {
 .karma-radar-label[data-place="bottom"] { grid-area: south; text-align: center; }
 .karma-radar-label[data-place="left"] { grid-area: west; justify-self: stretch; width: 100%; min-width: 0; text-align: right; }
 .karma-radar-label[data-place="right"] { grid-area: east; justify-self: stretch; width: 100%; min-width: 0; text-align: left; }
+.karma-radar-plot[data-many-labels="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 2fr) minmax(0, 1fr);
+  grid-template-rows: auto repeat(var(--radar-rows), minmax(2.3rem, 1fr)) auto;
+  grid-template-areas: none;
+  column-gap: 0.25rem;
+}
+.karma-radar-plot[data-many-labels="true"] .karma-radar-svg {
+  grid-area: auto;
+  grid-column: 2;
+  grid-row: 2 / span var(--radar-rows);
+}
+.karma-radar-plot[data-many-labels="true"] .karma-radar-label {
+  grid-area: auto;
+  width: 100%;
+}
+.karma-radar-plot[data-many-labels="true"] .karma-radar-label[data-place="top"],
+.karma-radar-plot[data-many-labels="true"] .karma-radar-label[data-place="bottom"] { grid-column: 2; }
+.karma-radar-plot[data-many-labels="true"] .karma-radar-label[data-place="left"] { grid-column: 1; }
+.karma-radar-plot[data-many-labels="true"] .karma-radar-label[data-place="right"] { grid-column: 3; }
 .karma-radar-name { display: block; max-width: 100%; font-size: 0.6875rem; font-weight: 500; color: var(--hg-ink-muted); overflow-wrap: anywhere; }
 .karma-radar-value { display: block; font-size: 0.8125rem; font-weight: 650; color: var(--hg-primary); }

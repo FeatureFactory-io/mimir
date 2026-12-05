@@ -43,13 +43,13 @@ def test_experts_navigation_with_sidebar_click_opens_default_page(
     expect(realm_navbar.get_by_test_id("user-display")).to_have_text(elena.username)
     expect(experts).to_have_attribute("aria-current", "page")
     expect(experts).to_have_class(re.compile(r"\bactive\b"))
-    development = page.get_by_test_id("experts-category-development")
-    expect(development).to_have_text("Development")
-    expect(development).to_have_attribute("aria-current", "page")
+    all_categories = page.get_by_test_id("experts-category-all")
+    expect(all_categories).to_have_text("All categories")
+    expect(all_categories).to_have_attribute("aria-current", "page")
 
     cards = page.get_by_test_id("experts-leaderboard").get_by_role("article")
-    expect(cards).to_have_count(2)
-    for position, name in enumerate(("Mike Chen", "Jordan Lee")):
+    expect(cards).to_have_count(5)
+    for position, name in enumerate(("Sofia Reed", "Mike Chen", "Maria Rodriguez", "Priya Nair", "Daniel Ortiz")):
         card = cards.nth(position)
         expect(card.get_by_role("heading", name=name, exact=True)).to_be_visible()
         expect(card.get_by_test_id("expert-card-rank")).to_have_text(str(position + 1))

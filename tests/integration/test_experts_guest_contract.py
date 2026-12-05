@@ -76,8 +76,8 @@ def test_experts_list_with_anonymous_design_request_matches_public_ranking(
     assert _account_counts() == initial_counts
     _assert_guest_listing(design, "design", private_values)
     default = client.get(list_url)
-    _assert_guest_listing(default, "development", private_values)
-    assert _context_ranking(default) == _DEVELOPMENT_RANKING
+    _assert_guest_listing(default, "all", private_values)
+    assert _context_ranking(default) == (("sreed", 15400), ("mchen", 12450), ("mrodriguez", 8200), ("pnair", 7600), ("dortiz", 6900))
     other = client.get(list_url, {"category": "other"})
     _assert_guest_listing(other, "other", private_values)
     assert_no_expert_cards(other)
@@ -164,7 +164,7 @@ def _assert_guest_listing(
         )
         assert (
             element_text(find_by_test_id(str(card), "expert-card-category"))
-            == category.title()
+            == row["primary_category"]
         )
         profile_link = find_by_test_id(str(card), f"experts-view-profile-{username}")
         assert profile_link.name == "a" and element_text(profile_link) == "View profile"

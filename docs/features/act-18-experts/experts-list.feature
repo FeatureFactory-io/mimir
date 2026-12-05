@@ -12,7 +12,7 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
     Then the URL is "/experts/"
     And the page title is "Experts"
     And the subtitle is "Top contributors by playbook category"
-    And the "Development" category is current
+    And the "All categories" category is current
 
   Scenario: EXPERTS-LIST-02 Preserve category selection in the URL
     When Elena selects the "Design" playbook category
@@ -36,7 +36,7 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
     And zero-Karma contributor "nberg" is absent
     When Elena selects Development
     Then Mike Chen 12450 precedes Jordan Lee 6100
-    And Maria is absent because her primary playbook category is Design
+    And Maria appears because she has Development karma despite her Design primary category
 
   Scenario: EXPERTS-LIST-04 Show readable contribution signals and actions
     When Elena opens "/experts/?category=design"
@@ -86,5 +86,5 @@ Feature: FOB-EXPERTS-LIST+FIND-1 Discover contributors by playbook category
 
   Scenario: EXPERTS-LIST-09 Recover an unknown category
     When Elena opens "/experts/?category=unrecognized"
-    Then Development is the current category
-    And no server error or unrelated category data is shown
+    Then All categories is the current category
+    And the All categories leaderboard is shown without a server error

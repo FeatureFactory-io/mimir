@@ -106,7 +106,7 @@ def test_sidebar_with_experts_destination_marks_only_experts_current(
 
     assert (
         selected_category_test_id(response.content.decode())
-        == "experts-category-development"
+        == "experts-category-all"
     )
     assert _protected_state() == before and callbacks == []
 

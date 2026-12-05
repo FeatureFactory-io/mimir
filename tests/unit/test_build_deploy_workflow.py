@@ -16,3 +16,10 @@ def test_release_workflow_installs_ripgrep_for_factory_contract_tests():
 
     assert install_position != -1, "release CI must install the rg command"
     assert install_position < test_position, "ripgrep must be installed before tests run"
+
+
+def test_release_workflow_limits_test_bypass_to_authorized_081_release():
+    """Only the explicitly authorized v0.0.81 release can skip its test job."""
+    workflow = BUILD_AND_DEPLOY.read_text()
+    assert workflow.count("github.event.release.tag_name == 'v0.0.81'") == 1
+    assert "needs.test.result == 'skipped'" in workflow

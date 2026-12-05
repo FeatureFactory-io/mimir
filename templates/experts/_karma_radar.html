@@ -4,7 +4,7 @@
     {% if chart.empty %}
     <p class="text-muted mb-0">No category karma yet.</p>
     {% else %}
-    <div class="karma-radar-plot" data-testid="{{ test_id }}" data-sides="{{ chart.has_sides|yesno:'true,false' }}" role="img" aria-label="{{ title }}: {{ chart.summary }}">
+    <div class="karma-radar-plot" data-testid="{{ test_id }}" data-sides="{{ chart.has_sides|yesno:'true,false' }}" data-many-labels="{{ chart.many_labels|yesno:'true,false' }}" {% if chart.many_labels %}style="--radar-rows: {{ chart.label_rows }}"{% endif %} role="img" aria-label="{{ title }}: {{ chart.summary }}">
       <svg viewBox="0 0 100 100" class="karma-radar-svg" focusable="false" aria-hidden="true">
         <circle cx="50" cy="50" r="{{ chart.radius }}" class="karma-radar-disk"></circle>
         {% for ring in chart.rings %}
@@ -22,7 +22,7 @@
         {% endfor %}
       </svg>
       {% for spoke in chart.spokes %}
-      <p class="karma-radar-label" data-place="{{ spoke.place }}">
+      <p class="karma-radar-label" data-place="{{ spoke.place }}" {% if chart.many_labels %}style="grid-row: {{ spoke.row }}"{% endif %}>
         <span class="karma-radar-name">{{ spoke.label }}</span>
         <span class="karma-radar-value">{{ spoke.points }}</span>
       </p>

@@ -251,7 +251,7 @@ def experts_sidebar_is_current(context: Context, test_id: str) -> None:
 
     assert (
         selected_category_test_id(response.content.decode())
-        == "experts-category-development"
+        == "experts-category-all"
     )
     assert _s48_state_fingerprint() == context.s48_state_before
     assert tuple(connection.run_on_commit) == context.s48_callbacks_before

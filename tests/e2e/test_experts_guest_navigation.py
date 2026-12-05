@@ -27,7 +27,7 @@ from tests.support.experts_guest_assertions import (
 from tests.support.experts_guest_contact import assert_guest_mailto_policy
 
 _DESIGN = ("sreed", "mrodriguez", "pnair", "dortiz", "hkim")
-_DEVELOPMENT = (("mchen", "12,450"), ("jlee", "6,100"))
+_ALL = (("sreed", "15,400"), ("mchen", "12,450"), ("mrodriguez", "8,200"), ("pnair", "7,600"), ("dortiz", "6,900"))
 _PRIVATE_HOOKS = (
     "user-display",
     "nav-view-profile",
@@ -94,7 +94,7 @@ def _navigate_from_home(
     _open_sidebar(page, viewport)
     _assert_sidebar(page, current=True)
     _close_sidebar(page, viewport)
-    _assert_development(page)
+    _assert_all(page)
     _assert_banner(page)
 
 
@@ -258,19 +258,19 @@ def _assert_sidebar(page: Page, current: bool) -> None:
         expect(expert).not_to_have_attribute("aria-current", "page")
 
 
-def _assert_development(page: Page) -> None:
-    """Require the actual default category and its two independent ranked users.
+def _assert_all(page: Page) -> None:
+    """Require the actual default category and its five ranked users.
 
     :param page: Real Experts landing page. Example: /experts/ without query.
-    :return: None. Example: Mike12450 then Jordan6100 remain default.
+    :return: None. Example: Sofia15400 then Mike12450 lead the default.
     :raises AssertionError: Default category or live score/rank is wrong.
     """
-    expect(page.get_by_test_id("experts-category-development")).to_have_attribute(
+    expect(page.get_by_test_id("experts-category-all")).to_have_attribute(
         "aria-current", "page"
     )
     cards = page.get_by_test_id("experts-leaderboard").get_by_role("article")
-    expect(cards).to_have_count(len(_DEVELOPMENT))
-    for index, (username, score) in enumerate(_DEVELOPMENT):
+    expect(cards).to_have_count(len(_ALL))
+    for index, (username, score) in enumerate(_ALL):
         expect(cards.nth(index)).to_have_attribute(
             "data-testid", f"experts-card-{username}"
         )

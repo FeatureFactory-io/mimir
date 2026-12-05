@@ -15,9 +15,12 @@ pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 _CATEGORY_PATH = "/experts/?category="
 _CATEGORIES = (("all", "All categories"), *Playbook.CATEGORY_CHOICES)
 _DEVELOPMENT_RANKING = (
+    ("sreed", "Sofia Reed", "15,400"),
     ("mchen", "Mike Chen", "12,450"),
+    ("mrodriguez", "Maria Rodriguez", "8,200"),
     ("jlee", "Jordan Lee", "6,100"),
 )
+_ALL_RANKING = (("sreed", "Sofia Reed", "15,400"), ("mchen", "Mike Chen", "12,450"), ("mrodriguez", "Maria Rodriguez", "8,200"), ("pnair", "Priya Nair", "7,600"), ("dortiz", "Daniel Ortiz", "6,900"))
 _GUEST_EXPLANATION = "You need to be logged in to reach out to the expert"
 _LAYOUT_TOLERANCE_PX = 1
 
@@ -60,9 +63,9 @@ def test_experts_list_with_unknown_category_survives_browser_refresh(
 
     unknown_url = f"{live_server_url}{_CATEGORY_PATH}unrecognized"
     _assert_get(page, page.goto(unknown_url), unknown_url)
-    _assert_development(page)
+    _assert_all(page)
     _assert_get(page, page.reload(), unknown_url)
-    _assert_development(page)
+    _assert_all(page)
     _assert_reachable_layout(page)
 
     _visit_category(page, live_server_url, "Design")
@@ -133,8 +136,21 @@ def _assert_development(page: Page) -> None:
         expect(card.get_by_test_id("expert-card-rank")).to_have_text(str(index + 1))
         expect(card.get_by_test_id("expert-card-name")).to_have_text(name)
         expect(card.get_by_test_id("expert-card-karma")).to_have_text(total)
-        expect(card.get_by_test_id("expert-card-category")).to_have_text("Development")
-    expect(leaderboard.get_by_test_id("experts-card-mrodriguez")).to_have_count(0)
+        expected_category = "Development" if username in {"mchen", "jlee"} else "Design"
+        expect(card.get_by_test_id("expert-card-category")).to_have_text(expected_category)
+    expect(leaderboard.get_by_test_id("experts-card-mrodriguez")).to_have_count(1)
+
+
+def _assert_all(page: Page) -> None:
+    """Verify fallback selection and the exact cross-category ranking."""
+    _assert_category_links(page, "All categories")
+    cards = page.get_by_test_id("experts-leaderboard").get_by_role("article")
+    expect(cards).to_have_count(len(_ALL_RANKING))
+    for index, (username, name, total) in enumerate(_ALL_RANKING):
+        card = cards.nth(index)
+        expect(card).to_have_attribute("data-testid", f"experts-card-{username}")
+        expect(card.get_by_test_id("expert-card-name")).to_have_text(name)
+        expect(card.get_by_test_id("expert-card-karma")).to_have_text(total)
 
 
 def _visit_category(page: Page, live_server_url: str, label: str) -> None:
@@ -175,7 +191,7 @@ def _assert_reachable_layout(page: Page) -> None:
         expect(link).to_be_focused()
         _assert_readable_text(link)
         link.click(trial=True)
-    for username, name, _ in _DEVELOPMENT_RANKING:
+    for username, name, _ in _ALL_RANKING:
         _assert_card_actions(page, username, name)
 
 

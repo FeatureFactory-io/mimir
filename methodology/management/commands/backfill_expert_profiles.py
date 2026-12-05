@@ -495,7 +495,7 @@ def _log_release_skip(user_id: int, playbook_id: int, reason: str) -> None:
 
 
 def _accepted_specs(user) -> tuple[AwardSpec, ...]:
-    """Build accepted-change specs with the live publication rules.
+    """Build accepted-change specs from current and legacy publications.
 
     :param user: PIP creator. Example: nora.
     :return: Major and minor specs. Example: (add_activity_spec, alter_spec).
@@ -516,20 +516,18 @@ def _accepted_specs_for_pip(
 
     :param user_id: Submitter ID. Example: 42.
     :param pip: Accepted proposal. Example: PIP 81.
-    :return: Specs the live award path would persist. Example: ().
+    :return: Specs the backfill would persist. Example: ().
+    :raises CommandError: If existing awards conflict with the publication.
     """
     trace = f"user_id={user_id} pip_id={pip.pk}"
     try:
         with transaction.atomic():
-            return KarmaService._accepted_change_specs(pip, trace=trace)
-    except ValidationError:
-        logger.info(
-            "%s | branch | user_id=%s pip_id=%s reason=accepted_change_conflict",
-            _COMMAND,
-            user_id,
-            pip.pk,
-        )
-        return ()
+            pip = KarmaService._load_awardable_accepted_pip(pip)
+            return KarmaService._accepted_change_specs(pip, trace=trace, backfill=True)
+    except ValidationError as error:
+        raise CommandError(
+            f"Conflicting accepted-change awards for PIP {pip.pk}."
+        ) from error
 
 
 def _split_points(
@@ -596,9 +594,10 @@ def _apply_plan(
         len(plan.specs),
         correlation_id,
     )
-    if plan.specs:
-        KarmaService.persist_awards(plan.specs, correlation_id=correlation_id)
-    _ensure_profile(plan.user_id)
+    with transaction.atomic():
+        if plan.specs:
+            KarmaService.persist_awards(plan.specs, correlation_id=correlation_id)
+        _ensure_profile(plan.user_id)
     if summaries and service is not None:
         _write_summary(service, plan.user_id, correlation_id)
 

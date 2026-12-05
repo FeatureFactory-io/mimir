@@ -34,6 +34,7 @@ _DEVELOPMENT = (
     ("mchen", "Mike Chen", "12,450"),
     ("jlee", "Jordan Lee", "6,100"),
 )
+_ALL = (("sreed", "Sofia Reed", "15,400"), ("mchen", "Mike Chen", "12,450"), ("mrodriguez", "Maria Rodriguez", "8,200"), ("pnair", "Priya Nair", "7,600"), ("dortiz", "Daniel Ortiz", "6,900"))
 _EXPLANATION = "You need to be logged in to reach out to the expert"
 _EVIDENCE_TITLE = "Accessibility Audit Playbook"
 _EVIDENCE_PK = 6101
@@ -71,7 +72,7 @@ def test_experts_list_with_guest_browser_shows_public_cards_and_auth_actions(
     requests: list[str] = []
     page.on("request", lambda request: _record_guest_request(request, requests))
     _open_guest_page(page, directory_url, private_values)
-    _assert_guest_ranking(page, "development", _DEVELOPMENT)
+    _assert_guest_ranking(page, "all", _ALL)
     _open_guest_page(page, design_url, private_values)
     assert _assert_guest_ranking(page, "design", _DESIGN) == elena_ranking
     _assert_auth_actions(page)
@@ -207,9 +208,8 @@ def _assert_guest_ranking(page: Page, category: str, expected: Ranking) -> Ranki
     ranking = _read_ranking(page, expected)
     for username, name, _ in expected:
         card = page.get_by_test_id(f"experts-card-{username}")
-        expect(card.get_by_test_id("expert-card-category")).to_have_text(
-            category.title()
-        )
+        if category != "all":
+            expect(card.get_by_test_id("expert-card-category")).to_have_text(category.title())
         profile = card.get_by_test_id(f"experts-view-profile-{username}")
         expect(profile).to_have_role("link")
         expect(profile).to_have_accessible_name("View profile")

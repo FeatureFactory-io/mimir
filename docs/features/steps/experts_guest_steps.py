@@ -19,7 +19,7 @@ from tests.support.experts_guest_assertions import (
 from tests.support.experts_guest_contact import GUEST_CONTACT_EXPLANATION
 from tests.support.experts_html import _walk_elements, element_text, find_by_test_id
 
-_DEVELOPMENT_RANKING = (("mchen", 12450), ("jlee", 6100))
+_ALL_RANKING = (("sreed", 15400), ("mchen", 12450), ("mrodriguez", 8200), ("pnair", 7600), ("dortiz", 6900))
 
 
 @given("Bob is an anonymous visitor")
@@ -40,7 +40,7 @@ def same_design_contributors(context: Context) -> None:
     """Compare the guest and Elena rankings against the fixed Cedar order.
 
     :param context: AT Context. Example: context.response.status_code == 200.
-    :return: None. Example: both see five Design cards and Development is the default.
+    :return: None. Example: both see five Design cards and All categories is the default.
     :raises AssertionError: Response status, identity, category or ranking differs.
     """
     guest_design = context.response
@@ -63,12 +63,12 @@ def same_design_contributors(context: Context) -> None:
 
     assert (
         selected_category_test_id(default.content.decode())
-        == "experts-category-development"
+        == "experts-category-all"
     )
     leaderboard = find_by_test_id(default.content, "experts-leaderboard")
     cards = [node for node in _walk_elements(leaderboard) if node.name == "article"]
-    assert len(cards) == len(_DEVELOPMENT_RANKING)
-    for card, (username, total) in zip(cards, _DEVELOPMENT_RANKING, strict=True):
+    assert len(cards) == len(_ALL_RANKING)
+    for card, (username, total) in zip(cards, _ALL_RANKING, strict=True):
         assert ("data-testid", f"experts-card-{username}") in card.attributes
         score = find_by_test_id(str(card), "expert-card-karma")
         assert element_text(score) == f"{total:,}"

@@ -225,8 +225,10 @@ def experts_list(request: HttpRequest) -> HttpResponse:
     :param request: Prototype request with optional category/guest/state.
     :return: HTML design reference with persistent mockup chrome.
     """
-    requested = (request.GET.get("category") or "design").casefold()
+    requested = (request.GET.get("category") or "all").casefold()
     guest = request.GET.get("guest") == "1"
+    if requested not in {"all", *(value.casefold() for pair in CATEGORIES for value in pair)}:
+        requested = "all"
     if requested in {"", "all"}:
         selected_slug = "all"
         selected_label = "All categories"
@@ -249,7 +251,7 @@ def experts_list(request: HttpRequest) -> HttpResponse:
         people = [
             _person(p)
             for p in _data()["people"]
-            if p["primary_category"] == selected_label and p["total_karma"] > 0
+            if p.get("karma_by_category", {}).get(selected_label, 0) > 0 and p["total_karma"] > 0
         ]
     people.sort(key=lambda p: (-p["total_karma"], p["username"]))
     context = _context(request, "FOB-EXPERTS-LIST+FIND-1")

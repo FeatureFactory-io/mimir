@@ -127,7 +127,7 @@ class ExpertsService:
     def list_leaders(
         self, category: str, *, correlation_id: str
     ) -> tuple[ExpertProjection, ...]:
-        """Return five positive primary-category contributors in total order.
+        """Return five contributors with positive selected-category karma in total order.
 
         :param category: Canonical selected category. Example: "design".
         :param correlation_id: Safe request identity. Example: "cedar-s03".
@@ -161,10 +161,10 @@ class ExpertsService:
             )
         else:
             eligible_count = sum(
-                person.primary_category == category for person in listed_people
+                dict(person.category_points).get(category, 0) > 0 for person in listed_people
             )
         logger.info(
-            f"{_LIST_LOG} | branch | primary_category={category} eligible_count={eligible_count} {request_tag}"
+            f"{_LIST_LOG} | branch | category={category} eligible_count={eligible_count} {request_tag}"
         )
         result = self._select_leaders(listed_people, category)
         logger.info(
@@ -484,7 +484,7 @@ class ExpertsService:
     def _select_leaders(
         self, people: Sequence[ExpertProjection], category: str
     ) -> tuple[ExpertProjection, ...]:
-        """Filter positive primary-category users, sort overall total and limit.
+        """Filter positive selected-category users, sort overall total and limit.
 
         :param people: Complete candidate projections. Example: ().
         :param category: Selected slug. Example: "design".
@@ -498,7 +498,7 @@ class ExpertsService:
             eligible = (
                 person
                 for person in people
-                if person.total_points > 0 and person.primary_category == category
+                if person.total_points > 0 and dict(person.category_points).get(category, 0) > 0
             )
         ranked = sorted(
             eligible, key=lambda person: (-person.total_points, person.username)
@@ -539,7 +539,7 @@ class ExpertsService:
             eligible = (
                 person
                 for person in listed_people
-                if person.total_points > 0 and person.primary_category == category
+                if person.total_points > 0 and dict(person.category_points).get(category, 0) > 0
             )
         return tuple(
             sorted(eligible, key=lambda person: (-person.total_points, person.username))

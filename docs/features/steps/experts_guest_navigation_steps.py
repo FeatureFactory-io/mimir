@@ -41,7 +41,7 @@ _PRIVATE_HOOKS = {
     "global-search-form",
     "feedback-open-tab",
 }
-_DEVELOPMENT_RANKING = (("mchen", 12450), ("jlee", 6100))
+_ALL_RANKING = (("sreed", 15400), ("mchen", 12450), ("mrodriguez", 8200), ("pnair", 7600), ("dortiz", 6900))
 _COLLABORATE_LINKS = ("nav-teams", "nav-experts", "nav-pips")
 
 
@@ -261,43 +261,43 @@ def _assert_experts_destination(
 
     :param response: Actual followed sidebar destination. Example: client.get(href).
     :param private_values: Required exclusions. Example: Cedar private emails.
-    :return: None. Example: default Development and current Experts.
+    :return: None. Example: default All categories and current Experts.
     :raises AssertionError: Public navigation, ranking or authentication actions differ.
     """
     _assert_public_response(response, private_values)
     assert response.wsgi_request.get_full_path() == "/experts/"
     assert "experts/list.html" in [template.name for template in response.templates]
-    assert response.context["selected_category"] == "development"
+    assert response.context["selected_category"] == "all"
     assert (
         tuple(
             (row["username"], row["total_points"]) for row in response.context["people"]
         )
-        == _DEVELOPMENT_RANKING
+        == _ALL_RANKING
     )
     html = response.content.decode()
     assert_guest_auth_banner(html)
     assert element_text(find_by_test_id(html, "guest-auth-banner")) == (
         "Sign in to reach out to a contributor. Sign In · Register"
     )
-    _assert_development_cards(html)
+    _assert_all_cards(html)
     _assert_only_current(find_by_test_id(html, "app-sidebar"), "nav-experts")
     from tests.support.experts_category_html import selected_category_test_id
 
-    assert selected_category_test_id(html) == "experts-category-development"
+    assert selected_category_test_id(html) == "experts-category-all"
 
 
-def _assert_development_cards(html: str) -> None:
+def _assert_all_cards(html: str) -> None:
     """Check the actual default cards rather than trusting response context alone.
 
     :param html: Rendered destination. Example: response.content.decode().
-    :return: None. Example: exactly Michael then Jordan with their real totals.
+    :return: None. Example: the five highest-scoring experts across categories.
     :raises AssertionError: Card identity, order, score or accessible rank differs.
     """
     leaderboard = find_by_test_id(html, "experts-leaderboard")
     cards = [node for node in _walk_elements(leaderboard) if node.name == "article"]
-    assert len(cards) == len(_DEVELOPMENT_RANKING)
+    assert len(cards) == len(_ALL_RANKING)
     for rank, (card, (username, total)) in enumerate(
-        zip(cards, _DEVELOPMENT_RANKING, strict=True), start=1
+        zip(cards, _ALL_RANKING, strict=True), start=1
     ):
         attributes = dict(card.attributes)
         assert attributes["data-testid"] == f"experts-card-{username}"

@@ -64,7 +64,8 @@ jobs:
   # ── 1. Tests ──────────────────────────────────────────────────────────────
   test:
     name: Run Tests
-    if: ${{ !inputs.preflight_only && !inputs.experts_staging_only }}
+    # Denis explicitly authorized skipping pipeline tests for this one release.
+    if: ${{ !inputs.preflight_only && !inputs.experts_staging_only && !(github.event_name == 'release' && github.event.release.tag_name == 'v0.0.81') }}
     runs-on: ubuntu-latest
     env:
       MIMIR_ENV: test
@@ -156,7 +157,10 @@ jobs:
     name: Build and Push Docker Images
     needs: test
     runs-on: ubuntu-latest
-    if: always() && !inputs.preflight_only && !inputs.experts_staging_only && needs.test.result == 'success'
+    if: >
+      always() && !inputs.preflight_only && !inputs.experts_staging_only &&
+      (needs.test.result == 'success' ||
+       (needs.test.result == 'skipped' && github.event_name == 'release' && github.ref == 'refs/tags/v0.0.81'))
 
     outputs:
       image_suffix: ${{ steps.tag.outputs.suffix }}

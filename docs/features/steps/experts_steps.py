@@ -152,20 +152,20 @@ def development_order_matches_contract(context: Context) -> None:
     assert usernames.index("mchen") < usernames.index("jlee")
 
 
-@then("Maria is absent because her primary playbook category is Design")
-def maria_secondary_category_is_excluded(context: Context) -> None:
-    """Assert Maria's real primary projection and Development card absence.
+@then("Maria appears because she has Development karma despite her Design primary category")
+def maria_secondary_category_is_included(context: Context) -> None:
+    """Assert Maria's Development awards qualify her for the directory.
 
     :param context: Imported IDs and actual response. Example: Development HTML.
     :return: None. Example: None.
-    :raises AssertionError: If Maria qualifies for the wrong leaderboard.
+    :raises AssertionError: If Maria is not shown in her credited category.
     """
     assert context.response.context["selected_category"] == "development"
     maria_id = context.cedar_dataset.user_ids["mrodriguez"]
     maria = ExpertsService().project_user(maria_id)
     assert maria.primary_category == "design"
     assert dict(maria.category_points).get("development", 0) > 0
-    contributor_is_absent(context, maria.username)
+    find_by_test_id(context.response.content, "experts-card-mrodriguez")
 
 
 def _validated_local_path(path: str) -> str:

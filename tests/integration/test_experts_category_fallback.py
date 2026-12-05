@@ -12,7 +12,7 @@ from django.test import Client, TestCase
 
 from methodology.models import AgentInteraction, ExpertProfile, KarmaAward
 from tests.support.experts_data import CedarDataset
-from tests.support.experts_fallback_assertions import assert_development_fallback
+from tests.support.experts_fallback_assertions import assert_all_fallback, assert_development_fallback
 from tests.support.experts_logs import capture_experts_logs
 from tests.support.log_story import assert_log_story
 
@@ -27,9 +27,9 @@ _SUMMARY_LOGGERS = (
     "methodology.services.contribution_summary_boundary",
 )
 _VIEW_ENTRY = ("| entry |", "category=development")
-_VIEW_EXIT = ("| exit |", "category=development", "status=200", "count=2")
-_FALLBACK_BRANCH = ("| branch |", "reason=invalid_category", "category=development")
-_QUERY_SELECTION = ("| branch |", "primary_category=development", "eligible_count=2")
+_VIEW_EXIT = ("| exit |", "category=development", "status=200", "count=4")
+_FALLBACK_BRANCH = ("| branch |", "reason=invalid_category", "category=all")
+_QUERY_SELECTION = ("| branch |", "category=development", "eligible_count=4")
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def experts_fallback_log_capture(
         yield caplog
 
 
-def test_experts_list_with_unknown_category_returns_development_only(
+def test_experts_list_with_unknown_category_returns_all_categories(
     client: Client, cedar_dataset: CedarDataset, mailoutbox: list[EmailMessage]
 ) -> None:
     """Prove the exact acceptance URL and unchanged Experts state.
@@ -65,7 +65,7 @@ def test_experts_list_with_unknown_category_returns_development_only(
     with TestCase.captureOnCommitCallbacks() as callbacks:
         response = client.get(_UNKNOWN_PATH)
 
-    assert_development_fallback(response)
+    assert_all_fallback(response)
     assert response.wsgi_request.get_full_path() == _UNKNOWN_PATH
     assert not callbacks
     assert [
@@ -86,7 +86,7 @@ def test_experts_list_with_unknown_category_returns_development_only(
         pytest.param("/experts/?category=%00design", id="encoded-control"),
     ],
 )
-def test_experts_list_with_invalid_category_variant_returns_development_only(
+def test_experts_list_with_invalid_category_variant_returns_all_categories(
     client: Client, cedar_dataset: CedarDataset, request_path: str
 ) -> None:
     """Certify every Section D invalid/default query row.
@@ -102,7 +102,7 @@ def test_experts_list_with_invalid_category_variant_returns_development_only(
 
     response = client.get(request_path)
 
-    assert_development_fallback(response)
+    assert_all_fallback(response)
     path, _, query = request_path.partition("?")
     assert response.wsgi_request.path == path
     assert response.wsgi_request.META["QUERY_STRING"] == query
@@ -142,7 +142,7 @@ def test_experts_category_fallback_log_story_happy(
         beats={
             "entry": ("| entry |", "category=development", "limit=5", correlation),
             "selection": (*_QUERY_SELECTION, correlation),
-            "exit": ("| exit |", "returned_count=2", correlation),
+            "exit": ("| exit |", "returned_count=4", correlation),
         },
     )
     assert not any(
@@ -171,7 +171,7 @@ def test_experts_category_fallback_log_story_reject(
     query = urlencode({"category": hostile})
     request_id = "cedar-s09-recovery"
     response = client.get(f"/experts/?{query}", headers={"X-Request-ID": request_id})
-    assert_development_fallback(response)
+    assert_all_fallback(response)
     assert response.wsgi_request.GET["category"] == hostile
     assert response.headers["X-Request-ID"] == request_id
     correlation = f"correlation_id={request_id}"
@@ -184,8 +184,8 @@ def test_experts_category_fallback_log_story_reject(
         caplog,
         where="experts_list",
         beats={
-            "entry": (*_VIEW_ENTRY, f"actor={elena.pk}", correlation),
-            "exit": (*_VIEW_EXIT, correlation),
+            "entry": ("| entry |", "category=all", f"actor={elena.pk}", correlation),
+            "exit": ("| exit |", "category=all", "status=200", "count=5", correlation),
         },
     )
     assert all(record.levelno < logging.ERROR for record in caplog.records)

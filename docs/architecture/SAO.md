@@ -3892,7 +3892,7 @@ JSON shapes or require a probe request. This preserves the independently
 distributed Docker facade across the existing staged server rollout.
 
 Query projections sum source/category totals from the ledger. Select positive
-total users who still choose to appear on Experts, by primary category, then
+total users who still choose to appear on Experts, by positive awarded Karma in the selected category, then
 sort overall total descending, username ascending; limit five. A contributor
 who turns appearance off remains in the ledger and on their own profile, and
 their public expert route is 404. The choice defaults to appearing.

@@ -3099,11 +3099,11 @@ or bespoke theme is not introduced. The route is `/experts/`. The page title is
 
 The category control is a row of compact pills. The first pill is **All categories**,
 then Product, Development, Research, Design, Data Science, Creative, Business,
-Investment, Management and Other. Development is the default on `/experts/`.
+Investment, Management and Other. All categories is the default on `/experts/`.
 Choosing a pill navigates immediately. The URL retains
 `?category=design` so back navigation and refresh reproduce the same view.
 `?category=all` ranks the top five by total Karma across categories. An unknown
-category falls back to Development.
+category falls back to All categories.
 
 Elena selects **Design**. The page shows five ranked cards in this exact order:
 
@@ -3131,7 +3131,10 @@ Development and does not appear in Design. Maria's Design subtotal is only
 
 An expert has positive total Karma. The primary category is the category with
 most awarded points; ties use the number of released playbooks in tied
-categories, then alphabetical category. Within a category, rank by **total**
+categories, then alphabetical category. A contributor appears in each selected
+category where their awarded Karma is positive, even when that category is not
+their primary badge. The aggregate does not reveal private playbook titles.
+Within a category, rank by **total**
 Karma descending, then username ascending for equal totals. The final tie rule
 is an explicit replay decision to prevent unstable ordering.
 

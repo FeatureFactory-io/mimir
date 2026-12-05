@@ -191,7 +191,7 @@ def _select_design(page: Page, origin: str) -> None:
     :raises AssertionError: If the visible list or its state differs.
     """
     expect(page.get_by_role("heading", name="Experts", exact=True)).to_be_visible()
-    expect(page.get_by_test_id("experts-category-development")).to_have_attribute(
+    expect(page.get_by_test_id("experts-category-all")).to_have_attribute(
         "aria-current", "page"
     )
     design = page.get_by_role("link", name="Design", exact=True).and_(

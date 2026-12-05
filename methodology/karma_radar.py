@@ -36,6 +36,8 @@ def radar_chart(rows: list[Mapping[str, str]]) -> dict:
         _radar_spoke(index, len(rows), row, amounts[index], peak)
         for index, row in enumerate(rows)
     ]
+    if len(spokes) > 4:
+        _place_many_labels(spokes)
     summary = ", ".join(f"{row['label']} {row['points']}" for row in rows)
     return {
         "spokes": spokes,
@@ -45,8 +47,29 @@ def radar_chart(rows: list[Mapping[str, str]]) -> dict:
         "summary": summary or "No karma in this breakdown",
         "radius": f"{RADAR_RADIUS:.2f}",
         "has_sides": any(spoke["place"] in {"left", "right"} for spoke in spokes),
+        "many_labels": len(spokes) > 4,
+        "label_rows": (len(spokes) - 1) // 2,
         "empty": not rows,
     }
+
+
+def _place_many_labels(spokes: list[dict]) -> None:
+    """Assign distinct rows to labels on each side, in spoke order.
+
+    :param spokes: Mutable chart spokes in clockwise order.
+    :return: None; each spoke receives a unique side and grid row.
+    """
+    count = len(spokes)
+    for index, spoke in enumerate(spokes):
+        angle = _radar_angle(index, count)
+        if index == 0:
+            spoke.update(place="top", row=1)
+        elif count % 2 == 0 and index == count // 2:
+            spoke.update(place="bottom", row=(count - 1) // 2 + 2)
+        else:
+            right = math.cos(angle) > 0
+            rank = index if right else count - index
+            spoke.update(place="right" if right else "left", row=rank + 1)
 
 
 def _radar_amount(points: str) -> int:

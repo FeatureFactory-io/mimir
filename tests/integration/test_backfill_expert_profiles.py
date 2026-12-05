@@ -21,9 +21,10 @@ from methodology.models import (
     Playbook,
     PlaybookVersion,
     ProcessImprovementProposal,
-    Workflow,
     VersionSource,
+    Workflow,
 )
+from methodology.services.karma_service import KarmaService
 from tests.support.scripted_llm import ScriptedLLM
 
 pytestmark = pytest.mark.django_db
@@ -330,6 +331,81 @@ def test_backfill_expert_profiles_apply_awards_accepted_add_and_alter() -> None:
             KarmaAward.SourceKind.LEARNING,
         ),
     ).exists()
+
+
+def test_backfill_replays_legacy_partial_pip_for_submitter() -> None:
+    """Replay a legacy publication with only the stored accepted decisions."""
+    submitter = _author("legacy_submitter")
+    add, alter = _accepted_changes(submitter)
+    pip = add.pip
+    Playbook.objects.filter(pk=pip.playbook_id).update(
+        author=_author("legacy_playbook_owner")
+    )
+    pip.status = pip.STATUS_ACCEPTED_PARTIAL
+    pip.save(update_fields=["status"])
+    alter.admin_decision = PipChange.ADMIN_REJECT
+    alter.save(update_fields=["admin_decision"])
+    _remove_legacy_receipt_fields(pip)
+
+    assert (
+        KarmaService.award_accepted_changes(pip=pip, correlation_id="live-test") == ()
+    )
+    preview = _run(usernames=submitter.username)
+    assert "accepted_major=1 accepted_minor=0 points_to_create=500" in preview
+    assert not ExpertProfile.objects.filter(user=submitter).exists()
+    assert not KarmaAward.objects.filter(recipient=submitter).exists()
+
+    _run(usernames=submitter.username, apply=True)
+    award = KarmaAward.objects.get(recipient=submitter)
+    assert award.event_identity == f"accepted_change:{add.pk}"
+    assert (award.category, award.points, award.occurred_at) == (
+        "design",
+        500,
+        pip.decided_at,
+    )
+    assert ExpertProfile.objects.filter(user=submitter).count() == 1
+
+    Playbook.objects.filter(pk=pip.playbook_id).update(category="product")
+    rerun = _run(usernames=submitter.username, apply=True)
+    assert "points_to_create=0 points_present=500" in rerun
+    assert KarmaAward.objects.get(recipient=submitter).category == "design"
+
+
+def test_backfill_completes_partially_recorded_pip() -> None:
+    """Retry restores a missing award and preserves the original award."""
+    submitter = _author("partial_ledger")
+    add, alter = _accepted_changes(submitter)
+    _run(usernames=submitter.username, apply=True)
+    original = KarmaAward.objects.get(change_id_snapshot=add.pk)
+    KarmaAward.objects.filter(change_id_snapshot=alter.pk).delete()
+
+    output = _run(usernames=submitter.username, apply=True)
+
+    assert "points_to_create=100 points_present=5500" in output
+    assert KarmaAward.objects.get(change_id_snapshot=add.pk).pk == original.pk
+    assert KarmaAward.objects.get(change_id_snapshot=alter.pk).points == 100
+
+
+@pytest.mark.parametrize("invalid_snapshot", [{"category": "design"}, {"pip_id": -1}])
+def test_backfill_rejects_invalid_legacy_publication(invalid_snapshot: dict) -> None:
+    """A partially populated modern receipt or mismatched PIP stays ineligible."""
+    author = _author("invalid_legacy_receipt")
+    add, _alter = _accepted_changes(author)
+    _remove_legacy_receipt_fields(add.pip, **invalid_snapshot)
+
+    output = _run(usernames=author.username, apply=True)
+
+    assert "accepted_major=0 accepted_minor=0" in output
+    assert not KarmaAward.objects.filter(change_id_snapshot__isnull=False).exists()
+
+
+def _remove_legacy_receipt_fields(pip: ProcessImprovementProposal, **overrides) -> None:
+    """Reproduce the PIP publication snapshot emitted before Experts released."""
+    receipt = pip.playbook_versions.get()
+    receipt.snapshot_data.pop("accepted_change_ids")
+    receipt.snapshot_data.pop("category")
+    receipt.snapshot_data.update(overrides)
+    receipt.save(update_fields=["snapshot_data"])
 
 
 def test_backfill_expert_profiles_summaries_without_provider_writes_nothing() -> None:

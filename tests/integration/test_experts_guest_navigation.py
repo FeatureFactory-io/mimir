@@ -206,19 +206,19 @@ def _assert_experts_destination(
     _assert_public_response(response, private_values)
     assert response.wsgi_request.get_full_path() == "/experts/"
     assert "experts/list.html" in [template.name for template in response.templates]
-    assert response.context["selected_category"] == "development"
+    assert response.context["selected_category"] == "all"
     assert (
         tuple(
             (row["username"], row["total_points"]) for row in response.context["people"]
         )
-        == _DEVELOPMENT_RANKING
+        == (("sreed", 15400), ("mchen", 12450), ("mrodriguez", 8200), ("pnair", 7600), ("dortiz", 6900))
     )
     html = response.content.decode()
     assert_guest_auth_banner(html)
     _assert_only_current(find_by_test_id(html, "app-sidebar"), "nav-experts")
     from tests.support.experts_category_html import selected_category_test_id
 
-    assert selected_category_test_id(html) == "experts-category-development"
+    assert selected_category_test_id(html) == "experts-category-all"
 
 
 def _certify_public_design_and_detail(

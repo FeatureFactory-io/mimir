@@ -18,7 +18,9 @@ _EXPECTED_CATEGORIES = (
     ),
 )
 _EXPECTED_RANKING = (
+    ("experts-card-sreed", "Sofia Reed", "15,400", "Design"),
     ("experts-card-mchen", "Mike Chen", "12,450", "Development"),
+    ("experts-card-mrodriguez", "Maria Rodriguez", "8,200", "Design"),
     ("experts-card-jlee", "Jordan Lee", "6,100", "Development"),
 )
 
@@ -52,3 +54,15 @@ def assert_development_fallback(response: HttpResponse) -> None:
             )
         )
     assert tuple(ranking) == _EXPECTED_RANKING
+
+
+def assert_all_fallback(response: HttpResponse) -> None:
+    """Assert the All-category selection and overall top-five ranking."""
+    assert response.status_code == HTTPStatus.OK
+    assert response.context["selected_category"] == "all"
+    assert tuple((row["username"], row["total_points"]) for row in response.context["people"]) == (
+        ("sreed", 15400), ("mchen", 12450), ("mrodriguez", 8200),
+        ("pnair", 7600), ("dortiz", 6900),
+    )
+    anchors = category_anchors(response.content.decode(response.charset))
+    assert [(anchor.label, anchor.aria_current) for anchor in anchors if anchor.aria_current] == [("All categories", "page")]

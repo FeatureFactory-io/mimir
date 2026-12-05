@@ -66,10 +66,10 @@ def _assert_experts_page(html: str) -> None:
     sidebar = find_by_test_id(html, "app-sidebar")
     _assert_current_link(sidebar, "nav-experts")
     tabs = find_by_test_id(html, "experts-category-tabs")
-    _assert_current_link(tabs, "experts-category-development")
+    _assert_current_link(tabs, "experts-category-all")
     development = find_by_test_id(str(tabs), "experts-category-development")
     assert element_text(development) == "Development"
-    _assert_development_ranking(find_by_test_id(html, "experts-leaderboard"))
+    _assert_all_ranking(find_by_test_id(html, "experts-leaderboard"))
 
 
 def _assert_current_link(container: Element, test_id: str) -> None:
@@ -93,8 +93,8 @@ def _assert_current_link(container: Element, test_id: str) -> None:
     ] == [test_id]
 
 
-def _assert_development_ranking(leaderboard: Element) -> None:
-    """Check the signed-in Cedar Development leaderboard's visible rank order.
+def _assert_all_ranking(leaderboard: Element) -> None:
+    """Check the signed-in Cedar All-category leaderboard's visible rank order.
 
     :param leaderboard: Parsed ranked section. Example: experts-leaderboard.
     :return: None after Mike and Jordan are found in order with their ranks.
@@ -106,11 +106,11 @@ def _assert_development_ranking(leaderboard: Element) -> None:
         if isinstance(child, Element) and child.name == "article"
     ]
     assert [dict(card.attributes)["data-testid"] for card in cards] == [
-        "experts-card-mchen",
-        "experts-card-jlee",
+        "experts-card-sreed", "experts-card-mchen", "experts-card-mrodriguez",
+        "experts-card-pnair", "experts-card-dortiz",
     ]
     for rank, (card, name) in enumerate(
-        zip(cards, ("Mike Chen", "Jordan Lee")), start=1
+        zip(cards, ("Sofia Reed", "Mike Chen", "Maria Rodriguez", "Priya Nair", "Daniel Ortiz")), start=1
     ):
         assert [
             element_text(node) for node in _walk_elements(card) if node.name == "h2"

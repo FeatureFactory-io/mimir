@@ -76,10 +76,10 @@ def test_list_leaders_with_design_uses_total_and_limits_five(
     _assert_design_query_log_story(caplog, "correlation_id=cedar-s03")
 
 
-def test_list_leaders_with_development_excludes_secondary_design_contributor(
+def test_list_leaders_with_development_includes_secondary_contributors(
     cedar_baseline: CedarBaseline,
 ) -> None:
-    """Prove Mike/Jordan order and exclusion of Maria.
+    """Prove secondary-category contributors join the total-ranked list.
 
     :param cedar_baseline: Real Cedar data. Example: CedarBaseline({}, {}, {}).
     :return: None. Example: None.
@@ -87,11 +87,13 @@ def test_list_leaders_with_development_excludes_secondary_design_contributor(
     """
     people = ExpertsService().list_leaders("development", correlation_id="cedar-s03")
     assert [(person.username, person.total_points) for person in people] == [
+        ("sreed", 15400),
         ("mchen", 12450),
+        ("mrodriguez", 8200),
         ("jlee", 6100),
     ]
-    assert people[0].user_id == cedar_baseline.user_ids["mchen"]
-    assert dict(people[0].category_points) == {"development": 12450}
+    assert people[1].user_id == cedar_baseline.user_ids["mchen"]
+    assert dict(people[1].category_points) == {"development": 12450}
 
 
 def test_list_leaders_with_changed_award_reads_live_projection(
@@ -128,10 +130,10 @@ def test_list_leaders_with_changed_award_reads_live_projection(
     assert people[-1].total_points == 5801
 
 
-def test_list_leaders_with_nonprimary_positive_category_excludes_user(
+def test_list_leaders_with_zero_awards_excludes_user(
     cedar_baseline: CedarBaseline,
 ) -> None:
-    """Prove membership follows primary category before ranking/limiting.
+    """Prove a zero-karma account has no category membership.
 
     :param cedar_baseline: Real Cedar data. Example: CedarBaseline({}, {}, {}).
     :return: None. Example: None.
@@ -227,10 +229,12 @@ def test_experts_list_with_development_renders_expected_order(
         == "experts-category-development"
     )
     assert _rendered_ranking(development) == [
+        ("sreed", "15,400", "15400", "1500"),
         ("mchen", "12,450", "12450", "12450"),
+        ("mrodriguez", "8,200", "8200", "1000"),
         ("jlee", "6,100", "6100", "6100"),
     ]
-    assert b'experts-card-mrodriguez"' not in development.content
+    assert b'experts-card-mrodriguez"' in development.content
 
 
 @pytest.mark.parametrize("category", ["", "retired"], ids=["blank", "retired"])
@@ -370,7 +374,7 @@ def _assert_design_query_log_story(caplog: LogCaptureFixture, correlation: str) 
             "processing": ("| processing |", "scope=all_categories", correlation),
             "branch": (
                 "| branch |",
-                "primary_category=design",
+                "category=design",
                 "eligible_count=6",
                 correlation,
             ),

@@ -723,15 +723,17 @@ class KarmaService:
         pip: ProcessImprovementProposal,
         *,
         trace: str,
+        backfill: bool = False,
     ) -> tuple[AwardSpec, ...]:
         """Build a complete immutable batch from the proposal's published ACCEPT rows.
 
         :param pip: Reloaded locked proposal. Example: accepted PIP 42.
         :param trace: Safe proposal and correlation identifiers for logs.
+        :param backfill: Allow legacy receipts and complete missing historical awards.
         :return: Immutable complete batch. Example: (Activity ADD specification,).
         :raises ValidationError: If existing ledger data is incomplete or contradictory.
         """
-        eligibility = KarmaService._accepted_publication(pip)
+        eligibility = KarmaService._accepted_publication(pip, backfill=backfill)
         if isinstance(eligibility, str):
             logger.info(
                 "%s | branch | reason=%s %s", _ACCEPTED_CHANGE_LOG, eligibility, trace
@@ -750,6 +752,8 @@ class KarmaService:
                 )
             else:
                 specifications.append(spec)
+        if backfill:
+            return tuple(specifications)
         recorded_identities = set(
             KarmaAward.objects.filter(
                 event_identity__in=[
@@ -768,10 +772,13 @@ class KarmaService:
     @staticmethod
     def _accepted_publication(
         pip: ProcessImprovementProposal,
+        *,
+        backfill: bool = False,
     ) -> tuple[str, tuple[PipChange, ...]] | str:
         """Find authoritative applied changes and their category, or a safe skip reason.
 
         :param pip: Persisted proposal locked by the caller.
+        :param backfill: Allow pre-Experts major publication snapshots.
         :return: Receipt category and applied changes or a stable reason. Example: "decision_ineligible".
         """
         if pip.status not in _ACCEPTED_STATES or pip.decided_at is None:
@@ -793,7 +800,9 @@ class KarmaService:
             or (pip.status == pip.STATUS_ACCEPTED_PARTIAL) != bool(rejected_count)
         ):
             return "decisions_inconsistent"
-        category = KarmaService._accepted_publication_category(pip, accepted)
+        category = KarmaService._accepted_publication_category(
+            pip, accepted, backfill=backfill
+        )
         if category is None:
             return "publication_ineligible"
         return category, accepted
@@ -802,11 +811,14 @@ class KarmaService:
     def _accepted_publication_category(
         pip: ProcessImprovementProposal,
         accepted: tuple[PipChange, ...],
+        *,
+        backfill: bool = False,
     ) -> str | None:
         """Verify the original major publication and its entire applied change set.
 
         :param pip: Persisted proposal locked by the caller.
         :param accepted: Ordered stored approvals from that proposal.
+        :param backfill: Allow a legacy snapshot with both later fields absent.
         :return: Canonical receipt category, if valid. Example: "design".
         """
         receipts = tuple(
@@ -838,6 +850,13 @@ class KarmaService:
             or int(previous_version) + 1 != receipt.version_number
         ):
             return None
+        if (
+            backfill
+            and "accepted_change_ids" not in snapshot
+            and "category" not in snapshot
+        ):
+            return KarmaService._legacy_accepted_category(pip, accepted)
+
         applied_ids = snapshot.get("accepted_change_ids")
         expected_ids = {change.pk for change in accepted}
         if (
@@ -848,6 +867,35 @@ class KarmaService:
         ):
             return None
         category = snapshot.get("category")
+        return category if category in CATEGORY_SLUGS else None
+
+    @staticmethod
+    def _legacy_accepted_category(
+        pip: ProcessImprovementProposal, accepted: tuple[PipChange, ...]
+    ) -> str | None:
+        """Use the attribution already backfilled, or snapshot the current category.
+
+        :param pip: Proposal with a validated legacy major publication.
+        :param accepted: Final accepted changes stored on the proposal.
+        :return: Canonical category, or None if attribution is unavailable.
+        :raises ValidationError: If existing awards disagree on the category.
+        """
+        categories = set(
+            KarmaAward.objects.filter(
+                event_identity__in=[
+                    f"accepted_change:{change.pk}" for change in accepted
+                ],
+            ).values_list("category", flat=True)
+        )
+        if len(categories) > 1:
+            raise ValidationError("Legacy PIP awards disagree on the category.")
+        category = next(iter(categories), pip.playbook.category)
+        logger.info(
+            "%s | branch | reason=legacy_publication pip_id=%s category=%s",
+            _ACCEPTED_CHANGE_LOG,
+            pip.pk,
+            category,
+        )
         return category if category in CATEGORY_SLUGS else None
 
     @staticmethod
