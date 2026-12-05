@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from methodology.models.playbook import Playbook
 
 CATEGORY_LABELS = dict(Playbook.CATEGORY_CHOICES)
+LIST_CATEGORY_ALL = "all"
 
 # Font Awesome Pro solid glyph for the All-categories pill.
 ALL_CATEGORIES_ICON = "fa-grid-2"
@@ -55,11 +58,64 @@ def category_icon(category_slug: str) -> str:
     :return: Icon class fragment without the ``fa-solid`` prefix. Example: "fa-pen-ruler"
     :raises ValueError: For an unsupported or malformed slug.
     """
-    if category_slug == "all":
+    if category_slug == LIST_CATEGORY_ALL:
         return ALL_CATEGORIES_ICON
     if not isinstance(category_slug, str) or category_slug not in CATEGORY_ICONS:
         raise ValueError("Unrecognized playbook category.")
     return CATEGORY_ICONS[category_slug]
+
+
+def resolve_list_category(raw: str | None) -> str:
+    """Normalize a ``?category=`` query to a known slug or ``all``.
+
+    :param raw: Query value. Example: "design"
+    :return: Canonical slug or ``all``. Example: "design"
+    """
+    if raw in (None, "", LIST_CATEGORY_ALL):
+        return LIST_CATEGORY_ALL
+    if isinstance(raw, str) and raw in CATEGORY_LABELS:
+        return raw
+    return LIST_CATEGORY_ALL
+
+
+def category_pill_options(
+    selected_category: str,
+    *,
+    list_path: str,
+    test_id_prefix: str,
+) -> tuple[dict[str, object], ...]:
+    """Build All + ten category pill dicts for the shared include.
+
+    :param selected_category: Active slug or ``all``. Example: "design"
+    :param list_path: List URL path. Example: "/playbooks/"
+    :param test_id_prefix: Hook prefix. Example: "playbooks-category"
+    :return: Ordered option dicts with icon, url, current, test_id.
+    :raises ValueError: For an unsupported selected slug other than ``all``.
+    """
+    if selected_category != LIST_CATEGORY_ALL:
+        category_label(selected_category)
+    options: list[dict[str, object]] = [
+        {
+            "slug": LIST_CATEGORY_ALL,
+            "label": "All categories",
+            "icon": category_icon(LIST_CATEGORY_ALL),
+            "url": f"{list_path}?{urlencode({'category': LIST_CATEGORY_ALL})}",
+            "current": selected_category == LIST_CATEGORY_ALL,
+            "test_id": f"{test_id_prefix}-all",
+        }
+    ]
+    options.extend(
+        {
+            "slug": slug,
+            "label": label,
+            "icon": category_icon(slug),
+            "url": f"{list_path}?{urlencode({'category': slug})}",
+            "current": slug == selected_category,
+            "test_id": f"{test_id_prefix}-{slug}",
+        }
+        for slug, label in CATEGORY_LABELS.items()
+    )
+    return tuple(options)
 
 
 def display_initials(display_name: str) -> str:

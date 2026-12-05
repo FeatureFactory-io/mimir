@@ -27,8 +27,8 @@ from methodology.services.expert_recommend import (
 )
 from methodology.services.expert_text import (
     CATEGORY_LABELS,
-    category_icon,
     category_label,
+    category_pill_options,
 )
 from methodology.services.experts_service import (
     _CORRELATION_ID,
@@ -102,37 +102,17 @@ def _selected_category(request: HttpRequest) -> str:
 def _category_select_options(
     selected_category: str,
 ) -> tuple[dict[str, object], ...]:
-    """Build compact category select options including All categories.
+    """Build compact category pill options including All categories.
 
     :param selected_category: Recognized slug or ``all``. Example: "design".
     :return: Ordered option dicts. Example: All categories plus ten slugs.
     :raises ValueError: For an unsupported category.
     """
-    if selected_category != LIST_CATEGORY_ALL:
-        category_label(selected_category)
-    list_path = reverse("experts_list")
-    options: list[dict[str, object]] = [
-        {
-            "slug": LIST_CATEGORY_ALL,
-            "label": "All categories",
-            "icon": category_icon(LIST_CATEGORY_ALL),
-            "url": f"{list_path}?{urlencode({'category': LIST_CATEGORY_ALL})}",
-            "current": selected_category == LIST_CATEGORY_ALL,
-            "test_id": "experts-category-all",
-        }
-    ]
-    options.extend(
-        {
-            "slug": slug,
-            "label": label,
-            "icon": category_icon(slug),
-            "url": f"{list_path}?{urlencode({'category': slug})}",
-            "current": slug == selected_category,
-            "test_id": f"experts-category-{slug}",
-        }
-        for slug, label in CATEGORY_LABELS.items()
+    return category_pill_options(
+        selected_category,
+        list_path=reverse("experts_list"),
+        test_id_prefix="experts-category",
     )
-    return tuple(options)
 
 
 def _request_correlation_id(request: HttpRequest) -> str:

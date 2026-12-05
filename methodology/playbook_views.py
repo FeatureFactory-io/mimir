@@ -18,6 +18,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from methodology.forms.playbook_forms import (
@@ -26,7 +27,13 @@ from methodology.forms.playbook_forms import (
     PlaybookWorkflowForm,
 )
 from methodology.models import Playbook
-from methodology.services.expert_text import format_karma
+from methodology.services.expert_text import (
+    LIST_CATEGORY_ALL,
+    category_label,
+    category_pill_options,
+    format_karma,
+    resolve_list_category,
+)
 from methodology.services.karma_service import AWARD_CORRELATION_ID
 from methodology.services.playbook_service import PlaybookService
 from methodology.services.workflow_service import WorkflowService
@@ -112,6 +119,7 @@ def playbook_list(request):
     List playbooks visible to the current user (owned + public by others + team-shared).
 
     Anonymous guests see released public playbooks only.
+    Optional ``?category=`` filters the card grid like Experts.
 
     Template: playbooks/list.html
     Context:
@@ -120,16 +128,32 @@ def playbook_list(request):
         team_playbooks — playbooks shared via team membership
         has_playbooks — True when any list is non-empty
         is_guest_browse — True for anonymous session
+        category_options — shared pill row
+        selected_category / selected_category_label — active filter
 
     :param request: Django request object
     :return: Rendered list template
     """
+    category = resolve_list_category(request.GET.get("category"))
+    category_options = category_pill_options(
+        category,
+        list_path=reverse("playbook_list"),
+        test_id_prefix="playbooks-category",
+    )
+    selected_label = (
+        "All categories"
+        if category == LIST_CATEGORY_ALL
+        else category_label(category)
+    )
     if not request.user.is_authenticated:
-        public_playbooks = PlaybookService.list_public_playbooks_for_guest()
+        public_playbooks = _filter_by_category(
+            PlaybookService.list_public_playbooks_for_guest(), category
+        )
         has_playbooks = bool(public_playbooks)
         logger.info(
-            "Anonymous guest browsing playbooks list count=%s",
+            "Anonymous guest browsing playbooks list count=%s category=%s",
             len(public_playbooks),
+            category,
         )
         return render(
             request,
@@ -140,20 +164,31 @@ def playbook_list(request):
                 "team_playbooks": [],
                 "has_playbooks": has_playbooks,
                 "is_guest_browse": True,
+                "category_options": category_options,
+                "selected_category": category,
+                "selected_category_label": selected_label,
             },
         )
 
-    playbooks = PlaybookService.list_playbooks(author=request.user)
-    public_playbooks = PlaybookService.list_public_playbooks(request.user)
-    team_playbooks = PlaybookService.list_team_playbooks_for_user(request.user)
+    playbooks = _filter_by_category(
+        PlaybookService.list_playbooks(author=request.user), category
+    )
+    public_playbooks = _filter_by_category(
+        PlaybookService.list_public_playbooks(request.user), category
+    )
+    team_playbooks = _filter_by_category(
+        PlaybookService.list_team_playbooks_for_user(request.user), category
+    )
     has_playbooks = bool(playbooks or public_playbooks or team_playbooks)
     logger.info(
-        "User %s viewing playbook list (%s owned, %s public by others, %s team, has_any=%s)",
+        "User %s viewing playbook list (%s owned, %s public by others, %s team, "
+        "has_any=%s category=%s)",
         request.user.username,
         len(playbooks),
         len(public_playbooks),
         len(team_playbooks),
         has_playbooks,
+        category,
     )
     return render(
         request,
@@ -164,8 +199,23 @@ def playbook_list(request):
             "team_playbooks": team_playbooks,
             "has_playbooks": has_playbooks,
             "is_guest_browse": False,
+            "category_options": category_options,
+            "selected_category": category,
+            "selected_category_label": selected_label,
         },
     )
+
+
+def _filter_by_category(playbooks: list, category: str) -> list:
+    """Keep playbooks in the selected category, or all when unfiltered.
+
+    :param playbooks: Service-returned playbook rows. Example: [Junior Edda]
+    :param category: Slug or ``all``. Example: "design"
+    :return: Filtered list. Example: design-only rows
+    """
+    if category == LIST_CATEGORY_ALL:
+        return list(playbooks)
+    return [pb for pb in playbooks if getattr(pb, "category", None) == category]
 
 
 # ==================== CREATE WIZARD ====================
