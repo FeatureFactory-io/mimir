@@ -170,7 +170,6 @@ def _write_oracle(
         "constants": constants,
         "fixture_sha256": FIXTURE_SHA256,
         "application_source_revision": os.environ["MIMIR_GIT_REVISION"],
-        "s04_candidate_revision": "04c9432",
         "fixture_control_sha256": hashlib.sha256(
             Path(__file__).read_bytes()
         ).hexdigest(),

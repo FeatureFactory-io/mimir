@@ -63,6 +63,8 @@ _BROWSER_FRAME_FUNCTIONS = {
             "assert_clipboard",
             "inspect_copy_totals",
             "maria_breakdown",
+            "assert_radar",
+            "assert_maria_recommend",
             "finalize_observation",
             "capture_private_values",
         }

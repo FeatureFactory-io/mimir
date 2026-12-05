@@ -23,7 +23,9 @@ from tests.support.experts_guest_browser import (
     guest_contact_wrapper,
     tab_to_guest_control,
 )
+from tests.support.experts_guest_mailto import assert_guest_mailto_policy
 
+from saga_browser import assert_maria_recommend, maria_breakdown
 from suite_guest_capture import capture_viewport
 
 logger = logging.getLogger(__name__)
@@ -151,9 +153,8 @@ def assert_guest_document(document: str, private_values: tuple[str, ...]) -> Non
     if any(not isinstance(value, str) or not value for value in private_values):
         raise ValueError("Every private disclosure probe must be nonempty text.")
     surface = unquote(unescape(document)).casefold()
-    disclosed = "mailto:" in surface or any(
-        value.casefold() in surface for value in private_values
-    )
+    assert_guest_mailto_policy(document)
+    disclosed = any(value.casefold() in surface for value in private_values)
     private_control = any(
         re.search(r"(?:data-testid|id)\s*=\s*[\'\"]" + re.escape(hook), surface)
         for hook in _PRIVATE_HOOKS
@@ -300,10 +301,12 @@ def _run_public_reading(
     """
     _open(page, origin, _DESIGN_PATH, oracle)
     _assert_ranking(page)
+    assert_maria_recommend(page, oracle.summary)
     rows.append(_capture(page, output, "G01-design"))
     _native_explanations(page, output, "experts-card-mrodriguez", "G02-list", rows)
     _follow_maria(page, origin, oracle)
     _assert_detail(page, oracle)
+    assert_maria_recommend(page, oracle.summary)
     rows.append(_capture(page, output, "G01-detail"))
     _native_explanations(page, output, None, "G02-detail", rows)
     _follow_public_work(page, origin, output, oracle, rows)
@@ -440,7 +443,7 @@ def _native_explanations(
     expect(wrapper).to_have_accessible_description(_EXPLANATION)
     expect(wrapper.locator("a, form")).to_have_count(0)
     for activation in ("hover", "keyboard"):
-        _activate_and_capture(page, output, wrapper, scope, label, activation, rows)
+        _activate_and_capture(page, output, wrapper, label, activation, rows)
         expect(button).to_be_disabled()
 
 
@@ -448,7 +451,6 @@ def _activate_and_capture(
     page: Page,
     output: Path,
     wrapper: Locator,
-    scope: str | None,
     label: str,
     activation: Literal["hover", "keyboard"],
     rows: list[dict[str, Any]],
@@ -458,17 +460,14 @@ def _activate_and_capture(
     :param page: Actual browser page.
     :param output: Safe output directory.
     :param wrapper: Unique real explanatory wrapper.
-    :param scope: List-card hook or None for detail.
     :param label: Fixed acquisition label.
     :param activation: Native hover or keyboard input.
     :param rows: Actual observations.
     :return: None after display, geometry and dismissal pass.
     :raises AssertionError: Actual input or tooltip differs.
     """
-    if activation == "keyboard" and scope is not None:
-        tab_to_guest_control(
-            page, page.get_by_test_id("experts-view-profile-mrodriguez")
-        )
+    if activation == "keyboard":
+        tab_to_guest_control(page, page.get_by_test_id("experts-recommend-mrodriguez"))
     tooltip = activate_guest_tooltip(page, wrapper, activation)
     _settle_tooltip(tooltip)
     _tooltip_geometry(page, tooltip)
@@ -546,16 +545,7 @@ def _assert_breakdown(page: Page) -> None:
     :return: None after exact baseline figures reconcile.
     :raises AssertionError: Any label, amount or category differs.
     """
-    table = page.get_by_test_id("karma-source-breakdown")
-    expect(table.locator("tbody th")).to_have_text(
-        ["Released playbooks", "PIP contributions", "Consumption", "Learning"]
-    )
-    expect(table.locator("tbody td")).to_have_text(["5,000", "1,600", "1,200", "400"])
-    expect(table.locator("tfoot th")).to_have_text("Total")
-    expect(table.locator("tfoot td")).to_have_text("8,200")
-    expect(
-        page.get_by_test_id("karma-category-breakdown").locator("dt, dd")
-    ).to_have_text(["Design", "7,200", "Development", "1,000"])
+    maria_breakdown(page)
 
 
 def _follow_public_work(

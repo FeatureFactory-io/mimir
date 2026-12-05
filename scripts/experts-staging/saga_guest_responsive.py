@@ -39,6 +39,7 @@ _CONTACTS = (
     "hana.kim@example.com",
 )
 _CATEGORIES = (
+    "All categories",
     "Product",
     "Development",
     "Research",
@@ -230,7 +231,7 @@ def _assert_cards(page: Page) -> None:
     """Check every real card's text lanes, pointer access and native Tab order.
 
     :param page: Actual authenticated Design leaderboard.
-    :return: None after all ten native actions remain reachable in rank order.
+    :return: None after all native actions remain reachable in rank order.
     :raises AssertionError: Text, overlap, action or sequential focus differs.
     """
     actions = []
@@ -287,16 +288,20 @@ def _full_text(element: Locator) -> None:
 
 
 def _card_actions(card: Locator, username: str, email: str) -> list[Locator]:
-    """Inspect both actual named anchors without activating external contact.
+    """Inspect the actual named anchors without activating external contact.
 
     :param card: Actual ranked card.
     :param username: Exact fixture contributor identity.
     :param email: Exact synthetic public contact target.
-    :return: Profile then contact anchors in native expected focus order.
-    :raises AssertionError: Either native action is absent, wrong or obstructed.
+    :return: Profile, Recommend and Reach out anchors in native expected focus order.
+    :raises AssertionError: A native action is absent, wrong or obstructed.
     """
     profile = card.get_by_test_id(f"experts-view-profile-{username}")
     contact = card.get_by_test_id(f"experts-reach-out-{username}")
+    recommendation = card.get_by_test_id(f"experts-recommend-{username}")
+    expect(recommendation).to_have_accessible_name("Recommend")
+    assert (recommendation.get_attribute("href") or "").startswith("mailto:?subject=")
+    recommendation.click(trial=True)
     for control, name, href in (
         (profile, "View profile", f"/experts/{username}/"),
         (contact, "Reach out", "mailto:" + email),
@@ -304,14 +309,14 @@ def _card_actions(card: Locator, username: str, email: str) -> list[Locator]:
         expect(control).to_have_accessible_name(name)
         expect(control).to_have_attribute("href", href)
         control.click(trial=True)
-    return [profile, contact]
+    return [profile, recommendation, contact]
 
 
 def _native_action_order(page: Page, actions: list[Locator]) -> None:
-    """Reach the first action by Tab, then require the complete ten-action order.
+    """Reach the first action by Tab, then require the complete action order.
 
     :param page: Actual authenticated leaderboard.
-    :param actions: Actual ordered profile/contact anchors.
+    :param actions: Actual ordered card anchors.
     :return: None after native keyboard traversal.
     :raises AssertionError: Native focus order or visibility differs.
     """

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
@@ -14,14 +15,16 @@ _SOURCE = Path(__file__).resolve().parents[2] / "scripts/experts-staging/saga_gu
 
 
 @pytest.fixture(scope="module")
-def guest() -> ModuleType:
+def guest() -> Iterator[ModuleType]:
     """Load the standalone runtime without application or server initialization."""
     spec = importlib.util.spec_from_file_location("cedar_saga_guest", _SOURCE)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(_SOURCE.parent))
+        patch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+        yield module
 
 
 @pytest.fixture
@@ -138,6 +141,12 @@ def test_assert_guest_document_with_public_text_accepts(guest: ModuleType) -> No
     """Require real content and active private probes for a disclosure check."""
     guest.assert_guest_document(
         "<html><body>Maria</body></html>", _oracle(guest).private_values
+    )
+    guest.assert_guest_document(
+        '<a data-testid="experts-recommend-mrodriguez" '
+        'href="mailto:?subject=My%20recommendation&amp;body=Public%20profile">'
+        "Recommend</a>",
+        _oracle(guest).private_values,
     )
     with pytest.raises(ValueError):
         guest.assert_guest_document("", _oracle(guest).private_values)

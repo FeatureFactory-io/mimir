@@ -50,17 +50,18 @@ def own_profile(
     shared.document(page, "/auth/user/profile/")
     profile = page.get_by_test_id("profile-page")
     expect(profile.get_by_test_id("profile-karma-total")).to_have_text(
-        f"{design_points+1000:,}"
+        f"{design_points + 1000:,}"
     )
     expect(profile.get_by_test_id("profile-primary-category")).to_have_text("Design")
-    sources = profile.get_by_test_id("profile-karma-source-breakdown")
-    expect(sources.get_by_role("rowheader")).to_have_text(
-        ["Released", "PIP", "Consumption", "Learning", "Total"]
+    shared.assert_radar(
+        profile.get_by_test_id("profile-karma-source-breakdown"),
+        (
+            ("Released", 5000),
+            ("PIP", pip_points),
+            ("Consumption", 1200),
+            ("Learning", 400),
+        ),
     )
-    assert [
-        int(value.replace(",", ""))
-        for value in sources.get_by_role("cell").all_inner_texts()
-    ] == [5000, pip_points, 1200, 400, design_points + 1000]
     categories(
         profile.get_by_test_id("profile-karma-category-breakdown"), design_points
     )
@@ -79,12 +80,7 @@ def categories(region: Locator, design: int) -> None:
     :param design: Expected Design amount.
     :return: None after both labels and amounts match.
     """
-    expect(region).to_be_visible()
-    expect(region.get_by_role("term")).to_have_text(["Design", "Development"])
-    assert [
-        int(value.replace(",", ""))
-        for value in region.get_by_role("definition").all_inner_texts()
-    ] == [design, 1000]
+    shared.assert_radar(region, (("Design", design), ("Development", 1000)))
 
 
 def observe_post(page: Page, path: str, action: Any) -> dict[str, Any]:
@@ -173,8 +169,9 @@ def finalize(page: Page, oracle: dict[str, Any]) -> dict[str, Any]:
     page.get_by_test_id("pip-admin-review").click()
     expect(page).to_have_url(_ORIGIN + oracle["review_path"])
     expect(page.get_by_test_id("admin-review-header")).to_contain_text("v2.0")
-    decision, button = page.get_by_test_id("admin-decision-1"), page.get_by_test_id(
-        "finalize-btn"
+    decision, button = (
+        page.get_by_test_id("admin-decision-1"),
+        page.get_by_test_id("finalize-btn"),
     )
     expect(decision).to_have_value("")
     expect(button).to_be_disabled()
@@ -235,6 +232,15 @@ def revisit(page: Page, oracle: dict[str, Any]) -> None:
     expect(page.get_by_test_id("expert-karma-total")).to_have_text("8,700")
     expect(page.get_by_test_id("expert-contribution-summary")).to_have_text(
         oracle["public_summary"]
+    )
+    shared.assert_radar(
+        page.get_by_test_id("karma-source-breakdown"),
+        (
+            ("Released playbooks", 5000),
+            ("PIP contributions", 2100),
+            ("Consumption", 1200),
+            ("Learning", 400),
+        ),
     )
     categories(page.get_by_test_id("karma-category-breakdown"), 7700)
     shared.snapshot(page, CASE, "C05-public-8700")

@@ -1,7 +1,7 @@
-"""Credential-free S04 geometry recipe copied from checked candidate04 source.
+"""Credential-free S04 geometry assertions from the pinned candidate source.
 
-Original test blob5993562e018f62cff3d8973bc20c54756dbf5ba8, SHA256
-896285a8b9281e28cda5f66515c7e09a5c3bbcab96caa0d3f5e712046abac379.
+Checked source test blob 3929b5a7d457bb1361876b23d902ba2ca5d5bc41, SHA256
+fba1e92650584800d5c26f7367ed1f80e2565adefa79a1ed773428aad6c6ae71.
 Only browser assertions/literal constants are copied: no ORM imports or mutation.
 The caller separately verifies source bytes and independently derives expected rows.
 """
@@ -26,6 +26,7 @@ _LONG_SUMMARY = (
 _GUEST_EXPLANATION = "You need to be logged in to reach out to the expert"
 
 _CATEGORIES = (
+    "All categories",
     "Product",
     "Development",
     "Research",
@@ -93,7 +94,7 @@ def _check_list(
         tab_stops.extend(_card_actions(card, contributor, authenticated))
     _assert_tab_order(page, tab_stops)
     for index, action in enumerate(tab_stops):
-        if authenticated or index % 2 == 0:
+        if authenticated or index % 3 != 2:
             action.click(trial=True)
         else:
             action.hover()
@@ -241,11 +242,14 @@ def _assert_disjoint(first: dict[str, float], second: dict[str, float]) -> None:
 
 def _card_actions(
     card: Locator, person: _Contributor, authenticated: bool
-) -> tuple[Locator, Locator]:
-    """Check both action names, access policy and destination within one article."""
+) -> tuple[Locator, Locator, Locator]:
+    """Check action names, access policy and destination within one article."""
     profile = card.get_by_test_id(f"experts-view-profile-{person.username}")
     expect(profile).to_have_accessible_name("View profile")
     expect(profile).to_have_attribute("href", f"/experts/{person.username}/")
+    recommendation = card.get_by_test_id(f"experts-recommend-{person.username}")
+    expect(recommendation).to_have_accessible_name("Recommend")
+    assert (recommendation.get_attribute("href") or "").startswith("mailto:?subject=")
     if authenticated:
         contact = card.get_by_test_id(f"experts-reach-out-{person.username}")
         expect(contact).to_have_accessible_name("Reach out")
@@ -260,8 +264,8 @@ def _card_actions(
         expect(button).to_have_accessible_name(f"Reach out to {person.name}")
         contact = card.get_by_test_id("experts-reach-out-guest-tooltip")
         expect(contact).to_have_accessible_description(_GUEST_EXPLANATION)
-        expect(card.get_by_role("link")).to_have_count(1)
-    return profile, contact
+        expect(card.get_by_role("link")).to_have_count(2)
+    return profile, recommendation, contact
 
 
 def _assert_tab_order(page: Page, actions: list[Locator]) -> None:
@@ -286,9 +290,9 @@ def _assert_tab_order(page: Page, actions: list[Locator]) -> None:
                         }];
                     }));
             }""")
-        assert (
-            not coverings
-        ), f"Action label is occluded: {action.get_attribute('data-testid')} {coverings}"
+        assert not coverings, (
+            f"Action label is occluded: {action.get_attribute('data-testid')} {coverings}"
+        )
 
 
 def _wait_for_scroll_to_settle(page: Page) -> None:

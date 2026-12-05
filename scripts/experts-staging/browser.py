@@ -18,6 +18,7 @@ from playwright.sync_api import (
     expect,
     sync_playwright,
 )
+from tests.support.experts_guest_mailto import assert_guest_mailto_policy
 
 from contract import allow_browser_request, validate_source_files
 
@@ -145,7 +146,8 @@ def capture_guest(context: BrowserContext) -> list[dict[str, Any]]:
             expect(
                 page.get_by_role("heading", name="Maria Rodriguez", exact=True)
             ).to_be_visible()
-            assert not page.locator('a[href^="mailto:"]').count()
+            assert_guest_mailto_policy(page.content())
+            expect(page.get_by_test_id("experts-recommend-mrodriguez")).to_be_visible()
     return rows
 
 

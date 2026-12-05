@@ -15,7 +15,7 @@ from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from playwright.sync_api import (
     Browser,
@@ -320,27 +320,69 @@ def open_ranked_profile(page: Page, username: str) -> None:
 
 
 def maria_breakdown(page: Page, total: int = 8200, development: int = 1000) -> None:
-    """Reconcile actual public source and category rows with the displayed total.
+    """Reconcile actual public source and category charts with the displayed total.
 
     :param page: Actual Maria public detail.
     :param total: Expected total, e.g. 8200 or 8205 after a real copy.
     :param development: Exact Development amount, e.g. 1000 or 1005.
-    :return: None after every baseline or expected-delta row agrees.
+    :return: None after every baseline or expected-delta spoke agrees.
     :raises AssertionError: A source, subtotal, category or total differs.
     """
     expect(page.get_by_test_id("expert-karma-total")).to_have_text(f"{total:,}")
     expect(page.get_by_test_id("expert-primary-category")).to_have_text("Design")
-    source = page.get_by_test_id("karma-source-breakdown")
-    expect(source.locator("tbody").get_by_role("rowheader")).to_have_text(
-        ["Released playbooks", "PIP contributions", "Consumption", "Learning"]
+    assert_radar(
+        page.get_by_test_id("karma-source-breakdown"),
+        (
+            ("Released playbooks", 5000),
+            ("PIP contributions", 1600),
+            ("Consumption", 1200),
+            ("Learning", 400 + total - 8200),
+        ),
     )
-    expect(source.locator("tbody").get_by_role("cell")).to_have_text(
-        ["5,000", "1,600", "1,200", f"{400 + total - 8200:,}"]
+    assert_radar(
+        page.get_by_test_id("karma-category-breakdown"),
+        (("Design", 7200), ("Development", development)),
     )
-    expect(source.locator("tfoot").get_by_role("cell")).to_have_text(f"{total:,}")
-    expect(
-        page.get_by_test_id("karma-category-breakdown").locator("dt, dd")
-    ).to_have_text(["Design", "7,200", "Development", f"{development:,}"])
+
+
+def assert_radar(region: Locator, expected: tuple[tuple[str, int], ...]) -> None:
+    """Check each visible radar spoke's name and exact ledger amount.
+
+    :param region: Actual source or category chart.
+    :param expected: Ordered name/amount pairs. Example: (("Design", 7200),).
+    :return: None after every spoke is visible and agrees.
+    :raises AssertionError: A chart, label or amount differs.
+    """
+    expect(region).to_be_visible()
+    expect(region).to_have_attribute("role", "img")
+    spokes = region.locator(".karma-radar-label")
+    expect(spokes).to_have_count(len(expected))
+    for index, (label, amount) in enumerate(expected):
+        spoke = spokes.nth(index)
+        name = spoke.locator(".karma-radar-name")
+        expect(name).to_be_visible()
+        expect(name).to_have_text(label)
+        value = spoke.locator(".karma-radar-value")
+        expect(value).to_be_visible()
+        assert int(value.inner_text().replace(",", "")) == amount
+
+
+def assert_maria_recommend(page: Page, summary: str) -> None:
+    """Inspect Maria's rendered recommendation without launching a mail client.
+
+    :param page: Actual public profile or leaderboard with Maria listed.
+    :param summary: Exact expected public contribution paragraph.
+    :return: None after the destination contains only the expected public fields.
+    :raises AssertionError: The link has a recipient or different public content.
+    """
+    link = page.get_by_test_id("experts-recommend-mrodriguez")
+    expect(link).to_be_visible()
+    href = urlsplit(link.get_attribute("href") or "")
+    assert href.scheme == "mailto" and not (href.netloc or href.path or href.fragment)
+    assert parse_qs(href.query) == {
+        "subject": ["My recommendation: Maria Rodriguez"],
+        "body": [f"{summary}\n\n{urljoin(page.url, _MARIA)}"],
+    }
 
 
 def inspect_evidence(page: Page, oracle: dict[str, Any]) -> tuple[str, ...]:
@@ -449,12 +491,14 @@ def nomination_handoff(
     back(page, _MARIA)
     expect(page.get_by_test_id("user-display")).to_have_text("esvensson")
     name = page.get_by_role("heading", name="Maria Rodriguez", exact=True).inner_text()
-    contact = page.get_by_role("toolbar", name="Expert contact").get_by_role(
+    contact = page.get_by_role("toolbar", name="Expert actions").get_by_role(
         "link", name="Reach out", exact=True
     )
     contact.scroll_into_view_if_needed()
     contact_geometry = assert_contact_reachable(contact)
     expect(contact).to_have_attribute("href", _CONTACT)
+    summary = page.get_by_test_id("expert-contribution-summary").inner_text()
+    assert_maria_recommend(page, summary)
     destination = contact.get_attribute("href")
     snapshot(page, "nomination", "E07-unsent-contact")
     result = nomination_record(name, activities, destination, monotonic() - started)
@@ -606,32 +650,26 @@ def own_summary(page: Page, oracle: dict[str, Any], total: int) -> None:
 
 
 def own_sources(profile: Locator, total: int) -> None:
-    """Reconcile all four real source rows and both category subtotals.
+    """Reconcile all four source spokes and both category subtotals.
 
     :param profile: Actual Maria own-profile region.
     :param total: Expected8200 or8205 from this one real copy.
     :return: None when every displayed source and category agrees.
     :raises AssertionError: Any numeric reconciliation differs.
     """
-    sources = profile.get_by_test_id("profile-karma-source-breakdown")
-    expect(sources.get_by_role("rowheader")).to_have_text(
-        ["Released", "PIP", "Consumption", "Learning", "Total"]
+    assert_radar(
+        profile.get_by_test_id("profile-karma-source-breakdown"),
+        (
+            ("Released", 5000),
+            ("PIP", 1600),
+            ("Consumption", 1200),
+            ("Learning", 400 + total - 8200),
+        ),
     )
-    amounts = sources.get_by_role("cell").all_inner_texts()
-    assert [int(value.replace(",", "")) for value in amounts] == [
-        5000,
-        1600,
-        1200,
-        400 + total - 8200,
-        total,
-    ]
-    categories = profile.get_by_test_id("profile-karma-category-breakdown")
-    expect(categories.get_by_role("term")).to_have_text(["Design", "Development"])
-    amounts = categories.get_by_role("definition").all_inner_texts()
-    assert [int(value.replace(",", "")) for value in amounts] == [
-        7200,
-        1000 + total - 8200,
-    ]
+    assert_radar(
+        profile.get_by_test_id("profile-karma-category-breakdown"),
+        (("Design", 7200), ("Development", 1000 + total - 8200)),
+    )
 
 
 def account_controls(profile: Locator) -> None:
@@ -862,9 +900,10 @@ def inspect_copy_totals(page: Page, case: str) -> None:
     expect(page.get_by_test_id("expert-karma-total")).to_have_text(
         "12,455" if eligible else "12,450"
     )
-    expect(
-        page.get_by_test_id("karma-category-breakdown").locator("dt, dd")
-    ).to_have_text(["Development", "12,455" if eligible else "12,450"])
+    assert_radar(
+        page.get_by_test_id("karma-category-breakdown"),
+        (("Development", 12455 if eligible else 12450),),
+    )
     expect(page.get_by_test_id("expert-numeric-fallback")).to_have_text(
         f"2 released playbooks · {48 if eligible else 47} copies"
     )

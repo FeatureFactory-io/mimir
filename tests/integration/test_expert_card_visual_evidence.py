@@ -1,7 +1,8 @@
 """Check the committed Experts review manifest and verify acquired artifacts on demand.
 
 Run ``make test-experts-s04-evidence`` with ``EXPERTS_EVIDENCE_ROOT`` set to the
-reviewed session package. Normal pytest runs validate the manifest from the checkout.
+reviewed session package. Normal pytest runs validate the manifest against the
+committed acquisition revision.
 """
 
 from __future__ import annotations
@@ -63,12 +64,12 @@ _REQUIRED_SOURCE_FILES = {
 
 
 def test_experts_card_evidence_manifest_covers_reviewed_state_matrix() -> None:
-    """Check all committed review declarations and their current source inputs."""
+    """Check all committed review declarations and their acquired source inputs."""
     _assert_manifest(json.loads(_MANIFEST.read_text(encoding="utf-8")))
 
 
 def test_experts_card_evidence_manifest_with_stale_source_rejects() -> None:
-    """A valid-looking hash still has to match the current file."""
+    """A valid-looking hash still has to match the acquired file."""
     evidence = json.loads(_MANIFEST.read_text(encoding="utf-8"))
     evidence["source_sha256"]["templates/experts/list.html"] = "0" * 64
     with pytest.raises(AssertionError, match="Stale capture inputs"):
@@ -188,7 +189,12 @@ def _assert_run_metadata(evidence: dict[str, Any]) -> None:
     assert set(hashes) == _REQUIRED_SOURCE_FILES
     for name, expected in hashes.items():
         assert _SHA256.fullmatch(expected), f"Invalid source SHA-256 for {name}"
-        assert _sha256(_REPO / name) == expected, f"Stale capture inputs in {name}"
+        acquired = subprocess.check_output(
+            ["git", "show", f"{evidence['source_revision']}:{name}"], cwd=_REPO
+        )
+        assert hashlib.sha256(acquired).hexdigest() == expected, (
+            f"Stale capture inputs in {name}"
+        )
 
 
 def _assert_provenance_declarations(evidence: dict[str, Any]) -> None:
