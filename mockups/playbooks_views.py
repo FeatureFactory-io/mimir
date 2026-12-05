@@ -10,6 +10,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from methodology.models.playbook import Playbook
+from methodology.services.expert_text import category_icon
 from mockups.views import MOCK_INDEX_GROUPS, _index_group_with_hrefs
 
 logger = logging.getLogger(__name__)
@@ -233,6 +234,7 @@ def _category_options(selected: str, *, is_guest: bool) -> list[dict]:
     options = [
         {
             "label": "All categories",
+            "icon": category_icon(LIST_CATEGORY_ALL),
             "url": _url(LIST_CATEGORY_ALL),
             "current": selected == LIST_CATEGORY_ALL,
             "test_id": "playbooks-category-all",
@@ -242,6 +244,7 @@ def _category_options(selected: str, *, is_guest: bool) -> list[dict]:
         options.append(
             {
                 "label": label,
+                "icon": category_icon(slug),
                 "url": _url(slug),
                 "current": slug == selected,
                 "test_id": f"playbooks-category-{slug}",

@@ -968,6 +968,14 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
   font-weight: 500;
   line-height: 1.35;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.experts-category-pills .nav-link i {
+  font-size: 0.85em;
+  opacity: 0.92;
 }
 
 .experts-card .expert-identification {

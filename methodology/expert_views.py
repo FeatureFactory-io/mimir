@@ -25,7 +25,11 @@ from methodology.services.expert_recommend import (
     build_expert_recommend_mailto,
     build_expert_recommend_mailto_from_projection,
 )
-from methodology.services.expert_text import CATEGORY_LABELS, category_label
+from methodology.services.expert_text import (
+    CATEGORY_LABELS,
+    category_icon,
+    category_label,
+)
 from methodology.services.experts_service import (
     _CORRELATION_ID,
     LIST_CATEGORY_ALL,
@@ -111,6 +115,7 @@ def _category_select_options(
         {
             "slug": LIST_CATEGORY_ALL,
             "label": "All categories",
+            "icon": category_icon(LIST_CATEGORY_ALL),
             "url": f"{list_path}?{urlencode({'category': LIST_CATEGORY_ALL})}",
             "current": selected_category == LIST_CATEGORY_ALL,
             "test_id": "experts-category-all",
@@ -120,6 +125,7 @@ def _category_select_options(
         {
             "slug": slug,
             "label": label,
+            "icon": category_icon(slug),
             "url": f"{list_path}?{urlencode({'category': slug})}",
             "current": slug == selected_category,
             "test_id": f"experts-category-{slug}",

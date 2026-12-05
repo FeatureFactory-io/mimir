@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import pytest
 
+from methodology.models.playbook import Playbook
 from methodology.services.expert_text import (
+    ALL_CATEGORIES_ICON,
+    CATEGORY_ICONS,
+    category_icon,
     category_label,
     display_initials,
     format_karma,
@@ -65,3 +69,21 @@ def test_format_karma_and_category_label_with_cedar_values_matches_ui() -> None:
     assert format_karma(8200) == "8,200"
     assert format_karma(0) == "0"
     assert category_label("design") == "Design"
+
+
+def test_category_icon_with_all_and_each_choice_returns_fa_pro_glyph() -> None:
+    """Every Playbook category and All categories maps to one FA Pro solid icon."""
+    assert category_icon("all") == ALL_CATEGORIES_ICON
+    assert category_icon("design") == "fa-pen-ruler"
+    for slug, _label in Playbook.CATEGORY_CHOICES:
+        assert slug in CATEGORY_ICONS
+        assert category_icon(slug).startswith("fa-")
+
+
+@pytest.mark.parametrize("value", ["", " ", None, "unknown", "Design"])
+def test_category_icon_with_unsupported_value_raises_value_error(
+    value: object,
+) -> None:
+    """Reject labels and unknown slugs the same way category_label does."""
+    with pytest.raises(ValueError):
+        category_icon(value)

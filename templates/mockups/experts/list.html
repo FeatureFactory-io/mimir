@@ -3,13 +3,7 @@
 {% block experts_content %}
 <header class="hg-page-header mb-4"><h1 class="hg-page-title d-flex align-items-center gap-2"><i class="fa-solid fa-user-graduate hg-page-title-icon text-primary" aria-hidden="true"></i><span>Experts</span></h1><p class="text-muted mb-0">Top contributors by playbook category</p></header>
 {% if not mock_authenticated %}<div class="alert alert-info" data-testid="guest-auth-banner">Sign in to reach out to a contributor. <a href="{% url 'login' %}">Sign In</a> · <a href="{% url 'register' %}">Register</a></div>{% endif %}
-<div class="mb-3" data-testid="experts-category-tabs">
-  <label class="form-label hg-label-caps mb-1" for="experts-category-select">Category</label>
-  <select id="experts-category-select" class="form-select form-select-sm bg-body-secondary border-0 rounded-2" data-testid="experts-category-select" aria-label="Filter by playbook category">
-    <option value="?category=all">All categories</option>
-    {% for slug, label in categories %}<option value="?category={{ slug }}{% if not mock_authenticated %}&amp;guest=1{% endif %}" {% if label == selected_category %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-</div>
+{% include "includes/category_pills.html" with category_options=category_options nav_test_id="experts-category-tabs" %}
 <section data-testid="experts-leaderboard" aria-label="Ranked contributors">
 {% if state == 'loading' %}<div class="card hg-card card-body" role="status" data-testid="experts-loading">Loading contributors…</div>
 {% elif state == 'error' %}<div class="alert alert-danger" role="alert" data-testid="experts-error">Contributors could not be loaded. <a href="{% url 'mockup_experts_list' %}">Try again</a></div>

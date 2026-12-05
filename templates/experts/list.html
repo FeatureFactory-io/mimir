@@ -17,12 +17,7 @@
   <a href="{% url 'register' %}" data-testid="experts-guest-register">Register</a>
 </div>
 {% endif %}
-<nav class="nav nav-pills flex-wrap justify-content-center mb-3 experts-category-pills" aria-label="Playbook category" data-testid="experts-category-tabs">
-  {% for category in category_options %}
-  <a class="nav-link{% if category.current %} active{% endif %}" href="{{ category.url }}"
-     {% if category.current %}aria-current="page"{% endif %} data-testid="{{ category.test_id }}">{{ category.label }}</a>
-  {% endfor %}
-</nav>
+{% include "includes/category_pills.html" with category_options=category_options nav_test_id="experts-category-tabs" %}
 <section data-testid="experts-leaderboard" aria-label="Ranked contributors">
   {% for person in people %}
   <article class="card hg-card experts-card mb-3" data-testid="experts-card-{{ person.username }}"

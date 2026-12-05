@@ -7,6 +7,7 @@ import logging
 import math
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.http import Http404, HttpRequest, HttpResponse
@@ -15,6 +16,7 @@ from django.urls import reverse
 
 from methodology.context_processors import build_shell_context
 from methodology.models.playbook import Playbook
+from methodology.services.expert_text import category_icon
 from mockups.views import MOCK_INDEX_GROUPS, _index_group_with_hrefs
 
 logger = logging.getLogger(__name__)
@@ -223,32 +225,86 @@ def experts_list(request: HttpRequest) -> HttpResponse:
     :param request: Prototype request with optional category/guest/state.
     :return: HTML design reference with persistent mockup chrome.
     """
-    requested = (request.GET.get("category") or "").casefold()
-    selected = next(
-        (
-            label
-            for slug, label in CATEGORIES
-            if requested in {slug.casefold(), label.casefold()}
-        ),
-        "Development",
-    )
-    people = [
-        _person(p)
-        for p in _data()["people"]
-        if p["primary_category"] == selected and p["total_karma"] > 0
-    ]
+    requested = (request.GET.get("category") or "design").casefold()
+    guest = request.GET.get("guest") == "1"
+    if requested in {"", "all"}:
+        selected_slug = "all"
+        selected_label = "All categories"
+        people = [
+            _person(p) for p in _data()["people"] if p["total_karma"] > 0
+        ]
+    else:
+        selected_label = next(
+            (
+                label
+                for slug, label in CATEGORIES
+                if requested in {slug.casefold(), label.casefold()}
+            ),
+            "Design",
+        )
+        selected_slug = next(
+            (slug for slug, label in CATEGORIES if label == selected_label),
+            "design",
+        )
+        people = [
+            _person(p)
+            for p in _data()["people"]
+            if p["primary_category"] == selected_label and p["total_karma"] > 0
+        ]
     people.sort(key=lambda p: (-p["total_karma"], p["username"]))
     context = _context(request, "FOB-EXPERTS-LIST+FIND-1")
     context.update(
         {
             "people": people[:5],
-            "selected_category": selected,
+            "selected_category": selected_label,
             "categories": CATEGORIES,
+            "category_options": _mock_category_options(selected_slug, guest=guest),
             "state": request.GET.get("state", "loaded"),
         }
     )
-    logger.info("Experts mockup list category=%s count=%s", selected, len(people[:5]))
+    logger.info(
+        "Experts mockup list category=%s count=%s",
+        selected_label,
+        len(people[:5]),
+    )
     return render(request, "mockups/experts/list.html", context)
+
+
+def _mock_category_options(selected_slug: str, *, guest: bool) -> list[dict]:
+    """Build Experts mockup pills with FA Pro icons for the shared include.
+
+    :param selected_slug: Active category slug or ``all``. Example: "design"
+    :param guest: Preserve guest=1 on links when True.
+    :return: Pill option dicts for ``includes/category_pills.html``.
+    """
+    list_path = reverse("mockup_experts_list")
+
+    def _url(slug: str) -> str:
+        params: dict[str, str] = {"category": slug}
+        if guest:
+            params["guest"] = "1"
+        return f"{list_path}?{urlencode(params)}"
+
+    options = [
+        {
+            "label": "All categories",
+            "icon": category_icon("all"),
+            "url": _url("all"),
+            "current": selected_slug == "all",
+            "test_id": "experts-category-all",
+        }
+    ]
+    for slug, label in CATEGORIES:
+        options.append(
+            {
+                "label": label,
+                "icon": category_icon(slug),
+                "url": _url(slug),
+                "current": slug == selected_slug,
+                "test_id": f"experts-category-{slug}",
+            }
+        )
+    return options
 
 
 def expert_detail(request: HttpRequest, username: str) -> HttpResponse:

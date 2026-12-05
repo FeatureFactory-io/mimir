@@ -55,16 +55,7 @@
   </div>
 </div>
 
-<nav class="nav nav-pills flex-wrap justify-content-center mb-3 experts-category-pills"
-     aria-label="Playbook category"
-     data-testid="playbooks-category-tabs">
-  {% for category in category_options %}
-  <a class="nav-link{% if category.current %} active{% endif %}"
-     href="{{ category.url }}"
-     {% if category.current %}aria-current="page"{% endif %}
-     data-testid="{{ category.test_id }}">{{ category.label }}</a>
-  {% endfor %}
-</nav>
+{% include "includes/category_pills.html" with category_options=category_options nav_test_id="playbooks-category-tabs" %}
 
 {% if has_playbooks %}
   <div class="row" data-testid="playbooks-list-section" aria-label="Playbooks in {{ selected_category_label }}">

@@ -6,6 +6,23 @@ from methodology.models.playbook import Playbook
 
 CATEGORY_LABELS = dict(Playbook.CATEGORY_CHOICES)
 
+# Font Awesome Pro solid glyph for the All-categories pill.
+ALL_CATEGORIES_ICON = "fa-grid-2"
+
+# One FA Pro solid icon per Playbook.CATEGORY_CHOICES slug (Experts + Playbooks).
+CATEGORY_ICONS = {
+    "product": "fa-cube",
+    "development": "fa-code",
+    "research": "fa-flask",
+    "design": "fa-pen-ruler",
+    "data_science": "fa-chart-scatter",
+    "creative": "fa-paintbrush",
+    "business": "fa-briefcase",
+    "investment": "fa-chart-line",
+    "management": "fa-sitemap",
+    "other": "fa-ellipsis",
+}
+
 
 def format_karma(points: int) -> str:
     """Format nonnegative integral Karma using thousands separators.
@@ -29,6 +46,20 @@ def category_label(category_slug: str) -> str:
     if not isinstance(category_slug, str) or category_slug not in CATEGORY_LABELS:
         raise ValueError("Unrecognized playbook category.")
     return CATEGORY_LABELS[category_slug]
+
+
+def category_icon(category_slug: str) -> str:
+    """Return the FA Pro solid icon name for a category slug or ``all``.
+
+    :param category_slug: Canonical slug or ``all``. Example: "design"
+    :return: Icon class fragment without the ``fa-solid`` prefix. Example: "fa-pen-ruler"
+    :raises ValueError: For an unsupported or malformed slug.
+    """
+    if category_slug == "all":
+        return ALL_CATEGORIES_ICON
+    if not isinstance(category_slug, str) or category_slug not in CATEGORY_ICONS:
+        raise ValueError("Unrecognized playbook category.")
+    return CATEGORY_ICONS[category_slug]
 
 
 def display_initials(display_name: str) -> str:
