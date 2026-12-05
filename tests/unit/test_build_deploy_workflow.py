@@ -23,3 +23,5 @@ def test_release_workflow_limits_test_bypass_to_authorized_081_release():
     workflow = BUILD_AND_DEPLOY.read_text()
     assert workflow.count("github.event.release.tag_name == 'v0.0.81'") == 1
     assert "needs.test.result == 'skipped'" in workflow
+    assert "always() && needs.build-and-push.result == 'success'" in workflow
+    assert "refs/tags/v0.0.81" in workflow
