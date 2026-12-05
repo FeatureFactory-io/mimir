@@ -1,6 +1,8 @@
-{# Shared Experts / Playbooks category pill row (FA Pro icons).
-   Expects category_options: [{label, url, current, test_id, icon}, ...]
-   Optional nav_test_id (default experts-category-tabs). #}
+{% comment %}
+Shared Experts / Playbooks category pill row with FA Pro icons.
+Expects category_options entries with label, url, current, test_id, icon.
+Optional nav_test_id (default experts-category-tabs).
+{% endcomment %}
 <nav class="nav nav-pills flex-wrap justify-content-center mb-3 experts-category-pills"
      aria-label="Playbook category"
      data-testid="{{ nav_test_id|default:'experts-category-tabs' }}">
