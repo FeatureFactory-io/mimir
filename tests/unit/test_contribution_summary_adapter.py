@@ -36,6 +36,46 @@ _SYSTEM = "Use only the example public material."
 _SECRET = "provider error detail that must stay out of logs"
 
 
+@pytest.mark.parametrize("temperature", [1.0, 0.2])
+def test_sonnet_55_with_sampling_request_omits_temperature(
+    sdk_transport: Callable[[Callable[[httpx.Request], httpx.Response]], None],
+    temperature: float,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Prove Galdr and summary omit unsupported sampling over the SDK transport.
+
+    :param sdk_transport: Real SDK with local HTTP endpoint.
+    :param temperature: Galdr or summary sampling value.
+    :param caplog: Captured safe application logs.
+    :return: None after the provider accepts both request variants.
+    :raises AssertionError: If sampling is sent or the decision is not logged.
+    """
+    bodies: list[dict[str, Any]] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "temperature" in body:
+            return httpx.Response(
+                400, json={"error": {"message": "unsupported sampling"}}
+            )
+        return httpx.Response(
+            200,
+            json=_message_body(
+                content=[{"type": "text", "text": "OK"}], stop_reason="end_turn"
+            ),
+        )
+
+    sdk_transport(respond)
+    with caplog.at_level(logging.INFO, logger="methodology.llm.anthropic_adapter"):
+        result = AnthropicAdapter("claude-sonnet-5-5").complete(
+            _MESSAGES, _SYSTEM, 1024, temperature
+        )
+    assert result.content == "OK"
+    assert len(bodies) == 1 and "temperature" not in bodies[0]
+    assert "sampling=omitted_unsupported" in caplog.text
+
+
 @pytest.fixture
 def sdk_transport(
     monkeypatch: pytest.MonkeyPatch,

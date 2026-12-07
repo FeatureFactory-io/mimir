@@ -19,6 +19,7 @@ _COMPLETE = "AnthropicAdapter.complete"
 _MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}")
 _STOP_REASON = re.compile(r"[a-z][a-z0-9_]{0,39}")
 _TOKEN_FIELDS = ("input_tokens", "output_tokens")
+_SAMPLING_UNSUPPORTED_MODELS = frozenset({"claude-sonnet-5-5"})
 
 
 class AnthropicAdapter:
@@ -52,7 +53,7 @@ class AnthropicAdapter:
         :param messages: Ordered messages. Example: (LLMMessage("user", "facts"),).
         :param system: System policy. Example: "Public contribution summarizer".
         :param max_tokens: Positive output limit. Example: 1024.
-        :param temperature: Supported sampling value. Example: 0.2.
+        :param temperature: Sampling value; omitted for models that do not support it.
         :return: Normalized response. Example: LLMResponse("Published facts.").
         :raises ValueError: For invalid completion arguments.
         :raises LLMError: For provider transport or malformed response envelope.
@@ -128,6 +129,8 @@ class AnthropicAdapter:
 
         Provider exceptions are translated to a sanitized LLMError; raw
         provider exception text must not become logs or persisted metadata.
+        Sonnet 5.5 does not accept sampling parameters; see Anthropic's
+        https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide.
 
         :param messages: Valid messages. Example: (LLMMessage("user", "facts"),).
         :param system: Valid system policy. Example: "Public summarizer".
@@ -143,6 +146,12 @@ class AnthropicAdapter:
             }
             for item in messages
         ]
+        supports_sampling = self.model_id not in _SAMPLING_UNSUPPORTED_MODELS
+        logger.info(
+            "%s | branch | sampling=%s", _COMPLETE,
+            "included" if supports_sampling else "omitted_unsupported",
+        )
+        extra_body = {"temperature": temperature} if supports_sampling else {}
         try:
             # A transport retry would consume another attempt outside Galdr's lifecycle.
             with anthropic.Anthropic(max_retries=0) as client:
@@ -151,7 +160,7 @@ class AnthropicAdapter:
                     messages=payload,
                     system=system,
                     max_tokens=max_tokens,
-                    extra_body={"temperature": temperature},
+                    extra_body=extra_body,
                 )
         except Exception:  # noqa: BLE001
             # Omit the original exception, which may contain the provider body.
