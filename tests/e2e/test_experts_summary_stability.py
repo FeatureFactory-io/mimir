@@ -300,7 +300,9 @@ def _read_changed_displays(
     _open_document(page, origin + "/experts/?category=development")
     mike = page.get_by_test_id("experts-card-mchen")
     expect(mike.get_by_test_id("expert-card-karma")).to_have_text("12,455")
-    expect(page.get_by_test_id("experts-card-mrodriguez")).to_have_count(0)
+    expect(page.get_by_test_id("experts-card-mrodriguez")).to_have_attribute(
+        "data-category-points", "1005"
+    )
 
 
 def _protected_state(mailoutbox: list[EmailMessage]) -> tuple[str, ...]:

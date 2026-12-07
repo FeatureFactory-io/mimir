@@ -204,7 +204,8 @@ def _assert_leaderboards(client: Client, cedar: CedarDataset) -> None:
     assert element_text(
         find_by_test_id(design.content, "experts-card-hint-mrodriguez")
     ) == _oracle_paragraph(cedar)
-    assert b'data-testid="experts-card-mrodriguez"' not in development.content
+    development_card = find_by_test_id(development.content, "experts-card-mrodriguez")
+    assert dict(development_card.attributes)["data-category-points"] == "1005"
     projection = ExpertsService().project_user(cedar.users_by_username[_MARIA].pk)
     assert dict(projection.category_points) == {"design": 7200, "development": 1005}
     assert projection.total_points == 8205

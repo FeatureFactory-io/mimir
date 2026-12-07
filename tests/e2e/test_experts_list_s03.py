@@ -16,7 +16,12 @@ DESIGN_RANKING = (
     ("Daniel Ortiz", "6,900"),
     ("Hana Kim", "5,800"),
 )
-DEVELOPMENT_RANKING = (("Mike Chen", "12,450"), ("Jordan Lee", "6,100"))
+DEVELOPMENT_RANKING = (
+    ("Sofia Reed", "15,400"),
+    ("Mike Chen", "12,450"),
+    ("Maria Rodriguez", "8,200"),
+    ("Jordan Lee", "6,100"),
+)
 
 
 def test_experts_list_with_design_browser_preserves_rank_order(
@@ -57,4 +62,6 @@ def test_experts_list_with_design_browser_preserves_rank_order(
         karma = card.get_by_test_id("expert-card-karma")
         expect(karma).to_be_visible()
         expect(karma).to_have_text(points)
-    expect(leaderboard.get_by_test_id("experts-card-mrodriguez")).to_have_count(0)
+    expect(leaderboard.get_by_test_id("experts-card-mrodriguez")).to_have_attribute(
+        "data-category-points", "1000"
+    )

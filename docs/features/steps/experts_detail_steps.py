@@ -46,8 +46,7 @@ def complete_stored_contribution_paragraph(context: Context) -> None:
     assert person["subject_id"] == maria_id
     assert person["summary"] == stored_summary
     paragraph = find_by_test_id(response.content, _SUMMARY_TEST_ID)
-    assert paragraph.name == "p"
-    assert paragraph.children == [stored_summary], "The rendered paragraph differs."
+    assert element_text(paragraph) == stored_summary, "The rendered paragraph differs."
 
 
 @then("the paragraph has no line clamp or ellipsis truncation")

@@ -50,7 +50,8 @@ def test_primary_category_with_cedar_tie_renders_correct_tab(
     expect(page).to_have_url(f"{list_url}?category={other_category.lower()}")
     expect(other_tab).to_have_attribute("aria-current", "page")
     expect(expected_tab).not_to_have_attribute("aria-current", "page")
-    expect(card).to_have_count(0)
+    expect(card).to_have_attribute("data-category-points", "5000")
+    expect(card.get_by_test_id("expert-card-category")).to_have_text(category)
 
     expected_tab.click()
     expect(page).to_have_url(f"{list_url}?category={category.lower()}")

@@ -11,7 +11,7 @@ from django.test import Client
 from methodology.models import AgentInteraction, ExpertProfile, KarmaAward
 from tests.support.expert_profile_handoff import extract_maria_profile_href
 from tests.support.experts_data import CedarDataset
-from tests.support.experts_html import find_by_test_id
+from tests.support.experts_html import element_text, find_by_test_id
 
 _DESIGN_PATH = "/experts/?category=design"
 _CEDAR_SENTENCE_COUNT = 9
@@ -55,7 +55,7 @@ def test_maria_profile_handoff_with_design_card_displays_full_paragraph(
         assert response.wsgi_request.user == elena
         assert response.headers["X-Request-ID"] == headers["X-Request-ID"]
     paragraph = find_by_test_id(detail.content, "expert-contribution-summary")
-    assert paragraph.name == "p" and paragraph.children == [stored]
+    assert element_text(paragraph) == stored
     assert KarmaAward.objects.count() == award_count
     assert AgentInteraction.objects.count() == interaction_count
     assert not mailoutbox

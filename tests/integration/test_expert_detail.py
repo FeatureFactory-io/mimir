@@ -5,6 +5,7 @@ from uuid import UUID
 import pytest
 from django.http import HttpResponse
 from django.test import Client
+from django.test.html import parse_html
 from django.urls import reverse
 from django.utils.html import escape
 
@@ -75,12 +76,17 @@ def test_public_detail_with_html_summary_escapes_untrusted_markup(
     """
     markup = '<script>alert("expert")</script> & <strong>example</strong>'
     maria = cedar_dataset.users_by_username["mrodriguez"]
-    ExpertProfile.objects.filter(user=maria).update(contribution_summary=markup)
+    ExpertProfile.objects.filter(user=maria).update(
+        contribution_summary=f"First paragraph.\n\n{markup}"
+    )
     response = client.get(_MARIA_PATH)
 
     assert response.status_code == 200
-    paragraph = find_by_test_id(response.content, "expert-contribution-summary")
-    assert paragraph.children == [markup]
+    summary = find_by_test_id(response.content, "expert-contribution-summary")
+    assert summary.children == [
+        parse_html("<p>First paragraph.</p>"),
+        parse_html(f"<p>{escape(markup)}</p>"),
+    ]
     assert escape(markup).encode() in response.content
     assert markup.encode() not in response.content
 
@@ -117,8 +123,7 @@ def _assert_maria_identity_and_summary(
     maria = cedar_dataset.users_by_username["mrodriguez"]
     stored = ExpertProfile.objects.get(user=maria).contribution_summary
     paragraph = find_by_test_id(response.content, "expert-contribution-summary")
-    assert paragraph.name == "p"
-    assert paragraph.children == [stored]
+    assert element_text(paragraph) == stored
     _assert_detail_header_omits_view_profile(response, maria.username)
 
 

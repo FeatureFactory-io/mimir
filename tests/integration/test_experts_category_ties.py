@@ -322,22 +322,17 @@ def _historical_release_ids(tie: CategoryTieDataset) -> dict[str, int]:
 def _assert_leaderboard_placement(
     client: Client, tie: CategoryTieDataset, expected: str
 ) -> None:
-    """Check the same person appears only in the winning production tab."""
+    """Check the same person appears in both tied tabs with the same primary badge."""
     list_url = reverse("experts_list")
     card_id = f"experts-card-{tie.user.username}"
     for selected in TIED_POINTS:
         response = client.get(list_url, {"category": selected})
         assert response.status_code == 200
-        if selected == expected:
-            card = find_by_test_id(response.content, card_id)
-            assert dict(card.attributes)["data-category-points"] == "5000"
-            assert expected.title() in element_text(card)
-            assert (
-                element_text(find_by_test_id(str(card), "expert-card-karma"))
-                == "10,000"
-            )
-        else:
-            assert f'data-testid="{card_id}"'.encode() not in response.content
+        card = find_by_test_id(response.content, card_id)
+        assert dict(card.attributes)["data-category-points"] == "5000"
+        badge = find_by_test_id(str(card), "expert-card-category")
+        assert element_text(badge) == expected.title()
+        assert element_text(find_by_test_id(str(card), "expert-card-karma")) == "10,000"
 
 
 def _apply_boundary(case: str, tie: CategoryTieDataset) -> None:
