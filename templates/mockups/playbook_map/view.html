@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% block title %}Playbook Map — Mockup{% endblock %}
+
+{% block content %}
+<!-- Screen: {{ screen_id }} -->
+<div class="alert alert-warning py-1 small mb-2" data-testid="mockup-banner">Design reference · fixture data · nothing is saved</div>
+{% if is_guest_browse %}{% include "partials/guest_auth_banner.html" %}{% endif %}
+<div data-testid="screen-id" class="visually-hidden">{{ screen_id }}</div>
+
+<div data-testid="playbooks-view_map-page">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'mockup_playbooks_list' %}" data-testid="map-breadcrumb-playbooks">Playbooks</a></li>
+      <li class="breadcrumb-item"><a href="#" data-testid="map-breadcrumb-playbook">{{ playbook.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Playbook Map</li>
+    </ol>
+  </nav>
+
+  <section class="hg-page-header rounded-2 mb-3" data-testid="map-header">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="flex-grow-1">
+        <h1 class="hg-page-title d-flex align-items-center gap-2 mb-1">
+          <i class="fa-solid fa-map hg-page-title-icon text-primary" aria-hidden="true"></i>
+          <span>Playbook Map</span>
+        </h1>
+        <p class="text-muted small mb-0">
+          {{ playbook.name }} v{{ playbook.version }} · {{ playbook.activities|length }} activities · {{ playbook.artifacts|length }} artifacts
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center" role="toolbar" aria-label="Playbook Map actions">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Show on the map">
+          <a class="btn btn-outline-primary {% if view == 'activities' %}active{% endif %}" data-testid="map-view-activities"
+             {% if view == 'activities' %}aria-current="true"{% endif %} data-bs-toggle="tooltip" title="Show the work to do"
+             href="?view=activities{% if focus is not None %}&phase={{ focus }}{% endif %}{{ extra_query }}">
+            <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i>Activities</a>
+          <a class="btn btn-outline-primary {% if view == 'artifacts' %}active{% endif %}" data-testid="map-view-artifacts"
+             {% if view == 'artifacts' %}aria-current="true"{% endif %} data-bs-toggle="tooltip" title="Show what gets produced"
+             href="?view=artifacts{% if focus is not None %}&phase={{ focus }}{% endif %}{{ extra_query }}">
+            <i class="fa-solid fa-gift me-1" aria-hidden="true"></i>Artifacts</a>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" href="#" data-testid="map-content-browser"
+           data-bs-toggle="tooltip" title="Explore this playbook as an interactive graph">
+          <i class="fa-solid fa-diagram-project me-1" aria-hidden="true"></i>Content Browser</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'mockup_playbooks_list' %}" data-testid="map-back"
+           data-bs-toggle="tooltip" title="Back to the playbook">
+          <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>Back</a>
+      </div>
+    </div>
+  </section>
+
+  {% if state == 'loading' %}
+    <div class="text-center py-5" data-testid="map-loading">
+      <div class="spinner-border spinner-border-sm text-secondary" role="status"><span class="visually-hidden">Loading the map</span></div>
+    </div>
+  {% elif state == 'error' %}
+    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert" data-testid="map-error">
+      <span><i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i>The map could not be built.</span>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'mockup_playbook_map_view' %}" data-testid="map-error-retry"
+         data-bs-toggle="tooltip" title="Build the map again"><i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i>Retry</a>
+    </div>
+  {% elif not playbook.activities %}
+    <div class="text-center py-5 text-muted" data-testid="map-empty-state">
+      <i class="fa-solid fa-map fa-2x mb-3 d-block" aria-hidden="true"></i>
+      <p class="mb-1 fw-medium">Nothing to map yet.</p>
+      <p class="small mb-3">Add phases, workflows and activities to this playbook.</p>
+      {% if not is_guest_browse %}
+        <a href="#" class="btn btn-primary btn-sm" data-testid="empty-state-cta" data-bs-toggle="tooltip" title="Add the first workflow">
+          <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Add Workflow</a>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="row g-3 mb-3" role="search" aria-label="Playbook Map filters">
+      <div class="col-md-4 col-lg-3">
+        <label class="form-label hg-label-caps mb-1" for="map-filter-phase">Phase</label>
+        <select class="form-select form-select-sm bg-body-secondary border-0 rounded-2" id="map-filter-phase" data-testid="map-filter-phase">
+          <option value="?view={{ view }}{{ extra_query }}">All phases</option>
+          {% for row in grid.rows %}
+            <option value="?view={{ view }}&phase={{ row.phase.id }}{{ extra_query }}" {% if row.focused %}selected{% endif %}>{{ row.phase.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-xxl-9">
+        <div class="card border-0 shadow-sm rounded-3">
+          <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="text-muted small">Select a card to see its links. Solid = required, dashed = optional. Esc clears.</span>
+            <span class="d-flex gap-3 small">
+              <span class="form-check form-switch mb-0" data-bs-toggle="tooltip" title="Show codes only, to see the whole shape">
+                <input class="form-check-input" type="checkbox" id="map-compact" data-testid="map-compact">
+                <label class="form-check-label" for="map-compact">Compact</label>
+              </span>
+              <span class="form-check form-switch mb-0" data-bs-toggle="tooltip" title="Draw every link at once">
+                <input class="form-check-input" type="checkbox" id="map-all-links" data-testid="map-all-links">
+                <label class="form-check-label" for="map-all-links">All links</label>
+              </span>
+            </span>
+          </div>
+          <div class="card-body p-0">
+            <div class="mm-map-scroll" data-testid="map-grid-scroll">
+              <div class="mm-map-canvas" id="map-canvas" style="--mm-map-cols: {{ grid.columns|length }};">
+                <svg class="mm-map-links" aria-hidden="true">
+                  <defs><marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                    <path class="mm-map-arrowhead" d="M0,0 L10,5 L0,10 z"></path></marker></defs>
+                  <g id="map-lines"></g>
+                </svg>
+                <div class="mm-map-grid" data-testid="map-grid">
+                  <div class="mm-map-head mm-map-corner hg-label-caps">Phase / Workflow</div>
+                  {% for workflow in grid.columns %}
+                    <div class="mm-map-head small" data-testid="map-column-{{ workflow.code }}">
+                      <span class="fw-semibold d-block">{{ workflow.code }}</span>
+                      <span class="mm-map-label text-muted">{{ workflow.name }}</span></div>
+                  {% endfor %}
+                  {% for row in grid.rows %}
+                    <div class="mm-map-phase small" data-testid="map-row-{{ row.phase.id }}">
+                      <a class="hg-list-name-link fw-semibold" data-testid="map-row-name-{{ row.phase.id }}"
+                         href="?view={{ view }}&phase={{ row.phase.id }}{{ extra_query }}">{{ row.phase.name }}</a>
+                      <div class="text-muted">{% if row.total %}{{ row.total }} activit{{ row.total|pluralize:"y,ies" }}{% else %}No activities{% endif %}</div>
+                    </div>
+                    {% for cell in row.cells %}
+                      <div>
+                        {% if not row.collapsed %}
+                          {% for card in cell %}
+                            <button type="button" class="hg-card mm-map-card {% if card.flag %}mm-map-flagged{% endif %}"
+                                    title="{{ card.name }}" data-key="{{ card.key }}" data-name="{{ card.code }} · {{ card.name }}" data-testid="map-card-{{ card.key }}">
+                              <span class="fw-semibold">{{ card.code }}{% if card.flag %} <i class="fa-solid fa-triangle-exclamation mm-map-flag" aria-hidden="true"></i><span class="visually-hidden">needs attention</span>{% endif %}</span>
+                              <span class="mm-map-label d-block">{{ card.name }}</span>
+                              {% if card.note %}<span class="mm-map-label d-block text-muted">{{ card.note }}</span>{% endif %}
+                            </button>
+                          {% endfor %}
+                        {% endif %}
+                      </div>
+                    {% endfor %}
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="col-12 col-xxl-3 mm-map-rail" aria-label="Map details" aria-live="polite">
+        <section class="hg-rail mb-3 d-none" id="map-selection" data-testid="map-selection">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <h2 class="h6 mb-2" id="map-selection-name"></h2>
+            <button type="button" class="btn-close" id="map-selection-close" aria-label="Clear selection" title="Clear selection" data-testid="map-selection-close"></button>
+          </div>
+          <h3 class="hg-label-caps">Needs</h3><ul class="list-unstyled small" id="map-needs"></ul>
+          <h3 class="hg-label-caps">Feeds</h3><ul class="list-unstyled small" id="map-feeds"></ul>
+          <button type="button" class="btn btn-outline-primary btn-sm" data-testid="map-selection-open"
+                  data-bs-toggle="tooltip" title="Opens the detail panel in the real screen">
+            <i class="fa-solid fa-eye me-1" aria-hidden="true"></i>Open</button>
+        </section>
+
+        {% if sheet %}
+          <section class="hg-rail mb-3" data-testid="map-planning-sheet">
+            <h2 class="h6">Phase plan</h2>
+            {% if not sheet.do_count %}<p class="text-muted small mb-0">No activities in this phase yet.</p>{% else %}
+              <h3 class="hg-label-caps">Do · {{ sheet.do_count }}</h3>
+              {% for group in sheet.do %}
+                <details class="small mb-1"><summary data-testid="map-do-{{ group.workflow.code }}">{{ group.workflow.code }} · {{ group.workflow.name }} ({{ group.activities|length }})</summary>
+                  <ul class="list-unstyled ps-3 mb-1">{% for a in group.activities %}<li>{{ a.code }} {{ a.name }}</li>{% endfor %}</ul></details>
+              {% endfor %}
+              <h3 class="hg-label-caps mt-3">Create · {{ sheet.create|length }}</h3>
+              <ul class="list-unstyled small">{% for x in sheet.create %}<li>{{ x.name }} <span class="text-muted">{{ x.by }}{% if x.required %} · required{% endif %}</span></li>{% empty %}<li class="text-muted">Nothing</li>{% endfor %}</ul>
+              <h3 class="hg-label-caps">Bring from earlier phases · {{ sheet.bring|length }}</h3>
+              <ul class="list-unstyled small mb-0">{% for x in sheet.bring %}<li>{{ x.name }} <span class="text-muted">from {{ x.by }}</span></li>{% empty %}<li class="text-muted">Nothing</li>{% endfor %}</ul>
+            {% endif %}
+          </section>
+        {% endif %}
+
+        <section class="hg-rail" data-testid="map-findings">
+          <h2 class="h6 mb-0">Needs attention</h2>
+          <p class="text-muted small">{{ finding_count }} in the whole playbook</p>
+          {% for group in findings %}
+            <details class="small" data-testid="map-finding-{{ group.key }}">
+              <summary data-testid="map-finding-toggle-{{ group.key }}">{{ group.title }} ({{ group.entries|length }})</summary>
+              {% for item in group.entries %}
+                <div class="hg-rail-item">
+                  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                  <button type="button" class="mm-map-finding" data-testid="map-finding-item-{{ group.key }}-{{ forloop.counter }}"
+                          data-key="{% if view == 'artifacts' and item.art %}{{ item.art }}{% else %}{{ item.node }}{% endif %}">{{ item.text }}</button>
+                </div>
+              {% endfor %}
+            </details>
+          {% empty %}
+            <p class="small mb-0"><i class="fa-solid fa-circle-check text-success me-1" aria-hidden="true"></i>No problems found.</p>
+          {% endfor %}
+          {% if feedback %}
+            <details class="small mt-2" data-testid="map-feedback">
+              <summary class="text-muted" data-testid="map-feedback-toggle">Feedback loops ({{ feedback|length }}), not counted</summary>
+              <ul class="list-unstyled ps-3">{% for item in feedback %}<li>{{ item.text }}</li>{% endfor %}</ul>
+            </details>
+          {% endif %}
+        </section>
+      </aside>
+    </div>
+  {% endif %}
+
+  <div class="alert alert-light border mt-3 small">
+    <strong>Mockup screens:</strong>
+    <a href="{% url 'mockup_playbook_map_view' %}">FeatureFactory</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?phase=7">Elaboration focus</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?view=artifacts">Artifacts</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?sample=spanning">Spanning workflows</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?guest=1">Guest</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?sample=empty">Empty</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?state=loading">Loading</a> ·
+    <a href="{% url 'mockup_playbook_map_view' %}?state=error">Error</a> ·
+    <a href="{% url 'mockup_index' %}">All mockups</a>
+  </div>
+</div>
+{{ links|json_script:"map-link-data" }}
+{{ names|json_script:"map-name-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const LOG = '[mockup:playbooks-view_map]';
+  console.log(LOG + ' page loaded');
+  const filter = document.getElementById('map-filter-phase');
+  if (filter) filter.addEventListener('change', () => { window.location.search = filter.value; });
+  const canvas = document.getElementById('map-canvas');
+  if (!canvas) return;
+  const links = JSON.parse(document.getElementById('map-link-data').textContent);
+  const names = JSON.parse(document.getElementById('map-name-data').textContent);
+  const cards = new Map([...canvas.querySelectorAll('.mm-map-card')].map(c => [c.dataset.key, c]));
+  const lines = document.getElementById('map-lines');
+  const allToggle = document.getElementById('map-all-links');
+  const panel = document.getElementById('map-selection');
+  let selected = null;
+
+  function anchor(card, side) {
+    const box = card.getBoundingClientRect(), base = canvas.getBoundingClientRect();
+    return { x: (side === 'left' ? box.left : box.right) - base.left, y: box.top + box.height / 2 - base.top };
+  }
+
+  function draw(link, faint) {
+    const from = cards.get(link.from), to = cards.get(link.to);
+    if (!from || !to) return;
+    const sameColumn = Math.abs(from.getBoundingClientRect().left - to.getBoundingClientRect().left) < 2;
+    const forward = from.getBoundingClientRect().left < to.getBoundingClientRect().left;
+    const a = anchor(from, sameColumn || forward ? 'right' : 'left');
+    const b = anchor(to, sameColumn || !forward ? 'right' : 'left');
+    const bend = sameColumn ? 22 : (forward ? 40 : -40);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${a.x},${a.y} C${a.x + bend},${a.y} ${b.x + (sameColumn ? bend : -bend)},${b.y} ${b.x},${b.y}`);
+    if (!link.required) path.setAttribute('stroke-dasharray', '5 4');
+    if (faint) path.classList.add('mm-map-faint');
+    else path.setAttribute('marker-end', 'url(#map-arrow)');
+    lines.appendChild(path);
+  }
+
+  function fillList(id, items) {
+    document.getElementById(id).replaceChildren(...(items.length ? items : ['Nothing']).map(text => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      return li;
+    }));
+  }
+
+  function describe(link, otherKey) {
+    const name = names[otherKey] + (cards.has(otherKey) ? '' : ' (other phase)');
+    return `${name} — via ${link.via}${link.required ? '' : ' (optional)'}`;
+  }
+
+  function render() {
+    lines.replaceChildren();
+    if (allToggle.checked) links.forEach(link => draw(link, true));
+    const related = links.filter(l => l.from === selected || l.to === selected);
+    const keep = new Set([selected, ...related.flatMap(l => [l.from, l.to])]);
+    cards.forEach((card, key) => {
+      card.classList.toggle('mm-map-dim', selected !== null && !keep.has(key));
+      card.classList.toggle('mm-map-selected', key === selected);
+      card.setAttribute('aria-pressed', String(key === selected));
+    });
+    panel.classList.toggle('d-none', selected === null);
+    if (selected === null) return;
+    related.forEach(link => draw(link, false));
+    document.getElementById('map-selection-name').textContent = cards.get(selected).dataset.name;
+    fillList('map-needs', related.filter(l => l.to === selected).map(l => describe(l, l.from)));
+    fillList('map-feeds', related.filter(l => l.from === selected).map(l => describe(l, l.to)));
+  }
+
+  function select(key) {
+    selected = cards.has(key) && key !== selected ? key : null;
+    console.log(LOG + ' selected=' + selected);
+    render();
+  }
+
+  cards.forEach((card, key) => card.addEventListener('click', () => select(key)));
+  document.querySelectorAll('.mm-map-finding').forEach(button => button.addEventListener('click', () => {
+    const card = cards.get(button.dataset.key);
+    if (!card) { console.log(LOG + ' finding not in this view: ' + button.dataset.key); return; }
+    selected = null;
+    card.scrollIntoView({ block: 'center', inline: 'center' });
+    select(button.dataset.key);
+  }));
+  document.getElementById('map-selection-close').addEventListener('click', () => select(null));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') select(null); });
+  allToggle.addEventListener('change', () => { console.log(LOG + ' all links=' + allToggle.checked); render(); });
+  document.getElementById('map-compact').addEventListener('change', event => {
+    canvas.classList.toggle('mm-map-compact', event.target.checked);
+    console.log(LOG + ' compact=' + event.target.checked);
+    render();
+  });
+  window.addEventListener('resize', render);
+});
+</script>
+{% endblock %}

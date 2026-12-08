@@ -909,6 +909,10 @@ The FOB web UI needs to display complex graph structures (workflows, activity de
 - ✅ Progressive enhancement
 - ✅ 14KB library (HTMX), very stable
 
+### Playbook Map — HTML grid with SVG overlay (proposed)
+
+`FOB-PLAYBOOKS-VIEW_MAP-1` has fixed rows (phases) and columns (workflows), so it needs no graph layout engine. It is a server-rendered Django grid with a small plain-JavaScript SVG overlay for the selected card's links; it uses neither Cytoscape.js nor Graphviz. ADR-001 still governs the Content Browser. See `docs/plans/PLAYBOOK-MAP_CHANGE_RECONCILIATION.md`.
+
 ### Interactive Graph Views — Cytoscape.js
 
 **Decision**: For pages requiring fully interactive client-side graph exploration (pan, zoom, drag, click-to-inspect, multi-entity layout), **Cytoscape.js** is the approved library. It is loaded via CDN, requires no build step, and is authored in plain browser JavaScript — consistent with the existing HTMX + Graphviz architecture. Graphviz remains the choice for static, server-rendered diagrams embedded within standard Django template pages.

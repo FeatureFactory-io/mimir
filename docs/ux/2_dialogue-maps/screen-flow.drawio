@@ -1367,4 +1367,19 @@
             </root>
         </mxGraphModel>
     </diagram>
+    <diagram name="Playbook Map" id="playbook-map">
+        <mxGraphModel dx="900" dy="500" grid="1" gridSize="10" page="1" pageWidth="900" pageHeight="420">
+            <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+                <mxCell id="pm-detail" value="Playbook detail" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="40" y="200" width="180" height="60" as="geometry"/></mxCell>
+                <mxCell id="pm-map" value="Playbook Map&#10;FOB-PLAYBOOKS-VIEW_MAP-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;" vertex="1" parent="1"><mxGeometry x="340" y="100" width="180" height="60" as="geometry"/></mxCell>
+                <mxCell id="pm-browser" value="Content Browser&#10;(unchanged)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="340" y="300" width="180" height="60" as="geometry"/></mxCell>
+                <mxCell id="pm-sheet" value="Phase planning sheet" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="660" y="40" width="180" height="60" as="geometry"/></mxCell>
+                <mxCell id="pm-card" value="Card links and detail" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="660" y="160" width="180" height="60" as="geometry"/></mxCell>
+                <mxCell id="pm-e1" value="[Playbook Map]" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=0.5;exitY=0;entryX=0;entryY=0.5;" edge="1" parent="1" source="pm-detail" target="pm-map"><mxGeometry relative="1" as="geometry"/></mxCell>
+                <mxCell id="pm-e2" value="[Content Browser]" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="pm-detail" target="pm-browser"><mxGeometry relative="1" as="geometry"/></mxCell>
+                <mxCell id="pm-e3" value="select phase" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" edge="1" parent="1" source="pm-map" target="pm-sheet"><mxGeometry relative="1" as="geometry"/></mxCell>
+                <mxCell id="pm-e4" value="select card" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" edge="1" parent="1" source="pm-map" target="pm-card"><mxGeometry relative="1" as="geometry"/></mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
 </mxfile>

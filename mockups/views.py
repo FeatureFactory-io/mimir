@@ -13,6 +13,16 @@ logger = logging.getLogger(__name__)
 
 MOCK_INDEX_GROUPS = [
     {
+        "title": "Playbook Map (Act 19)",
+        "screens": [
+            {"label": "Map — FeatureFactory", "url_name": "mockup_playbook_map_view"},
+            {"label": "Map — Elaboration focus", "url_name": "mockup_playbook_map_view", "query": {"phase": "7"}},
+            {"label": "Map — Artifacts", "url_name": "mockup_playbook_map_view", "query": {"view": "artifacts"}},
+            {"label": "Map — spanning workflows", "url_name": "mockup_playbook_map_view", "query": {"sample": "spanning"}},
+            {"label": "Map — empty", "url_name": "mockup_playbook_map_view", "query": {"sample": "empty"}},
+        ],
+    },
+    {
         'title': 'Experts and public contribution evidence',
         'screens': [
             {'label': 'Experts', 'url_name': 'mockup_experts_list'},

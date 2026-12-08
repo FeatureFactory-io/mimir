@@ -1001,3 +1001,29 @@ body.hg-landing main.hg-main {
 .karma-radar-plot[data-many-labels="true"] .karma-radar-label[data-place="right"] { grid-column: 3; }
 .karma-radar-name { display: block; max-width: 100%; font-size: 0.6875rem; font-weight: 500; color: var(--hg-ink-muted); overflow-wrap: anywhere; }
 .karma-radar-value { display: block; font-size: 0.8125rem; font-weight: 650; color: var(--hg-primary); }
+
+/* Side rail — docs/ux/IA_guidelines.md (5.2 Side Rail) */
+.hg-rail {
+  background: var(--hg-bg-surface);
+  border: 1px solid var(--hg-border);
+  border-radius: 8px;
+  padding: var(--hg-rail-padding, 0.85rem 1rem);
+}
+
+.hg-rail-item {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  font-size: 0.83rem;
+  border-bottom: 1px dashed var(--hg-border);
+}
+
+.hg-rail-item:last-child {
+  border-bottom: 0;
+}
+
+.hg-rail-item i {
+  color: var(--hg-orange);
+  margin-top: 0.12rem;
+  flex-shrink: 0;
+}

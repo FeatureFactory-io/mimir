@@ -1104,3 +1104,42 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
   padding-left: 0.25rem;
   padding-right: 0.25rem;
 }
+
+/* Playbook Map (FOB-PLAYBOOKS-VIEW_MAP-1) — docs/ux/IA_guidelines.md (5.4) */
+.mm-map-scroll { overflow: auto; max-height: max(30rem, calc(100vh - 6rem)); }
+.mm-map-canvas { position: relative; width: max-content; min-width: 100%; }
+.mm-map-canvas.mm-map-compact { --mm-map-col: 4.5rem; }
+.mm-map-scroll:has(.mm-map-compact) { max-height: none; }
+.mm-map-grid {
+  display: grid;
+  grid-template-columns: 8.5rem repeat(var(--mm-map-cols), var(--mm-map-col, 11rem));
+  gap: 1px;
+  width: max-content;
+  background: var(--hg-border);
+}
+.mm-map-grid > div { background: var(--hg-bg-surface); padding: 0.5rem; }
+.mm-map-grid > .mm-map-head { position: sticky; top: 0; z-index: 3; background: var(--hg-bg-body); }
+.mm-map-grid > .mm-map-phase { position: sticky; left: 0; z-index: 2; background: var(--hg-bg-body); }
+.mm-map-grid > .mm-map-corner { left: 0; z-index: 4; }
+.hg-card.mm-map-card {
+  width: 100%;
+  margin-bottom: 0.75rem;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--hg-ink);
+}
+.hg-card.mm-map-card.mm-map-flagged { border-color: var(--hg-orange); }
+.hg-card.mm-map-card.mm-map-dim { opacity: 0.25; }
+.hg-card.mm-map-card.mm-map-selected { outline: 3px solid var(--hg-primary); background: var(--hg-primary-100); }
+.mm-map-flag { color: var(--hg-orange); }
+.mm-map-compact .hg-card.mm-map-card { margin-bottom: 2px; padding: 0 0.1rem; text-align: center; white-space: nowrap; font-size: 0.68rem; }
+.mm-map-compact .mm-map-label { display: none !important; }
+.mm-map-links { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
+.mm-map-links path { fill: none; stroke: var(--hg-primary); stroke-width: 1.5; }
+.mm-map-links path.mm-map-faint { stroke: var(--hg-ink-muted); stroke-width: 1; opacity: 0.25; }
+.mm-map-links .mm-map-arrowhead { fill: var(--hg-primary); stroke: none; }
+@media (min-width: 1400px) { .mm-map-rail { max-height: calc(100vh - 12rem); overflow: auto; } }
+.mm-map-finding { border: 0; padding: 0; background: none; text-align: left; color: var(--hg-ink); }
+.mm-map-finding:hover { color: var(--hg-primary); text-decoration: underline; }

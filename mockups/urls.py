@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from . import experts_views
 from . import playbooks_views
+from . import playbook_map_views
 
 urlpatterns = [
     path('experts/', experts_views.experts_list, name='mockup_experts_list'),
@@ -9,6 +10,7 @@ urlpatterns = [
     path('experts/playbooks/<int:pk>/', experts_views.expert_playbook, name='mockup_experts_playbook'),
     path('experts/<str:username>/', experts_views.expert_detail, name='mockup_expert_detail'),
     path("playbooks/", playbooks_views.playbooks_list, name="mockup_playbooks_list"),
+    path("playbook-map/", playbook_map_views.playbook_map_view, name="mockup_playbook_map_view"),
     path("", views.mockup_index, name="mockup_index"),
     # ── Use cases (public landing) ────────────────────────────────────────
     path("use-cases/", views.use_cases, name="mockup_use_cases"),

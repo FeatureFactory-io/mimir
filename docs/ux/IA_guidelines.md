@@ -890,6 +890,22 @@ Use **`rounded-2`** on the header panel where the shell matches Projects / RoE (
 
 ---
 
+### 5.4 Phase × workflow grid (Playbook Map)
+
+Proposed with `FOB-PLAYBOOKS-VIEW_MAP-1`.
+
+- Page follows §3.4/§3.5 (breadcrumbs, `hg-page-header`, icon title, `role="toolbar"`); **Activities | Artifacts** sits in the toolbar.
+- Phase is a §5.2 filter-row `<select>`. **Compact** and **All links** are display switches in the grid card header.
+- Collection VIEW (§3.7.1): grid card and `hg-rail` sit 9+3 only from `xxl`; narrower, the grid is full width and the rail goes below, so the grid is never squeezed.
+- Phases are rows, workflows are columns; the phase column and workflow header stay visible while scrolling.
+- Cards are `<button class="hg-card mm-map-card">` (not `.btn`, so no per-card action icon) showing the reference code and name.
+- Findings use `--hg-orange` with `fa-triangle-exclamation` (§7.1). Status colours are never used to tell card types apart.
+- Links are drawn for the selected card only. Solid line = required, dashed = optional.
+- A finding is marked with an icon **and** text, never colour alone.
+- One side panel, in priority order: selected card, focused phase sheet, Needs attention.
+
+---
+
 ## 6. Behavior & Interactions
 
 ### 6.1 HTMX Swap Patterns

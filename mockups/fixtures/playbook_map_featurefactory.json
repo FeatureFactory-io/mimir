@@ -1,0 +1,1486 @@
+{
+ "name": "FeatureFactory",
+ "version": "14",
+ "phases": [
+  {
+   "id": 6,
+   "name": "Inception"
+  },
+  {
+   "id": 7,
+   "name": "Elaboration"
+  },
+  {
+   "id": 8,
+   "name": "Construction"
+  },
+  {
+   "id": 9,
+   "name": "Operations"
+  },
+  {
+   "id": 10,
+   "name": "Incident Response"
+  }
+ ],
+ "workflows": [
+  {
+   "id": 8,
+   "code": "ESM",
+   "name": "Envision the System"
+  },
+  {
+   "id": 9,
+   "code": "DTA",
+   "name": "Define Architecture"
+  },
+  {
+   "id": 10,
+   "code": "DSP",
+   "name": "Deploy Software Process"
+  },
+  {
+   "id": 11,
+   "code": "EST",
+   "name": "Estimate the Project"
+  },
+  {
+   "id": 12,
+   "code": "DCI",
+   "name": "Design & Deploy Cloud Infra"
+  },
+  {
+   "id": 13,
+   "code": "DCD",
+   "name": "Design & Deploy CICD"
+  },
+  {
+   "id": 14,
+   "code": "BSP",
+   "name": "Bootstrap Project"
+  },
+  {
+   "id": 15,
+   "code": "BPE",
+   "name": "Build Feature"
+  },
+  {
+   "id": 16,
+   "code": "PIN",
+   "name": "Plan Iteration"
+  },
+  {
+   "id": 17,
+   "code": "MIN",
+   "name": "Manage Iteration"
+  }
+ ],
+ "activities": [
+  {
+   "id": 35,
+   "workflow": 8,
+   "phase": 6,
+   "order": 1,
+   "name": "Establish Conventions",
+   "predecessor": null
+  },
+  {
+   "id": 36,
+   "workflow": 8,
+   "phase": 6,
+   "order": 2,
+   "name": "Define User Journey",
+   "predecessor": null
+  },
+  {
+   "id": 37,
+   "workflow": 8,
+   "phase": 6,
+   "order": 3,
+   "name": "Define Information Architecture",
+   "predecessor": null
+  },
+  {
+   "id": 38,
+   "workflow": 8,
+   "phase": 6,
+   "order": 4,
+   "name": "Create Dialogue Maps",
+   "predecessor": null
+  },
+  {
+   "id": 39,
+   "workflow": 8,
+   "phase": 6,
+   "order": 5,
+   "name": "Write Feature Files",
+   "predecessor": null
+  },
+  {
+   "id": 40,
+   "workflow": 8,
+   "phase": 6,
+   "order": 6,
+   "name": "Create Mockups",
+   "predecessor": null
+  },
+  {
+   "id": 41,
+   "workflow": 8,
+   "phase": 6,
+   "order": 7,
+   "name": "Feed into Implementation",
+   "predecessor": null
+  },
+  {
+   "id": 42,
+   "workflow": 9,
+   "phase": 6,
+   "order": 1,
+   "name": "Analyze ESM Artifacts",
+   "predecessor": null
+  },
+  {
+   "id": 43,
+   "workflow": 9,
+   "phase": 6,
+   "order": 2,
+   "name": "Define Application Blocks",
+   "predecessor": null
+  },
+  {
+   "id": 44,
+   "workflow": 9,
+   "phase": 6,
+   "order": 3,
+   "name": "Define Integration & API Design",
+   "predecessor": null
+  },
+  {
+   "id": 45,
+   "workflow": 9,
+   "phase": 6,
+   "order": 4,
+   "name": "Define Code Organization",
+   "predecessor": null
+  },
+  {
+   "id": 46,
+   "workflow": 9,
+   "phase": 6,
+   "order": 5,
+   "name": "Define Data Architecture",
+   "predecessor": null
+  },
+  {
+   "id": 47,
+   "workflow": 9,
+   "phase": 6,
+   "order": 6,
+   "name": "Define Test Strategy",
+   "predecessor": null
+  },
+  {
+   "id": 48,
+   "workflow": 9,
+   "phase": 6,
+   "order": 7,
+   "name": "Define Performance & Scalability",
+   "predecessor": null
+  },
+  {
+   "id": 49,
+   "workflow": 9,
+   "phase": 6,
+   "order": 8,
+   "name": "Define Error Handling & Resilience",
+   "predecessor": null
+  },
+  {
+   "id": 50,
+   "workflow": 9,
+   "phase": 6,
+   "order": 9,
+   "name": "Define Infrastructure",
+   "predecessor": null
+  },
+  {
+   "id": 51,
+   "workflow": 9,
+   "phase": 6,
+   "order": 10,
+   "name": "Define CI/CD Pipeline",
+   "predecessor": null
+  },
+  {
+   "id": 52,
+   "workflow": 9,
+   "phase": 6,
+   "order": 11,
+   "name": "Define Release & Rollback",
+   "predecessor": null
+  },
+  {
+   "id": 53,
+   "workflow": 9,
+   "phase": 6,
+   "order": 12,
+   "name": "Define Observability",
+   "predecessor": null
+  },
+  {
+   "id": 54,
+   "workflow": 9,
+   "phase": 6,
+   "order": 13,
+   "name": "Define Config & Secrets",
+   "predecessor": null
+  },
+  {
+   "id": 55,
+   "workflow": 9,
+   "phase": 6,
+   "order": 14,
+   "name": "Define Security",
+   "predecessor": null
+  },
+  {
+   "id": 56,
+   "workflow": 9,
+   "phase": 6,
+   "order": 15,
+   "name": "Define Backup & Recovery",
+   "predecessor": null
+  },
+  {
+   "id": 57,
+   "workflow": 9,
+   "phase": 6,
+   "order": 16,
+   "name": "Define Developer Experience",
+   "predecessor": null
+  },
+  {
+   "id": 58,
+   "workflow": 9,
+   "phase": 6,
+   "order": 17,
+   "name": "Define Documentation Strategy",
+   "predecessor": null
+  },
+  {
+   "id": 59,
+   "workflow": 9,
+   "phase": 6,
+   "order": 18,
+   "name": "Write SAO.md",
+   "predecessor": null
+  },
+  {
+   "id": 60,
+   "workflow": 10,
+   "phase": 6,
+   "order": 1,
+   "name": "Verify ESM Artifacts",
+   "predecessor": null
+  },
+  {
+   "id": 61,
+   "workflow": 10,
+   "phase": 6,
+   "order": 2,
+   "name": "Verify DTA Artifacts",
+   "predecessor": null
+  },
+  {
+   "id": 62,
+   "workflow": 10,
+   "phase": 6,
+   "order": 3,
+   "name": "Verify Architecture & Code Organization",
+   "predecessor": null
+  },
+  {
+   "id": 63,
+   "workflow": 10,
+   "phase": 6,
+   "order": 4,
+   "name": "Choose Target AI IDE",
+   "predecessor": null
+  },
+  {
+   "id": 64,
+   "workflow": 10,
+   "phase": 6,
+   "order": 5,
+   "name": "Generate AI IDE Configuration",
+   "predecessor": null
+  },
+  {
+   "id": 65,
+   "workflow": 10,
+   "phase": 6,
+   "order": 6,
+   "name": "Review & Commit",
+   "predecessor": null
+  },
+  {
+   "id": 66,
+   "workflow": 11,
+   "phase": 7,
+   "order": 1,
+   "name": "Assess Estimation Readiness",
+   "predecessor": null
+  },
+  {
+   "id": 67,
+   "workflow": 11,
+   "phase": 7,
+   "order": 2,
+   "name": "Calibrate Reference Stories",
+   "predecessor": null
+  },
+  {
+   "id": 68,
+   "workflow": 11,
+   "phase": 7,
+   "order": 3,
+   "name": "Size Scenarios (Level 1 SWAG)",
+   "predecessor": null
+  },
+  {
+   "id": 69,
+   "workflow": 11,
+   "phase": 7,
+   "order": 4,
+   "name": "Assess Risk Multipliers",
+   "predecessor": null
+  },
+  {
+   "id": 70,
+   "workflow": 11,
+   "phase": 7,
+   "order": 5,
+   "name": "Produce Rough Estimates + AFP",
+   "predecessor": null
+  },
+  {
+   "id": 71,
+   "workflow": 11,
+   "phase": 7,
+   "order": 6,
+   "name": "Decompose Work Packages (Level 2)",
+   "predecessor": null
+  },
+  {
+   "id": 72,
+   "workflow": 11,
+   "phase": 7,
+   "order": 7,
+   "name": "Run Monte Carlo Simulation",
+   "predecessor": null
+  },
+  {
+   "id": 73,
+   "workflow": 11,
+   "phase": 7,
+   "order": 8,
+   "name": "Sprint Close & Rebaseline",
+   "predecessor": null
+  },
+  {
+   "id": 74,
+   "workflow": 12,
+   "phase": 7,
+   "order": 1,
+   "name": "Review SAO & Define Infra Requirements",
+   "predecessor": null
+  },
+  {
+   "id": 75,
+   "workflow": 12,
+   "phase": 7,
+   "order": 2,
+   "name": "Scaffold Infra Repo & CDK Project",
+   "predecessor": null
+  },
+  {
+   "id": 76,
+   "workflow": 12,
+   "phase": 7,
+   "order": 3,
+   "name": "Build VPC & Networking Stack",
+   "predecessor": null
+  },
+  {
+   "id": 77,
+   "workflow": 12,
+   "phase": 7,
+   "order": 4,
+   "name": "Build EKS Cluster & ECR Stack",
+   "predecessor": null
+  },
+  {
+   "id": 78,
+   "workflow": 12,
+   "phase": 7,
+   "order": 5,
+   "name": "Build Route53 & DNS Stack",
+   "predecessor": null
+  },
+  {
+   "id": 79,
+   "workflow": 12,
+   "phase": 7,
+   "order": 6,
+   "name": "Create Infra GH Workflow",
+   "predecessor": null
+  },
+  {
+   "id": 80,
+   "workflow": 12,
+   "phase": 7,
+   "order": 7,
+   "name": "Deploy & Verify Cloud Environment",
+   "predecessor": null
+  },
+  {
+   "id": 81,
+   "workflow": 13,
+   "phase": 7,
+   "order": 1,
+   "name": "Review SAO & Define CICD Requirements",
+   "predecessor": null
+  },
+  {
+   "id": 82,
+   "workflow": 13,
+   "phase": 7,
+   "order": 2,
+   "name": "Create Helm Chart & Values",
+   "predecessor": null
+  },
+  {
+   "id": 83,
+   "workflow": 13,
+   "phase": 7,
+   "order": 3,
+   "name": "Add Container & Deploy Make Targets",
+   "predecessor": null
+  },
+  {
+   "id": 84,
+   "workflow": 13,
+   "phase": 7,
+   "order": 4,
+   "name": "Build CI Pipeline",
+   "predecessor": null
+  },
+  {
+   "id": 85,
+   "workflow": 13,
+   "phase": 7,
+   "order": 5,
+   "name": "Build CD Pipeline",
+   "predecessor": null
+  },
+  {
+   "id": 86,
+   "workflow": 13,
+   "phase": 7,
+   "order": 6,
+   "name": "Implement Switch & Rollback",
+   "predecessor": null
+  },
+  {
+   "id": 87,
+   "workflow": 13,
+   "phase": 7,
+   "order": 7,
+   "name": "End-to-End Pipeline Verification",
+   "predecessor": null
+  },
+  {
+   "id": 88,
+   "workflow": 14,
+   "phase": 7,
+   "order": 1,
+   "name": "Verify & Install Prerequisites",
+   "predecessor": null
+  },
+  {
+   "id": 89,
+   "workflow": 14,
+   "phase": 7,
+   "order": 2,
+   "name": "Initialize Repository",
+   "predecessor": null
+  },
+  {
+   "id": 90,
+   "workflow": 14,
+   "phase": 7,
+   "order": 3,
+   "name": "Scaffold Project Structure",
+   "predecessor": null
+  },
+  {
+   "id": 91,
+   "workflow": 14,
+   "phase": 7,
+   "order": 4,
+   "name": "Initialize Runtimes & Dependencies",
+   "predecessor": null
+  },
+  {
+   "id": 92,
+   "workflow": 14,
+   "phase": 7,
+   "order": 5,
+   "name": "Configure Dev Tooling",
+   "predecessor": null
+  },
+  {
+   "id": 93,
+   "workflow": 14,
+   "phase": 7,
+   "order": 6,
+   "name": "Create Makefile",
+   "predecessor": null
+  },
+  {
+   "id": 94,
+   "workflow": 14,
+   "phase": 7,
+   "order": 7,
+   "name": "Create Welcome Page & Verify",
+   "predecessor": null
+  },
+  {
+   "id": 95,
+   "workflow": 14,
+   "phase": 7,
+   "order": 8,
+   "name": "Configure Observability & Logging",
+   "predecessor": null
+  },
+  {
+   "id": 96,
+   "workflow": 15,
+   "phase": 8,
+   "order": 1,
+   "name": "Plan Feature",
+   "predecessor": null
+  },
+  {
+   "id": 97,
+   "workflow": 15,
+   "phase": 8,
+   "order": 2,
+   "name": "Implement Backend",
+   "predecessor": null
+  },
+  {
+   "id": 98,
+   "workflow": 15,
+   "phase": 8,
+   "order": 3,
+   "name": "Implement Frontend",
+   "predecessor": null
+  },
+  {
+   "id": 99,
+   "workflow": 15,
+   "phase": 8,
+   "order": 4,
+   "name": "Implement Feature Acceptance Tests",
+   "predecessor": null
+  },
+  {
+   "id": 100,
+   "workflow": 15,
+   "phase": 8,
+   "order": 5,
+   "name": "Implement Journey Certification Tests",
+   "predecessor": null
+  },
+  {
+   "id": 101,
+   "workflow": 15,
+   "phase": 8,
+   "order": 6,
+   "name": "Check Definition of Done",
+   "predecessor": null
+  },
+  {
+   "id": 102,
+   "workflow": 15,
+   "phase": 8,
+   "order": 7,
+   "name": "Finalize Feature",
+   "predecessor": null
+  },
+  {
+   "id": 103,
+   "workflow": 15,
+   "phase": 8,
+   "order": 8,
+   "name": "Process Change Request",
+   "predecessor": null
+  },
+  {
+   "id": 104,
+   "workflow": 16,
+   "phase": 8,
+   "order": 1,
+   "name": "Orient & Validate Scope",
+   "predecessor": null
+  },
+  {
+   "id": 105,
+   "workflow": 16,
+   "phase": 8,
+   "order": 2,
+   "name": "Contract",
+   "predecessor": 104
+  },
+  {
+   "id": 110,
+   "workflow": 16,
+   "phase": 8,
+   "order": 3,
+   "name": "Publish",
+   "predecessor": null
+  },
+  {
+   "id": 111,
+   "workflow": 16,
+   "phase": 8,
+   "order": 4,
+   "name": "Human Acceptance",
+   "predecessor": 110
+  },
+  {
+   "id": 113,
+   "workflow": 17,
+   "phase": 8,
+   "order": 1,
+   "name": "Activate Iteration",
+   "predecessor": null
+  },
+  {
+   "id": 114,
+   "workflow": 17,
+   "phase": 8,
+   "order": 2,
+   "name": "Execute Loop",
+   "predecessor": 113
+  },
+  {
+   "id": 115,
+   "workflow": 17,
+   "phase": 8,
+   "order": 3,
+   "name": "Handle Drift",
+   "predecessor": 114
+  },
+  {
+   "id": 118,
+   "workflow": 17,
+   "phase": 8,
+   "order": 4,
+   "name": "Close Iteration",
+   "predecessor": null
+  }
+ ],
+ "artifacts": [
+  {
+   "id": 13,
+   "name": "CD Pipeline (GitHub Actions)",
+   "type": "Code",
+   "required": true,
+   "producer": 85,
+   "consumers": [
+    {
+     "activity": 86,
+     "required": true
+    },
+    {
+     "activity": 87,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "name": "CDK Stack Templates",
+   "type": "Code",
+   "required": true,
+   "producer": 76,
+   "consumers": [
+    {
+     "activity": 77,
+     "required": true
+    },
+    {
+     "activity": 78,
+     "required": true
+    },
+    {
+     "activity": 79,
+     "required": true
+    },
+    {
+     "activity": 80,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "name": "CI Pipeline (GitHub Actions)",
+   "type": "Code",
+   "required": true,
+   "producer": 84,
+   "consumers": [
+    {
+     "activity": 86,
+     "required": true
+    },
+    {
+     "activity": 87,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "name": "CLAUDE.md Template",
+   "type": "Template",
+   "required": true,
+   "producer": 64,
+   "consumers": [
+    {
+     "activity": 65,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "name": "Copilot Instructions Template",
+   "type": "Template",
+   "required": false,
+   "producer": 64,
+   "consumers": [
+    {
+     "activity": 65,
+     "required": false
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Definition of Done Checklist Template",
+   "type": "Template",
+   "required": true,
+   "producer": 101,
+   "consumers": [
+    {
+     "activity": 64,
+     "required": true
+    },
+    {
+     "activity": 97,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    },
+    {
+     "activity": 99,
+     "required": true
+    },
+    {
+     "activity": 100,
+     "required": false
+    },
+    {
+     "activity": 102,
+     "required": true
+    },
+    {
+     "activity": 103,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "name": "Estimation Reference Table",
+   "type": "Document",
+   "required": true,
+   "producer": 67,
+   "consumers": [
+    {
+     "activity": 68,
+     "required": true
+    },
+    {
+     "activity": 70,
+     "required": true
+    },
+    {
+     "activity": 71,
+     "required": true
+    },
+    {
+     "activity": 73,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "name": "Estimation Template (Excel)",
+   "type": "Document",
+   "required": true,
+   "producer": 68,
+   "consumers": [
+    {
+     "activity": 70,
+     "required": true
+    },
+    {
+     "activity": 71,
+     "required": true
+    },
+    {
+     "activity": 72,
+     "required": true
+    },
+    {
+     "activity": 73,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "name": "Execution Manifest",
+   "type": "Document",
+   "required": true,
+   "producer": 105,
+   "consumers": [
+    {
+     "activity": 73,
+     "required": true
+    },
+    {
+     "activity": 110,
+     "required": true
+    },
+    {
+     "activity": 111,
+     "required": true
+    },
+    {
+     "activity": 113,
+     "required": true
+    },
+    {
+     "activity": 114,
+     "required": true
+    },
+    {
+     "activity": 115,
+     "required": true
+    },
+    {
+     "activity": 118,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "name": "Feature File Template (Gherkin)",
+   "type": "Template",
+   "required": true,
+   "producer": 39,
+   "consumers": [
+    {
+     "activity": 35,
+     "required": false
+    },
+    {
+     "activity": 64,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "Feature Files",
+   "type": "Document",
+   "required": true,
+   "producer": 39,
+   "consumers": [
+    {
+     "activity": 68,
+     "required": true
+    },
+    {
+     "activity": 71,
+     "required": true
+    },
+    {
+     "activity": 96,
+     "required": true
+    },
+    {
+     "activity": 97,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    },
+    {
+     "activity": 99,
+     "required": true
+    },
+    {
+     "activity": 100,
+     "required": true
+    },
+    {
+     "activity": 101,
+     "required": true
+    },
+    {
+     "activity": 114,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "name": "GitHub Issues (Scenario Plans)",
+   "type": "Other",
+   "required": true,
+   "producer": 110,
+   "consumers": [
+    {
+     "activity": 111,
+     "required": true
+    },
+    {
+     "activity": 114,
+     "required": true
+    },
+    {
+     "activity": 115,
+     "required": true
+    },
+    {
+     "activity": 118,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "name": "GitHub Milestone",
+   "type": "Other",
+   "required": true,
+   "producer": 110,
+   "consumers": [
+    {
+     "activity": 111,
+     "required": true
+    },
+    {
+     "activity": 113,
+     "required": true
+    },
+    {
+     "activity": 114,
+     "required": true
+    },
+    {
+     "activity": 115,
+     "required": true
+    },
+    {
+     "activity": 118,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "name": "GitHub Release",
+   "type": "Other",
+   "required": true,
+   "producer": 118,
+   "consumers": [
+    {
+     "activity": 67,
+     "required": false
+    },
+    {
+     "activity": 73,
+     "required": true
+    },
+    {
+     "activity": 104,
+     "required": false
+    },
+    {
+     "activity": 105,
+     "required": false
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "HTML Mockups",
+   "type": "Code",
+   "required": true,
+   "producer": 40,
+   "consumers": [
+    {
+     "activity": 71,
+     "required": false
+    },
+    {
+     "activity": 96,
+     "required": false
+    },
+    {
+     "activity": 98,
+     "required": false
+    },
+    {
+     "activity": 99,
+     "required": false
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "name": "Helm Chart Template",
+   "type": "Template",
+   "required": true,
+   "producer": 82,
+   "consumers": [
+    {
+     "activity": 64,
+     "required": true
+    },
+    {
+     "activity": 83,
+     "required": true
+    },
+    {
+     "activity": 85,
+     "required": true
+    },
+    {
+     "activity": 86,
+     "required": true
+    },
+    {
+     "activity": 87,
+     "required": false
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "IA Guidelines",
+   "type": "Document",
+   "required": true,
+   "producer": 37,
+   "consumers": [
+    {
+     "activity": 38,
+     "required": true
+    },
+    {
+     "activity": 40,
+     "required": true
+    },
+    {
+     "activity": 42,
+     "required": true
+    },
+    {
+     "activity": 60,
+     "required": true
+    },
+    {
+     "activity": 90,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "name": "IA Guidelines Template",
+   "type": "Template",
+   "required": true,
+   "producer": 37,
+   "consumers": [
+    {
+     "activity": 35,
+     "required": false
+    },
+    {
+     "activity": 64,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Implementation Plan Template",
+   "type": "Template",
+   "required": true,
+   "producer": 96,
+   "consumers": [
+    {
+     "activity": 64,
+     "required": true
+    },
+    {
+     "activity": 97,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    },
+    {
+     "activity": 99,
+     "required": true
+    },
+    {
+     "activity": 100,
+     "required": true
+    },
+    {
+     "activity": 101,
+     "required": true
+    },
+    {
+     "activity": 102,
+     "required": true
+    },
+    {
+     "activity": 103,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "name": "Infra GH Actions Workflow",
+   "type": "Code",
+   "required": true,
+   "producer": 79,
+   "consumers": [
+    {
+     "activity": 80,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "name": "Infra Repo Scaffold",
+   "type": "Template",
+   "required": true,
+   "producer": 75,
+   "consumers": [
+    {
+     "activity": 64,
+     "required": true
+    },
+    {
+     "activity": 76,
+     "required": true
+    },
+    {
+     "activity": 77,
+     "required": true
+    },
+    {
+     "activity": 78,
+     "required": true
+    },
+    {
+     "activity": 79,
+     "required": true
+    },
+    {
+     "activity": 80,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 32,
+   "name": "Lessons Learned Document",
+   "type": "Document",
+   "required": true,
+   "producer": 118,
+   "consumers": [
+    {
+     "activity": 67,
+     "required": false
+    },
+    {
+     "activity": 70,
+     "required": false
+    },
+    {
+     "activity": 73,
+     "required": false
+    },
+    {
+     "activity": 104,
+     "required": false
+    },
+    {
+     "activity": 105,
+     "required": false
+    },
+    {
+     "activity": 113,
+     "required": false
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Makefile Template",
+   "type": "Code",
+   "required": true,
+   "producer": 93,
+   "consumers": [
+    {
+     "activity": 64,
+     "required": true
+    },
+    {
+     "activity": 83,
+     "required": true
+    },
+    {
+     "activity": 88,
+     "required": false
+    },
+    {
+     "activity": 89,
+     "required": true
+    },
+    {
+     "activity": 90,
+     "required": true
+    },
+    {
+     "activity": 91,
+     "required": true
+    },
+    {
+     "activity": 92,
+     "required": true
+    },
+    {
+     "activity": 94,
+     "required": true
+    },
+    {
+     "activity": 95,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Screen Flow / Dialogue Map",
+   "type": "Diagram",
+   "required": true,
+   "producer": 38,
+   "consumers": [
+    {
+     "activity": 39,
+     "required": true
+    },
+    {
+     "activity": 40,
+     "required": true
+    },
+    {
+     "activity": 71,
+     "required": true
+    },
+    {
+     "activity": 96,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    },
+    {
+     "activity": 99,
+     "required": true
+    },
+    {
+     "activity": 100,
+     "required": true
+    },
+    {
+     "activity": 102,
+     "required": false
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "name": "System Architecture Overview Template",
+   "type": "Template",
+   "required": true,
+   "producer": 59,
+   "consumers": [
+    {
+     "activity": 61,
+     "required": true
+    },
+    {
+     "activity": 62,
+     "required": true
+    },
+    {
+     "activity": 64,
+     "required": true
+    },
+    {
+     "activity": 74,
+     "required": true
+    },
+    {
+     "activity": 81,
+     "required": true
+    },
+    {
+     "activity": 90,
+     "required": true
+    },
+    {
+     "activity": 91,
+     "required": true
+    },
+    {
+     "activity": 92,
+     "required": true
+    },
+    {
+     "activity": 95,
+     "required": true
+    },
+    {
+     "activity": 96,
+     "required": true
+    },
+    {
+     "activity": 97,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "User Journey",
+   "type": "Document",
+   "required": true,
+   "producer": 36,
+   "consumers": [
+    {
+     "activity": 38,
+     "required": true
+    },
+    {
+     "activity": 39,
+     "required": true
+    },
+    {
+     "activity": 40,
+     "required": true
+    },
+    {
+     "activity": 42,
+     "required": true
+    },
+    {
+     "activity": 60,
+     "required": true
+    },
+    {
+     "activity": 71,
+     "required": true
+    },
+    {
+     "activity": 96,
+     "required": true
+    },
+    {
+     "activity": 98,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "name": "User Journey Template",
+   "type": "Template",
+   "required": true,
+   "producer": 36,
+   "consumers": [
+    {
+     "activity": 35,
+     "required": false
+    },
+    {
+     "activity": 64,
+     "required": true
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "name": "Windsurf/Cursor Rules Template",
+   "type": "Template",
+   "required": false,
+   "producer": 64,
+   "consumers": [
+    {
+     "activity": 65,
+     "required": false
+    }
+   ]
+  }
+ ]
+}

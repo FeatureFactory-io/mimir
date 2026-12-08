@@ -3288,6 +3288,27 @@ the dialogue map under `docs/ux/2_dialogue-maps/`; the existing UAT file is exte
 with a browser-only Cedar job and separate event cases. All affected screen IDs
 must appear in their mockups, specifications, implementation templates and tests.
 
+### Act 19: Playbook Map — plan a phase and check the flow
+
+> Proposed (BPE-08, awaiting approval). Not implemented.
+
+**Goal**: Maria is about to start Elaboration. She wants to know which activities to perform, which artifacts to create, and what she needs from Inception. As the playbook author she also wants to see whether the work connects.
+
+**Entry Point**: [Playbook Map] button on the Playbook detail header, beside [Content Browser] → `/playbooks/<pk>/map/` (`FOB-PLAYBOOKS-VIEW_MAP-1`)
+
+**Grid**: phases are rows, workflows are columns. Each activity sits once in its phase/workflow cell. A switch shows **Artifacts** instead, each in its producer's cell.
+
+**Planning**: selecting a phase keeps only its workflows and opens a read-only sheet: **Do** (activities), **Create** (artifacts), **Bring** (inputs from earlier phases).
+
+**Flow check**: selecting a card draws its links. **Needs attention** lists isolated activities, unused artifacts, required inputs that arrive later, dependency loops and activities without a phase.
+
+**Relationship to Act 15**: the Content Browser is unchanged. The Map is intended to replace it later.
+
+**Feature file**: `docs/features/act-19-playbook-map/playbook-map.feature`
+
+---
+
+
 ## Journey Complete
 
 Maria's journey through Acts 0-17 demonstrates the complete Mimir MVP experience:
