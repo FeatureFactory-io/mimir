@@ -195,7 +195,7 @@
             {% include "experts/_breakdown.html" with person=contributions source_chart=source_chart category_chart=category_chart source_title="How you contribute" category_title="Where you contribute" source_breakdown_test_id="profile-karma-source-breakdown" category_breakdown_test_id="profile-karma-category-breakdown" only %}
         </aside>
 
-        <div class="col-lg-6 d-flex">
+        <div class="col-12 col-xxl-6 d-flex" data-testid="profile-pips-section">
             <div class="card profile-surface w-100">
                 <div class="profile-surface-head">
                     <h2 class="h5 mb-0"><i class="fa-solid fa-lightbulb text-primary me-2" aria-hidden="true"></i>My PIPs</h2>
@@ -208,7 +208,7 @@
                 </div>
                 <div class="card-body p-0">
                     {% if pips %}
-                    <div class="table-responsive">
+                    <div class="table-responsive d-none d-md-block" data-testid="profile-pips-table-wrap">
                         <table class="table table-hover mb-0 align-middle" data-testid="profile-pips-table">
                             <thead class="table-light">
                                 <tr>
@@ -221,8 +221,8 @@
                             <tbody>
                                 {% for pip in pips %}
                                 <tr>
-                                    <td>{{ pip.title }}</td>
-                                    <td>{{ pip.playbook.name }}</td>
+                                    <td class="text-break">{{ pip.title }}</td>
+                                    <td class="text-break">{{ pip.playbook.name }}</td>
                                     <td><span class="badge bg-secondary">{{ pip.get_status_display }}</span></td>
                                     <td class="text-end">
                                         <a href="{% url 'pip_detail' pip.pk %}"
@@ -237,6 +237,26 @@
                             </tbody>
                         </table>
                     </div>
+                    {# Below md: one stacked row per PIP, so nothing scrolls sideways. #}
+                    <ul class="list-group list-group-flush d-md-none" data-testid="profile-pips-list">
+                        {% for pip in pips %}
+                        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="fw-medium text-break">{{ pip.title }}</div>
+                                <div class="small text-muted text-break">{{ pip.playbook.name }}</div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                <span class="badge bg-secondary">{{ pip.get_status_display }}</span>
+                                <a href="{% url 'pip_detail' pip.pk %}"
+                                   class="btn btn-sm btn-outline-secondary"
+                                   data-bs-toggle="tooltip"
+                                   title="View this PIP">
+                                    <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>View
+                                </a>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
                     {% else %}
                     <p class="text-muted p-3 mb-0">You have not created any PIPs yet.</p>
                     {% endif %}
@@ -244,7 +264,7 @@
             </div>
         </div>
 
-        <div class="col-lg-6 d-flex">
+        <div class="col-12 col-xxl-6 d-flex" data-testid="profile-playbooks-section">
             <div class="card profile-surface w-100">
                 <div class="profile-surface-head">
                     <h2 class="h5 mb-0"><i class="fa-solid fa-book-open text-primary me-2" aria-hidden="true"></i>My playbooks</h2>
@@ -257,7 +277,7 @@
                 </div>
                 <div class="card-body p-0">
                     {% if playbooks %}
-                    <div class="table-responsive">
+                    <div class="table-responsive d-none d-md-block" data-testid="profile-playbooks-table-wrap">
                         <table class="table table-hover mb-0 align-middle" data-testid="profile-playbooks-table">
                             <thead class="table-light">
                                 <tr>
@@ -270,7 +290,7 @@
                             <tbody>
                                 {% for pb in playbooks %}
                                 <tr>
-                                    <td>{{ pb.name }}</td>
+                                    <td class="text-break">{{ pb.name }}</td>
                                     <td>v{{ pb.version }}</td>
                                     <td><span class="badge bg-secondary">{{ pb.get_status_display }}</span></td>
                                     <td class="text-end">
@@ -286,6 +306,25 @@
                             </tbody>
                         </table>
                     </div>
+                    <ul class="list-group list-group-flush d-md-none" data-testid="profile-playbooks-list">
+                        {% for pb in playbooks %}
+                        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="fw-medium text-break">{{ pb.name }}</div>
+                                <div class="small text-muted">v{{ pb.version }}</div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                <span class="badge bg-secondary">{{ pb.get_status_display }}</span>
+                                <a href="{% url 'playbook_detail' pb.pk %}"
+                                   class="btn btn-sm btn-outline-secondary"
+                                   data-bs-toggle="tooltip"
+                                   title="View this playbook">
+                                    <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>View
+                                </a>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
                     {% else %}
                     <p class="text-muted p-3 mb-0">You do not own any playbooks yet.</p>
                     {% endif %}

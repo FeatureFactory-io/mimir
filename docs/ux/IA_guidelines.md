@@ -806,6 +806,14 @@ A small settings form inside a card (e.g. Profile → *Your contributions*: **Sh
 - Visibility: the button is **hidden until a field differs from its rendered value** and hides again when the user restores it. Mark the form `data-dirty-gated` and the button `data-dirty-action hidden`; `static/js/dirty_gated_form.js` does the rest. No change, no Save.
 - Look: `btn btn-primary btn-sm` with `fa-floppy-disk` (§5.1, §7.1) and a tooltip.
 
+#### Summary list cards (Profile: My PIPs, My playbooks)
+
+Compact record lists inside half-width cards must never scroll sideways or slide under a neighbour (§11 allows `.table-responsive` scrolling for dense data tables; these summary lists are not dense data).
+
+- **Columns:** `col-12 col-xxl-6`. The two cards stack until `xxl`, so a table never gets squeezed into half of a laptop-width content area.
+- **Two representations:** a table from `md` up (`table-responsive d-none d-md-block`, cells `text-break`) and a stacked `list-group` below `md` (`d-md-none`): title, muted secondary line, status badge and View action per row.
+- Test ids: `profile-<entity>-section`, `-table-wrap`, `-list`.
+
 #### Side Rail
 
 ```html
