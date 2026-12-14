@@ -149,10 +149,24 @@ body.mm-content-browser #browser-root {
   overflow-y: auto;
 }
 
-.mm-browser-panel-toggle {
-  width: 20px;
-  height: 20px;
+/* Shared look of the circular panel-collapse chevron (app sidebar + Content Browser left panel). */
+.mm-panel-toggle {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--hg-border, #e5e9f0);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(31, 58, 95, 0.12);
+  color: #344054;
+  display: inline-flex;
   font-size: 10px;
+  height: 20px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: 20px;
+}
+
+.mm-browser-panel-toggle {
   z-index: 9999;
   transform: translate(-50%, -50%);
 }
@@ -878,23 +892,10 @@ mark.mm-search-highlight {
   }
 
   .mm-sidebar-panel-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     position: fixed;
     top: calc(3.5rem + (100vh - 3.5rem) / 2);
     left: var(--mm-sidebar-width);
     z-index: 1020;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    font-size: 10px;
-    line-height: 1;
-    color: #344054;
-    background: #fff;
-    border: 1px solid var(--hg-border, #e5e9f0);
-    border-radius: 50%;
-    box-shadow: 0 1px 4px rgba(31, 58, 95, 0.12);
     transform: translate(-50%, -50%);
     transition: left 0.2s ease;
   }

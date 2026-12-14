@@ -814,6 +814,10 @@ Compact record lists inside half-width cards must never scroll sideways or slide
 - **Two representations:** a table from `md` up (`table-responsive d-none d-md-block`, cells `text-break`) and a stacked `list-group` below `md` (`d-md-none`): title, muted secondary line, status badge and View action per row.
 - Test ids: `profile-<entity>-section`, `-table-wrap`, `-list`.
 
+#### Panel toggle
+
+The circular chevron that collapses a side panel is one component, `mm-panel-toggle` (20px white circle, 1px `--hg-border`, soft shadow, `#344054` chevron `‹` / `›`). It is used by the **app sidebar** (`sidebar-collapse-toggle`, positioned by `mm-sidebar-panel-toggle`) and the **Content Browser left panel** (`browser-toggle-left-panel`, positioned by `mm-browser-panel-toggle`). New collapsible panels reuse it; do not restyle a Bootstrap button into a circle (the dark `btn-outline-secondary` ring is the bug this rule prevents). Parity is proved by `tests/e2e/test_panel_toggle_parity.py`.
+
 #### Side Rail
 
 ```html
