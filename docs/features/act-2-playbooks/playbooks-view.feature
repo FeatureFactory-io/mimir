@@ -109,6 +109,43 @@ Feature: FOB-PLAYBOOKS-VIEW_PLAYBOOK-1 View Playbook Details
     And the button links to /browser/<pk>/ for that playbook
     And "Content Browser" is not shown in the top navigation bar
 
+  # BPE-08 change: "How to use Playbooks?" informer — Overview tab, right rail, directly above Metadata.
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-09 Informer explains the two ways to use playbooks
+    Given Maria is on the Overview tab
+    Then data-testid "playbook-how-to-use" is rendered directly above data-testid "metadata-section"
+    And its heading reads "How to use Playbooks?"
+    And it explains: "Copy Prompt" on any Activity or Workflow, paste into your ADE prompt, no account needed
+    And it explains: connect via MCP to read every playbook you have access to
+
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-09a Guest sees all three MCP steps
+    Given Bob is not logged in
+    When Bob opens the playbook detail page for a Public Released playbook
+    Then the informer lists "Register", "API token" and "Connect your MCP" as steps 1-3
+    And "Register" links to /auth/user/register/
+    And "API token" links to /auth/user/profile/
+    And "Connect your MCP" links to /#mcp-config
+    And the informer is shown in addition to the guest banner "guest-auth-banner"
+
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-09b Signed-in user sees steps 2-3 only
+    Given Maria is authenticated in FOB
+    When she opens the playbook detail page
+    Then the informer lists "API token" and "Connect your MCP" as steps 1-2
+    And it does not show a "Register" step
+
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-09c Informer can be collapsed and the choice is remembered
+    Given the informer is expanded
+    When the viewer clicks data-testid "playbook-how-to-use-toggle"
+    Then only the informer heading remains visible
+    When the viewer opens another playbook detail page in the same browser
+    Then the informer is collapsed
+    # Only the boolean is stored client-side (localStorage key mm-how-to-use-collapsed); no server state.
+
+  Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-09d Informer is Overview-only and read-only for all viewers
+    Given any viewer who can read the playbook
+    Then the informer appears on the Overview tab
+    And it does not appear on the Workflows, History or Settings tabs
+    And it does not depend on can_edit
+
   Scenario: FOB-PLAYBOOKS-VIEW_PLAYBOOK-05 View workflows list in Overview ✅ IMPLEMENTED
     Given Maria is on the Overview tab
     Then she sees Workflows Section

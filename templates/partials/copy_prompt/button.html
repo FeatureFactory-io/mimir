@@ -7,7 +7,7 @@
             title="Copy prompt to use in your ADE"
             aria-label="Copy prompt to use in your ADE"
             data-copy-prompt-trigger
-            {% if user.is_authenticated %}
+            {% if user.is_authenticated and not no_receipt %}
             data-copy-receipt-url="{% url 'karma_copy_receipt' %}"
             data-copy-receipt-entity-type="{{ entity_type }}"
             data-copy-receipt-entity-id="{{ entity_pk|unlocalize }}"

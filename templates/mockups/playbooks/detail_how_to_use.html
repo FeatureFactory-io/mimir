@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ playbook.name }} - Playbook — How to use Mockup{% endblock %}
+
+{% block content %}
+{# Mirrors production templates/playbooks/detail.html (Overview tab); only the informer + Workflow copy buttons are new. #}
+{% if is_guest %}
+  {% include "partials/guest_auth_banner.html" %}
+{% endif %}
+<div data-testid="playbook-detail">
+    <div data-testid="playbooks-view-how-to-use-page">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'mockup_playbooks_list' %}">Playbooks</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ playbook.name }}</li>
+        </ol>
+    </nav>
+
+    <div class="hg-page-header mb-3" data-testid="playbook-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="flex-grow-1 min-w-0">
+                <h1 class="hg-page-title d-flex align-items-center gap-2 mb-1">
+                    <i class="fa-solid fa-book-sparkles hg-page-title-icon text-primary" aria-hidden="true"></i>
+                    <span>{{ playbook.name }}</span>
+                </h1>
+                <p class="text-muted small mb-1">
+                    <span class="badge bg-{{ playbook.status_color }}" data-testid="status-badge">{{ playbook.status }}</span>
+                    <span class="badge bg-secondary" data-testid="version-badge">v{{ playbook.version }}</span>
+                    <span class="badge bg-info">{{ playbook.category }}</span>
+                    <span class="badge bg-dark" data-testid="visibility-badge">{{ playbook.visibility }}</span>
+                </p>
+                <p class="text-muted small mb-0">
+                    <i class="fa-solid fa-user"></i> {{ playbook.author }}
+                    <i class="fa-solid fa-clock ms-2"></i> Updated {{ playbook.updated }} ago
+                </p>
+            </div>
+            <div role="toolbar" aria-label="Playbook actions" class="d-flex flex-wrap gap-2 align-items-center flex-shrink-0" data-testid="playbook-header-actions">
+                <a href="#" class="btn btn-outline-secondary" data-testid="playbook-content-browser"
+                   data-bs-toggle="tooltip" title="Explore this playbook as an interactive graph">
+                    <i class="fa-solid fa-diagram-project"></i> Content Browser
+                </a>
+                <a href="{% url 'mockup_playbooks_list' %}" class="btn btn-outline-secondary"
+                   data-bs-toggle="tooltip" title="Back to playbooks list">
+                    <i class="fa-solid fa-arrow-left"></i> Back
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-testid="tab-overview" id="overview-tab" type="button" role="tab"
+                    aria-selected="true" aria-controls="overview"><i class="fa-solid fa-info-circle"></i> Overview</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-testid="tab-workflows" type="button" role="tab" aria-selected="false"
+                    data-bs-toggle="tooltip" title="Not part of this mockup">
+                <i class="fa-solid fa-diagram-project"></i> Workflows <span class="badge bg-secondary ms-1">3</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-testid="tab-phases" type="button" role="tab" aria-selected="false"
+                    data-bs-toggle="tooltip" title="Not part of this mockup">
+                <i class="fa-solid fa-bars-progress"></i> Phases <span class="badge bg-secondary ms-1">8</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-testid="tab-agents" type="button" role="tab" aria-selected="false"
+                    data-bs-toggle="tooltip" title="Not part of this mockup">
+                <i class="fa-solid fa-brain-circuit"></i> Agents <span class="badge bg-secondary ms-1">5</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-testid="tab-history" type="button" role="tab" aria-selected="false"
+                    data-bs-toggle="tooltip" title="Not part of this mockup">
+                <i class="fa-solid fa-clock-rotate-left"></i> History</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="overview" role="tabpanel" aria-labelledby="overview-tab">
+            <div class="card mb-4">
+                <div class="card-header"><h5 class="mb-0"><i class="fa-solid fa-align-left"></i> Description</h5></div>
+                <div class="card-body markdown-content" data-testid="playbook-description"><p>{{ playbook.description }}</p></div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-header"><h5 class="mb-0"><i class="fa-solid fa-chart-bar"></i> Quick Stats</h5></div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                {% for stat in stats %}
+                                <div class="col-md-4 mb-3" data-testid="stat-{{ stat.key }}">
+                                    <a href="#" class="d-block text-decoration-none text-reset p-3 border rounded h-100 quick-stat-link"
+                                       data-testid="stat-{{ stat.key }}-link" data-bs-toggle="tooltip"
+                                       title="View {{ stat.label|lower }} in this playbook">
+                                        <i class="fa-solid {{ stat.icon }} fa-2x text-{{ stat.tone }} mb-2"></i>
+                                        <h3 class="mb-0">{{ stat.count }}</h3>
+                                        <small class="text-muted">{{ stat.label }}</small>
+                                    </a>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4" data-testid="workflows-section">
+                        <div class="card-header"><h5 class="mb-0"><i class="fa-solid fa-diagram-project"></i> Workflows</h5></div>
+                        <div class="card-body">
+                            <ul class="list-group list-group-flush">
+                                {% for workflow in workflows %}
+                                <li class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <i class="fa-solid fa-diagram-project text-primary"></i>
+                                        <span class="badge bg-secondary font-monospace me-1" data-testid="workflow-code-{{ workflow.pk }}">{{ workflow.abbreviation }}</span>
+                                        <a href="#" class="text-decoration-none fw-semibold" data-testid="workflow-name-link-{{ workflow.pk }}">{{ workflow.name }}</a>
+                                        <p class="mb-0 text-muted small">{{ workflow.description }}</p>
+                                    </div>
+                                    {# NEW (BPE-08): Workflow Copy Prompt row action — production partial, same as activity rows #}
+                                    <div class="flex-shrink-0">
+                                        {% include "partials/copy_prompt/row_button.html" with entity_type="workflow" entity_pk=workflow.pk entity_name=workflow.name copy_prompt_text=copy_prompt_text %}
+                                    </div>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    {% include "mockups/playbooks/_how_to_use.html" %}
+
+                    <div class="card mb-4" data-testid="metadata-section">
+                        <div class="card-header"><h5 class="mb-0"><i class="fa-solid fa-info-circle"></i> Metadata</h5></div>
+                        <div class="card-body">
+                            <dl class="row mb-0">
+                                <dt class="col-sm-5">Category:</dt><dd class="col-sm-7">{{ playbook.category }}</dd>
+                                <dt class="col-sm-5">Author:</dt>
+                                <dd class="col-sm-7" data-testid="playbook-metadata-author"><span data-testid="playbook-metadata-author-text">{{ playbook.author }}</span></dd>
+                                <dt class="col-sm-5">Created:</dt><dd class="col-sm-7">{{ playbook.created }} ago</dd>
+                                <dt class="col-sm-5">Source:</dt><dd class="col-sm-7">{{ playbook.source }}</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-light border mt-4 small" data-testid="mockup-nav">
+        <strong>Mockup screens:</strong>
+        <a href="{% url 'mockup_playbook_how_to_use_guest' %}">Guest (full informer)</a> ·
+        <a href="{% url 'mockup_playbook_how_to_use_member' %}">Signed-in (token + connect)</a> ·
+        <a href="{% url 'mockup_playbook_how_to_use_collapsed' %}">Collapsed</a> ·
+        <a href="{% url 'mockup_playbooks_list' %}">Playbooks list</a>
+    </div>
+    </div>
+</div>
+
+<style>
+/* Proposed production class .mm-how-to-use (→ static/css/mimir-app.css at BPE-03). Tokens per IA §2.1. */
+.mm-how-to-use-specimen { --bs-btn-padding-y: .05rem; --bs-btn-padding-x: .4rem; --bs-btn-font-size: .72rem; line-height: 1.3; }
+.mm-how-to-use-specimen .mm-copy-prompt-cursor-icon { height: .85em; width: .85em; }
+.mm-how-to-use-header { background: var(--hg-primary-100); color: var(--hg-primary); }
+.mm-how-to-use-header .btn-link { color: var(--hg-primary); }
+.mm-how-to-use-header .btn-link i { transition: transform .15s; }
+.mm-how-to-use-header .btn-link[aria-expanded="false"] i { transform: rotate(-90deg); }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var PAGE = '[mockup:playbook-how-to-use]';
+    var STORAGE_KEY = 'mm-how-to-use-collapsed';
+    var body = document.getElementById('how-to-use-body');
+    var toggle = document.querySelector('[data-testid="playbook-how-to-use-toggle"]');
+    console.log(PAGE, 'page loaded');
+    if (localStorage.getItem(STORAGE_KEY) === 'true' && body.classList.contains('show')) {
+        body.classList.remove('show');
+        toggle.setAttribute('aria-expanded', 'false');
+        console.log(PAGE, 'restored collapsed state from localStorage');
+    }
+    body.addEventListener('hide.bs.collapse', function () {
+        localStorage.setItem(STORAGE_KEY, 'true');
+        console.log(PAGE, 'informer collapsed (remembered)');
+    });
+    body.addEventListener('show.bs.collapse', function () {
+        localStorage.setItem(STORAGE_KEY, 'false');
+        console.log(PAGE, 'informer expanded (remembered)');
+    });
+    document.querySelectorAll('a[data-testid^="playbook-how-to-use-"]').forEach(function (link) {
+        link.addEventListener('click', function () { console.log(PAGE, 'link clicked: ' + link.dataset.testid); });
+    });
+});
+</script>
+{% endblock %}

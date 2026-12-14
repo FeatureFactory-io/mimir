@@ -75,3 +75,11 @@ Feature: FOB-COPY-PROMPT-SERVICE-1 Copy Prompt — server-built text
     Then the prompt includes skill title "Empty Skill"
     And the prompt includes an instruction line for the AI assistant
     And the service does not raise an error
+
+  # CopyPromptService.build_workflow_prompt already exists; this scenario specifies it (BPE-08).
+  Scenario: FOB-COPY-PROMPT-SERVICE-08 Workflow prompt lists activity names without full guidance
+    Given workflow "Component Development" with activities "Setup component structure" and "Add tests"
+    When CopyPromptService builds the workflow prompt
+    Then the prompt names workflow "Component Development" and playbook "React Frontend Development"
+    And the prompt lists the activity names in order
+    And the prompt does NOT include any activity guidance Markdown

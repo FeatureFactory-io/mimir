@@ -1,9 +1,13 @@
 from django.urls import path
 from . import views
 from . import experts_views
+from . import playbook_how_to_use_views as how_to_use_views
 from . import playbooks_views
 
 urlpatterns = [
+    path("playbooks/how-to-use/", how_to_use_views.how_to_use_guest, name="mockup_playbook_how_to_use_guest"),
+    path("playbooks/how-to-use/member/", how_to_use_views.how_to_use_member, name="mockup_playbook_how_to_use_member"),
+    path("playbooks/how-to-use/collapsed/", how_to_use_views.how_to_use_collapsed, name="mockup_playbook_how_to_use_collapsed"),
     path('experts/', experts_views.experts_list, name='mockup_experts_list'),
     path('experts/profile/', experts_views.expert_own_profile, name='mockup_experts_own_profile'),
     path('experts/playbooks/<int:pk>/', experts_views.expert_playbook, name='mockup_experts_playbook'),

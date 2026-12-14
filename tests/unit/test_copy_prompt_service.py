@@ -169,3 +169,15 @@ class TestCopyPromptService:
         mapped = CopyPromptService.map_activity_prompts([a1, a2])
         assert set(mapped.keys()) == {a1.pk, a2.pk}
         assert "A1" in mapped[a1.pk]
+
+    def test_workflow_prompt_lists_activity_names_without_guidance(self, playbook, workflow):
+        """FOB-COPY-PROMPT-SERVICE-08."""
+        for order, name in enumerate(["Setup component structure", "Add tests"], start=1):
+            Activity.objects.create(
+                workflow=workflow, name=name, guidance="SECRET-GUIDANCE-BODY", order=order
+            )
+        prompt = CopyPromptService.build_workflow_prompt(workflow)
+        assert f"'{workflow.name}' workflow from playbook '{playbook.name}'" in prompt
+        assert prompt.index("Setup component structure") < prompt.index("Add tests")
+        assert "SECRET-GUIDANCE-BODY" not in prompt
+

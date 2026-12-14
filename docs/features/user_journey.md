@@ -670,6 +670,10 @@ Maria clicks [View] on "React Frontend Development" from the list. The detail vi
      - Agents: 5
      - Skills: 24
      - Goals: 6 (note: Goal deferred to v2.1, shows "Coming soon")
+   - **How to use Playbooks? informer** (right rail, directly above Metadata; collapsible; remembered per browser):
+     - Way 1: [Copy Prompt] on any Activity or Workflow, paste into your ADE prompt (no account needed)
+     - Way 2: connect via MCP — [Register] (guests only) → [API token] (→ FOB-PROFILE-VIEW-1) → [Connect your MCP] (→ `/#mcp-config`)
+     - Signed-in users see only the token and connect steps
    - **Metadata**:
      - Category: Development
      - Tags: react, frontend, component-architecture
@@ -3046,9 +3050,9 @@ Entity-specific bodies: Activity → full `guidance`; Skill → `content` + meta
 | LIST+FIND row Actions | `FOB-COPY-PROMPT-LIST-1` (pattern) | `btn-group-sm` beside existing View (eye) icon |
 | Content Browser embed | (same as VIEW embed) | Inside `?embed=1` partial — no navbar |
 
-**Entity types in scope**: Activity, Skill, Agent, Rule, Artifact, PIP.
+**Entity types in scope**: Activity, Skill, Agent, Rule, Artifact, PIP, **Workflow** (BPE-08: Workflow VIEW header and Workflow rows on Playbook Overview; prompt = description + ordered activity names, no guidance).
 
-**Out of scope (collections — no Copy Prompt)**: Playbook, Phase, Workflow VIEW headers and LIST rows; Teams; Profile API token copy (Act 14); Use Cases sample commands; PIP admin-review; create/edit forms; playbook list **cards** (table Actions only for lists).
+**Out of scope (collections — no Copy Prompt)**: Playbook and Phase VIEW headers and LIST rows; Teams; Profile API token copy (Act 14); Use Cases sample commands; PIP admin-review; create/edit forms; playbook list **cards** (table Actions only for lists).
 
 **UI conventions** (see `docs/ux/IA_guidelines.md` §3.4):
 

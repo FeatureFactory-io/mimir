@@ -27,6 +27,7 @@ from methodology.forms.playbook_forms import (
     PlaybookWorkflowForm,
 )
 from methodology.models import Playbook
+from methodology.services.copy_prompt_service import CopyPromptService
 from methodology.services.expert_text import (
     LIST_CATEGORY_ALL,
     category_label,
@@ -407,6 +408,35 @@ def playbook_add(request):
 
 
 @guest_read_or_login_required
+def _log_informer_variant(request: HttpRequest, playbook_pk: int) -> str:
+    """Choose and log the "How to use Playbooks?" informer variant.
+
+    Guests see the Register step; signed-in users already have an account.
+
+    :param request: Current request. Example: anonymous GET of a public playbook.
+    :param playbook_pk: Playbook being viewed. Example: 12
+    :return: ``"guest"`` or ``"member"``.
+    """
+    variant = "member" if request.user.is_authenticated else "guest"
+    logger.info("playbook_detail informer variant=%s playbook=%s", variant, playbook_pk)
+    return variant
+
+
+def _attach_workflow_copy_prompts(playbook_pk: int, workflows: list) -> None:
+    """Attach ``copy_prompt_text`` to each workflow row for the Overview tab.
+
+    :param playbook_pk: Playbook being viewed. Example: 12
+    :param workflows: Workflow instances shown on the page (mutated in place).
+    :return: None
+    """
+    CopyPromptService.attach_copy_prompts(workflows, CopyPromptService.build_workflow_prompt)
+    logger.info(
+        "playbook_detail workflow copy prompts attached count=%s playbook=%s",
+        len(workflows),
+        playbook_pk,
+    )
+
+
 def playbook_detail(request, pk):
     """
     Display playbook detail with Overview and Workflows tabs.
@@ -448,9 +478,13 @@ def playbook_detail(request, pk):
             "expert_detail", kwargs={"username": playbook.author.username}
         )
 
+    informer_variant = _log_informer_variant(request, playbook.pk)
+    _attach_workflow_copy_prompts(playbook.pk, workflows)
+
     context = {
         "playbook": playbook,
         "workflows": workflows,
+        "informer_variant": informer_variant,
         "quick_stats": quick_stats,
         "can_edit": can_edit if request.user.is_authenticated else False,
         "agents": agents,

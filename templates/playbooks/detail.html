@@ -317,7 +317,8 @@
                             {% if workflows %}
                                 <ul class="list-group list-group-flush">
                                     {% for workflow in workflows %}
-                                        <li class="list-group-item">
+                                        <li class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                                          <div>
                                             <i class="fa-solid fa-diagram-project text-primary"></i>
                                             {% if workflow.abbreviation %}
                                             <span class="badge bg-secondary font-monospace me-1"
@@ -329,6 +330,11 @@
                                             {% if workflow.description %}
                                                 <p class="mb-0 text-muted small">{{ workflow.description|markdown|striptags|truncatewords:20 }}</p>
                                             {% endif %}
+                                          </div>
+                                          <div class="flex-shrink-0">
+                                            {# Karma receipts exist only for Activity/Skill/...; Workflow opts out. #}
+                                            {% include "partials/copy_prompt/row_button.html" with entity_type="workflow" entity_pk=workflow.pk entity_name=workflow.name copy_prompt_text=workflow.copy_prompt_text no_receipt=True %}
+                                          </div>
                                         </li>
                                     {% endfor %}
                                 </ul>
@@ -340,6 +346,8 @@
                 </div>
 
                 <div class="col-md-4">
+                    {% include "playbooks/_how_to_use.html" %}
+
                     <!-- Metadata -->
                     <div class="card mb-4" data-testid="metadata-section">
                         <div class="card-header">
@@ -575,6 +583,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/how_to_use.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('workflow-search');

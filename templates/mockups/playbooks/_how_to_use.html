@@ -1,0 +1,57 @@
+{# "How to use Playbooks?" informer — Overview rail, directly above Metadata (BPE-08). #}
+{# Tinted callout per IA §2.1 (--hg-primary-100 "callout panels"); no info/blue state colour (IA §2.2). #}
+<section class="card mb-4 mm-how-to-use"
+         data-testid="playbook-how-to-use"
+         aria-labelledby="how-to-use-heading">
+    <div class="card-header d-flex justify-content-between align-items-center mm-how-to-use-header">
+        <h5 class="mb-0" id="how-to-use-heading">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i> How to use Playbooks?
+        </h5>
+        <button type="button"
+                class="btn btn-link btn-sm p-0 text-decoration-none"
+                data-bs-toggle="collapse"
+                data-bs-target="#how-to-use-body"
+                aria-controls="how-to-use-body"
+                aria-expanded="{% if informer_collapsed %}false{% else %}true{% endif %}"
+                aria-label="Show or hide how to use Playbooks"
+                title="Show or hide this guide"
+                data-testid="playbook-how-to-use-toggle">
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="collapse{% if not informer_collapsed %} show{% endif %}" id="how-to-use-body">
+        <div class="card-body small">
+            <p class="mb-2">Two ways to put a playbook to work in your AI development environment (ADE):</p>
+
+            <p class="fw-semibold mb-1"><i class="fa-solid fa-copy me-1" aria-hidden="true"></i> 1. Copy and paste</p>
+            <p class="mb-3" data-testid="playbook-how-to-use-copy">
+                Click
+                {# Specimen of the real header-toolbar button (partials/copy_prompt/button.html): greyed, not clickable. #}
+                {# Wrapper carries the tooltip: .disabled has pointer-events:none, so the specimen itself cannot be hovered. #}
+                <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip"
+                      title="Look for this button on the workflow or activity to make &amp; copy prompt"
+                      data-testid="playbook-how-to-use-copy-hint">
+                    <span class="btn btn-outline-secondary btn-sm disabled align-baseline mm-how-to-use-specimen"
+                          aria-hidden="true" data-testid="playbook-how-to-use-copy-specimen">
+                        {% include "partials/copy_prompt/cursor_icon.html" with extra_class="me-1" %}Copy Prompt
+                    </span>
+                </span>
+                on any Activity or Workflow and paste it into your ADE prompt. No account needed.
+            </p>
+
+            <p class="fw-semibold mb-1"><i class="fa-solid fa-plug me-1" aria-hidden="true"></i> 2. Connect via MCP</p>
+            <p class="mb-2">Your assistant reads every playbook you have access to &mdash; nothing to copy.</p>
+            <ol class="mb-0 ps-3" data-testid="playbook-how-to-use-mcp-steps">
+                {% if is_guest %}
+                <li><a href="{% url 'register' %}" data-bs-toggle="tooltip"
+                       title="Create your free account" data-testid="playbook-how-to-use-register">Register</a>
+                    <span class="text-muted">(skip if you already have an account)</span></li>
+                {% endif %}
+                <li>Get your <a href="{% url 'profile' %}" data-bs-toggle="tooltip"
+                       title="Your API token is on your profile" data-testid="playbook-how-to-use-token">API token</a> from your profile</li>
+                <li><a href="{% url 'index' %}#mcp-config" data-bs-toggle="tooltip"
+                       title="Add Mimir to your AI IDE" data-testid="playbook-how-to-use-connect">Connect your MCP</a> client with that token</li>
+            </ol>
+        </div>
+    </div>
+</section>

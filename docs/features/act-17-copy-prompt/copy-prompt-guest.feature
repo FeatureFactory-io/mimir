@@ -50,3 +50,10 @@ Feature: FOB-COPY-PROMPT-GUEST-1 Copy Prompt for guests and non-owners
     When Maria opens that activity detail
     Then she sees data-testid "copy-prompt-btn"
     And she sees [Edit Activity] when can_edit is true
+
+  Scenario: FOB-COPY-PROMPT-GUEST-06 Guest copies a workflow prompt from a public playbook
+    Given Bob is not logged in
+    When Bob GET the playbook detail URL for "React Frontend Development"
+    Then each workflow row includes data-testid "copy-prompt-btn-workflow-<pk>"
+    When he clicks [Copy Prompt] on a workflow row
+    Then the clipboard receives the workflow prompt

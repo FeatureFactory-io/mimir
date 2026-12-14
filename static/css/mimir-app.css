@@ -1110,3 +1110,19 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
   padding-left: 0.25rem;
   padding-right: 0.25rem;
 }
+
+/* "How to use Playbooks?" informer (IA §5.2 Informer callout): tinted header, no accent stripe. */
+.mm-how-to-use-header {
+  background: var(--hg-primary-100);
+  color: var(--hg-primary);
+}
+.mm-how-to-use-header .btn-link { color: var(--hg-primary); }
+.mm-how-to-use-header .btn-link i { transition: transform 0.15s; }
+.mm-how-to-use-header .btn-link[aria-expanded="false"] i { transform: rotate(-90deg); }
+.mm-how-to-use-specimen {
+  --bs-btn-padding-y: 0.05rem;
+  --bs-btn-padding-x: 0.4rem;
+  --bs-btn-font-size: 0.72rem;
+  line-height: 1.3;
+}
+.mm-how-to-use-specimen .mm-copy-prompt-cursor-icon { height: 0.85em; width: 0.85em; }

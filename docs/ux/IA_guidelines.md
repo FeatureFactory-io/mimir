@@ -29,7 +29,7 @@ Every component must be:
 4. [Navigation](#4-navigation)
 5. [Component Kit](#5-component-kit)
 6. [Behavior & Interactions](#6-behavior--interactions)
-7. [Icon System — Font Awesome Free](#7-icon-system--font-awesome-free)
+7. [Icon System — Font Awesome Pro](#7-icon-system--font-awesome-pro)
 8. [Charts — Apache ECharts](#8-charts--apache-echarts)
 9. [Accessibility](#9-accessibility)
 10. [Screen ID Convention](#10-screen-id-convention)
@@ -344,7 +344,7 @@ Tabbed VIEW screens (e.g. Playbook tabs) apply **§3.7.1** on collection tabs an
 
 | Collection | Primary content (main column / full width) | Secondary (optional rail or below) |
 |---|---|---|
-| **Playbook** | Description (full width); Overview tab: Quick Stats + Workflows preview (`col-md-8`) | Metadata card (`col-md-4`) on Overview tab only |
+| **Playbook** | Description (full width); Overview tab: Quick Stats + Workflows preview (`col-md-8`) | "How to use Playbooks?" informer (§5.2 Informer callout), then Metadata card (`col-md-4`), Overview tab only |
 | **Workflow** | Description (optional card); **Activities Flow** diagram (full width) | — |
 | **Phase** | Description card; **Activities in this Phase** tables (full width, grouped by workflow) | — |
 
@@ -353,7 +353,7 @@ Tabbed VIEW screens (e.g. Playbook tabs) apply **§3.7.1** on collection tabs an
 - Do **not** force §3.7 8+4 on collections — e.g. do not put Activities Flow or phase activity tables in a `col-md-4` rail.
 - Optional short description may appear above the collection UI; it is not the page's reason for being.
 - Nested **entity** rows inside a collection (e.g. activity rows on Phase detail) keep their own Copy Prompt / View actions per §3.7 entity conventions on those rows only.
-- **Copy Prompt** is for **entities** only — not on Playbook, Phase, or Workflow VIEW headers or LIST rows.
+- **Copy Prompt** is for **entities** only — not on Playbook or Phase VIEW headers or LIST rows. **Workflow** is the exception (BPE-08): Copy Prompt appears on the Workflow VIEW header and on Workflow rows in the Playbook Overview, because the "How to use Playbooks?" informer promises it.
 
 #### Adoption audit — entity VIEW (July 2026)
 
@@ -785,6 +785,17 @@ For entity VIEW screens with multiple large regions, use the **same card + tabs 
 
 Example RoE VIEW: tabs **Rules of Engagement** (current snapshot: Metadata, Workflow, Variables, Tables, Used by) and **Versions** (immutable version log). Top toolbar stays **above** the tab card (Validate, Clone, Edit).
 
+#### Informer callout
+
+A short, dismissible "how to use this" panel at the top of a context rail. First user: **How to use Playbooks?** on Playbook VIEW → Overview (above Metadata).
+
+- Shell: standard `card mm-how-to-use` (1px `--hg-border`, no accent stripe); header tinted `--hg-primary-100` with `--hg-primary` text (§2.1 "callout panels"). Where the informer mentions a button, show a greyed, `aria-hidden` specimen of the real one (e.g. the Copy Prompt toolbar button). Do **not** use Bootstrap info/blue (§2.2: blue is a locked state colour) and do not stack it visually with `alert-info` banners.
+- Header: leading FA icon + `h5`; chevron toggle (`btn btn-link`, `aria-expanded`, `title`, `aria-label`) collapses the body (`collapse`).
+- Remember the choice per browser: boolean in `localStorage` (`mm-how-to-use-collapsed`); no server state.
+- Links are real routes with tooltips; no `href="#"`.
+- Test ids: `playbook-how-to-use`, `playbook-how-to-use-toggle`, `playbook-how-to-use-{register,token,connect}`.
+- Mockup: `/mockups/playbooks/how-to-use/`.
+
 #### Empty State
 
 ```html
@@ -999,9 +1010,9 @@ Every list and data section must handle all three:
 
 ---
 
-## 7. Icon System — Font Awesome Free
+## 7. Icon System — Font Awesome Pro
 
-**Only `fa-solid` (filled) as primary style.** `fa-regular` available for a limited free subset; `fa-brands` for logos.
+Mimir loads Font Awesome **Pro** via Kit (§1; `templates/base.html`). **`fa-solid` (filled) is the primary style.** `fa-regular` is allowed; `fa-brands` for logos. Pro-only glyphs (e.g. `fa-book-sparkles`, `fa-brain-circuit`) are in use and are fine.
 
 ### 7.1 Standard Icon Mapping
 

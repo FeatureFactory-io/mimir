@@ -69,3 +69,16 @@ Feature: FOB-COPY-PROMPT-VIEW-1 Copy Prompt on entity detail pages
     Then the embedded detail includes data-testid "copy-prompt-btn"
     When she clicks [Copy Prompt] inside the panel
     Then the clipboard receives the activity prompt without opening a new tab
+
+  # BPE-08 change: Workflow becomes a Copy Prompt entity (was a collection with no Copy Prompt).
+  Scenario: FOB-COPY-PROMPT-VIEW-12 Workflow rows on Playbook Overview include Copy Prompt
+    Given Maria is on the Overview tab of FOB-PLAYBOOKS-VIEW_PLAYBOOK-1
+    Then each row in data-testid "workflows-section" includes data-testid "copy-prompt-btn-workflow-<pk>"
+    When she clicks [Copy Prompt] on a workflow row
+    Then the clipboard receives the workflow prompt from FOB-COPY-PROMPT-SERVICE-08
+    And she remains on FOB-PLAYBOOKS-VIEW_PLAYBOOK-1
+
+  Scenario: FOB-COPY-PROMPT-VIEW-13 Workflow detail shows Copy Prompt in header actions
+    Given Maria is on FOB-WORKFLOWS-VIEW_WORKFLOW-1 for "Component Development"
+    Then she sees [Copy Prompt] with data-testid "copy-prompt-btn"
+    And the page renders a hidden textarea data-testid "copy-prompt-text-workflow-<pk>"
