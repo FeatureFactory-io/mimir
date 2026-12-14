@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}My Profile — Mimir{% endblock %}
 
 {% block content %}
@@ -142,7 +143,8 @@
                             <span class="badge text-bg-light border" data-testid="profile-primary-category">{{ contributions.primary_category|default:"No primary category" }}</span>
                         </p>
                     </div>
-                    <form method="post" action="{% url 'profile' %}" class="mb-3">
+                    <form method="post" action="{% url 'profile' %}" class="mb-3"
+                          data-testid="profile-privacy-form" data-dirty-gated>
                         {% csrf_token %}
                         <input type="hidden" name="privacy_form" value="1">
                         <div class="row g-3 mb-3">
@@ -163,11 +165,15 @@
                                 </div>
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-sm" data-testid="profile-privacy-save"
-                                data-bs-toggle="tooltip"
-                                title="Save your Experts visibility and contact preferences">
-                            <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save
-                        </button>
+                        {# Inline form action (IA §5.2): bottom-right of the fields, shown only after a change. #}
+                        <div class="d-flex justify-content-end" data-testid="profile-privacy-actions">
+                            <button type="submit" class="btn btn-primary btn-sm" data-testid="profile-privacy-save"
+                                    data-dirty-action hidden
+                                    data-bs-toggle="tooltip"
+                                    title="Save your Experts visibility and contact preferences">
+                                <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save
+                            </button>
+                        </div>
                     </form>
                     {% if contributions.summary %}
                     <p id="own-contribution-summary" class="text-break mb-0" data-testid="profile-contribution-summary">{{ contributions.summary }}</p>
@@ -359,6 +365,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/dirty_gated_form.js' %}"></script>
 <script>
 (function () {
     var input = document.getElementById('profile-api-token');

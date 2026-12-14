@@ -798,6 +798,14 @@ Example RoE VIEW: tabs **Rules of Engagement** (current snapshot: Metadata, Work
 </div>
 ```
 
+#### Inline form action
+
+A small settings form inside a card (e.g. Profile → *Your contributions*: **Show me on Experts**, **Share my email**) is not a Create/Edit page, so it has no page toolbar. Its action is a component of its own:
+
+- Placement: a `d-flex justify-content-end` row **directly below the fields**, so the button sits at the **bottom-right** of the field block (`data-testid="<form>-actions"`).
+- Visibility: the button is **hidden until a field differs from its rendered value** and hides again when the user restores it. Mark the form `data-dirty-gated` and the button `data-dirty-action hidden`; `static/js/dirty_gated_form.js` does the rest. No change, no Save.
+- Look: `btn btn-primary btn-sm` with `fa-floppy-disk` (§5.1, §7.1) and a tooltip.
+
 #### Side Rail
 
 ```html
