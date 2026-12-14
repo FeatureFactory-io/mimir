@@ -240,8 +240,12 @@ def source_sum_matches_total(context: Context, total: int) -> None:
         user=maria
     )
     assert stored and stored == original, "The stored Cedar prose changed."
-    paragraph = find_by_test_id(response.content, "profile-contribution-summary")
-    assert paragraph.name == "p" and paragraph.children == [stored], (
+    region = find_by_test_id(response.content, "profile-contribution-summary")
+    paragraphs = region.children
+    assert region.name == "div" and paragraphs and all(
+        getattr(child, "name", None) == "p" for child in paragraphs
+    ), "The summary must render one <p> per stored paragraph inside a block container."
+    assert "\n\n".join(element_text(child) for child in paragraphs) == stored, (
         "The profile did not render the full stored contribution summary."
     )
     logger.info("S12 total | exit | user_id=%s request_id=%s", maria.pk, request_id)
