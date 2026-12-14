@@ -1334,7 +1334,8 @@ function _toggleLeftPanel() {
   if (content) content.style.display = collapsed ? 'none' : '';
   if (toggle) {
     toggle.textContent = collapsed ? '›' : '‹';
-    toggle.style.left = collapsed ? '0' : expandedWidth;
+    // Collapsed: centre the 20px circle 10px in, so #browser-root's overflow:hidden never clips it.
+    toggle.style.left = collapsed ? '10px' : expandedWidth;
   }
   if (window.cy) window.cy.resize();
 }

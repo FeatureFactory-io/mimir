@@ -816,7 +816,7 @@ Compact record lists inside half-width cards must never scroll sideways or slide
 
 #### Panel toggle
 
-The circular chevron that collapses a side panel is one component, `mm-panel-toggle` (20px white circle, 1px `--hg-border`, soft shadow, `#344054` chevron `‹` / `›`). It is used by the **app sidebar** (`sidebar-collapse-toggle`, positioned by `mm-sidebar-panel-toggle`) and the **Content Browser left panel** (`browser-toggle-left-panel`, positioned by `mm-browser-panel-toggle`). New collapsible panels reuse it; do not restyle a Bootstrap button into a circle (the dark `btn-outline-secondary` ring is the bug this rule prevents). Parity is proved by `tests/e2e/test_panel_toggle_parity.py`.
+The circular chevron that collapses a side panel is one component, `mm-panel-toggle` (20px white circle, 1px `--hg-border`, soft shadow, `#344054` chevron `‹` / `›`). It is used by the **app sidebar** (`sidebar-collapse-toggle`, positioned by `mm-sidebar-panel-toggle`) and the **Content Browser left panel** (`browser-toggle-left-panel`, positioned by `mm-browser-panel-toggle`). New collapsible panels reuse it; do not restyle a Bootstrap button into a circle (the dark `btn-outline-secondary` ring is the bug this rule prevents). Parity is proved by `tests/e2e/test_panel_toggle_parity.py`, which also asserts each toggle is **displayed, hit-testable (`elementFromPoint`) and not clipped** — equal computed styles alone cannot see a `display:none` or an `overflow:hidden` parent. A collapsed panel's toggle centres **10px** from its container's left edge so the 20px circle is never half-hidden.
 
 #### Side Rail
 

@@ -892,6 +892,7 @@ mark.mm-search-highlight {
   }
 
   .mm-sidebar-panel-toggle {
+    display: inline-flex; /* overrides the mobile-first display:none above; .mm-panel-toggle is declared earlier */
     position: fixed;
     top: calc(3.5rem + (100vh - 3.5rem) / 2);
     left: var(--mm-sidebar-width);
