@@ -176,7 +176,7 @@
                         </div>
                     </form>
                     {% if contributions.summary %}
-                    <p id="own-contribution-summary" class="text-break mb-0" data-testid="profile-contribution-summary">{{ contributions.summary }}</p>
+                    <div id="own-contribution-summary" class="text-break" data-testid="profile-contribution-summary">{{ contributions.summary|linebreaks }}</div>
                     <button type="button" class="btn btn-outline-secondary btn-sm mt-2"
                             aria-expanded="false" aria-controls="own-contribution-summary"
                             aria-describedby="profile-summary-toggle-help"

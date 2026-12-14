@@ -952,6 +952,10 @@ body.mm-content-browser[data-analytics-enabled="true"] .mm-app-sidebar .offcanva
   overflow: hidden;
 }
 
+#own-contribution-summary > p:last-child {
+  margin-bottom: 0;
+}
+
 #profile-summary-toggle[aria-expanded="true"] .fa-chevron-down {
   transform: rotate(180deg);
 }
