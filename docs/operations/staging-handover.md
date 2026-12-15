@@ -27,3 +27,40 @@ Delivery owns compatibility of future dump clients with the intended recovery en
 The rebaseline backup completed at `pre-migrate/staging-rollback-baseline-49629524343/20261215T194817Z/` before deployment. The v0.0.86 amd64 recovery archive is in the private regional EB bucket at `mimir/staging-rollback/49629524343/web-image-amd64.tar.gz` (299,035,393 bytes; SHA-256 `861e07304524eeb433438e074491df08eef79bab224102ef2ab440d595ed1ea2`). Independent S3 readback matched that digest. The OCI config digest is `sha256:3081be6d2b767846916cee84df858b301376d4a432ff89d9c2424ec22b11eb30`. On a separate Docker runtime, loading the archive and running Django's system check succeeded. When restoring, use the ID returned by Docker load and verify the manifest's config digest. Containerd-backed Docker can report a different load ID.
 
 The first v0.0.86 rebaseline deployment collided with incomplete cold bootstrap. EB reported a Docker systemd dependency failure while the public application already reported the new revision. After Docker and the EB event service were healthy, redeploying the same immutable bundle reconciled control-plane and public identities. Both slots then reported v0.0.86 and `Ready/Green`, with the serving CNAME still on `mimir-idle`. The initial `OK` email at 19:41:43 UTC was a missing-data baseline before the candidate drill.
+
+## Preventive maintenance and delivery handoff
+
+Heimdall checks backup age, failed delivery jobs, open bugs and unacknowledged alerts daily. Every week, check worker disk headroom, log retention and the rollback image. Every month, rehearse an isolated restore and review costs at comparable traffic. At takeover on December 15 the shared PostgreSQL 16.13 instance had seven-day automated backup retention and a latest restorable timestamp of 19:59:54 UTC. The staging log group retained 30 days. The read-only GitHub query for open issues labeled `bug` returned zero.
+
+The Delivery Manager owns the cold rollback image dependency and dump compatibility findings before the next staging rollback window. Acceptance requires an independent pull or archive load and a native restore on the intended database engine. AIN can select these findings from this index. Denis owns the service recovery objective and tracker write scope. Until tracker acknowledgement has been exercised, Heimdall reconciles the tracker read-only and reports discrepancies in this chat. The incident queue retains 14 days of signals. Daily reconciliation must also inspect open issues outside that retention window.
+
+## December 15 hosted release and incident exercise
+
+GitHub Actions run 49629524343 passed tests, published immutable candidate images and passed staging deployment smoke at 20:17:36 UTC. The qualified web revision is `feature-operations-instrumentation-fdb2049`, EB version `v-feature-operations-instrumentation-fdb2049-r328`, ECR digest `sha256:7965413ef819c374e57329ed5bc536e3dbc486bcdb0cec3762ef9bacb677ca90`. Its physical environment is `mimir-prod` with public host `mimir-prod.us-east-1.elasticbeanstalk.com`. At the exercise, the staging worker was `i-034f9af945f5a6d7e`. Production separately reported `v0.0.86`.
+
+At 20:17:48 UTC the loopback drill (SSM `b0dfd591-9e58-4041-877d-8cab5566098d`) returned six distinct matching support IDs, `oan-stage-24b77c6765f2-1` through `-6`. The deployed CloudWatch writer recorded each exactly once as HTTP 500 with the expected revision, slot, exception and trace ID. The metric measured six errors. X-Ray returned a `mimir-web` segment for the sampled trace `1-6b21a06c-2791ac16bf4941af97f9be6f`. The normal hosted home and sign-in pages returned HTTP 200 in Chromium before and during the exercise. The sign-in form contained the password field. The hosted database check passed. User impact was confined to the private exercise listener.
+
+Heimdall's intake command for this qualification is:
+```sh
+.venv/bin/python scripts/operations/staging_watch.py --slot mimir-prod --revision feature-operations-instrumentation-fdb2049
+```
+The first successful intake published an independently observable `Mimir/Staging / WatcherHeartbeat` datapoint of 1 at 20:18 UTC. The owner is Denis and direct SNS fallback is denis@nyu.edu. A recovery requires the matching later OK transition and a passing public journey.
+
+The candidate's own pre-migrate backup at `pre-migrate/feature-operations-instrumentation-fdb2049/20261215T201522Z/mimir.sql.gz` also passed the isolated restore with the documented compatibility adapter. It contained 15 playbooks and 82 workflows, had zero unvalidated foreign keys, and passed the restored database and HTTP home checks in five seconds.
+
+For future first-time watchdog provisioning, allow a ten-minute heartbeat period containing a real poll to close before creating the missing-data alarm. Creating the alarm at 20:18 UTC, while the first heartbeat period was still open, generated a startup ALARM from pre-installation windows. Keep missing-data detection enabled during ordinary operation.
+
+At 20:20:12 UTC the fault-free handler on the same loopback path returned HTTP 200, the matching recovery support ID `oan-stage-24b77c6765f2-recovery`, and database `ok` (SSM `0bfca538-b582-46c7-85b1-2a2493d32d7e`). Saga independently found exactly one corresponding completion in CloudWatch. The watcher startup alarm separately cleared at 20:19:58 UTC. Another Codex process independently read back the candidate revision, successful staging job, environment roles and 20:18 UTC heartbeat.
+
+| December 15 UTC | HTTP alarm state | CloudWatch and receiver evidence |
+|---|---|---|
+| 20:18:43.833 | OK → ALARM | Sum 6. SNS action succeeded at .881. The staging queue delivered SNS ID `cc5caee8-a5ec-5852-bbb2-cd73070f850a`. Gmail delivered [the incident](https://mail.google.com/mail/u/?authuser=dp2580%40nyu.edu#all/1a27b5b8ac12e8cd). Denis received the chat notification. |
+| 20:23:43.833 | ALARM → OK | Sum 0 in the subsequent five-minute window. SNS action succeeded at .871. Queue SNS ID `ac19c041-3ef2-5dc2-b9fe-a3da9afd5f95`. Gmail delivered [the recovery](https://mail.google.com/mail/u/?authuser=dp2580%40nyu.edu#all/1a27b601af46d5bc). Heimdall reported recovery in chat. The post-recovery Chromium home and login checks returned 200, with DB healthy and the expected revision. |
+
+The ledger records one acknowledged episode per transition. GitHub deployment intake starts from completed run 49629524343, recorded in `~/.local/state/mimir-staging-operations/deployment.json`. Reconcile later runs against the actual hosted revision and role before advancing that cursor.
+
+## OAN activation record
+
+At 20:24:14 UTC Saga passed the hosted HTTP alarm, notification, recovery and staging deployment-observation routes for the recorded release, physical slot, worker and local Codex host. Heimdall activated chat heartbeat task `heimdall-mimir-staging-operations` after acknowledging recovery. The scheduler readback showed one active staging watcher, a ten-minute cadence and next run at 20:34:14 UTC. At handoff the first foreground intake and external CloudWatch heartbeat had been observed; the first scheduler-triggered poll was still due. CloudWatch independently alerts the owner when three ten-minute periods miss a heartbeat. Keep the host available. During a runner outage, Denis receives SNS email directly and the queue retains outstanding events for reconciliation.
+
+Overall OAN status is **degraded**. Heimdall owns staged alert response, maintenance checks and deployment observation. Tracker intake is read-only pending qualification of original-thread acknowledgement/replay. A simulated provider-impairment assessment was performed, but a provider-remediation route and fast hotfix route have no readiness decision. Refer those cases to Denis and Delivery. No production promotion or hotfix is authorized by this record.
