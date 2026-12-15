@@ -1,0 +1,115 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Mimir staging alarm, durable responder intake and owner notification.
+Parameters:
+  Slot:
+    Type: String
+    AllowedValues: [mimir-prod, mimir-idle]
+  OwnerEmail:
+    Type: String
+    NoEcho: true
+  WatchdogEnabled:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+Conditions:
+  MonitorHeartbeat: !Equals [!Ref WatchdogEnabled, 'true']
+Resources:
+  Writer:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: MimirStagingOperationalLogs
+      Roles: [aws-elasticbeanstalk-ec2-role]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/mimir/web:log-stream:${Slot}/*'
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: mimir-staging-operations
+  Owner:
+    Type: AWS::SNS::Subscription
+    Properties:
+      Protocol: email
+      Endpoint: !Ref OwnerEmail
+      TopicArn: !Ref Topic
+  Intake:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-staging-operations
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  DeliveryPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Intake]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Intake.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Ref Topic
+  Subscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: DeliveryPolicy
+    Properties:
+      TopicArn: !Ref Topic
+      Protocol: sqs
+      Endpoint: !GetAtt Intake.Arn
+  ServerErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: /mimir/web
+      FilterPattern: !Sub '{ ($.event = "http_response") && ($.environment = "${Slot}") && ($.status_code >= 500) && ($.status_code < 600) }'
+      MetricTransformations:
+        - MetricNamespace: Mimir/Staging
+          MetricName: !Sub '${Slot}-Http5xx'
+          MetricValue: '1'
+          DefaultValue: 0
+  Alarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: Subscription
+    Properties:
+      AlarmName: !Sub 'mimir-staging-${Slot}-http-5xx'
+      AlarmDescription: !Sub 'More than five Django 5xx responses in five minutes on physical slot ${Slot}. Rebind before CNAME promotion.'
+      Namespace: Mimir/Staging
+      MetricName: !Sub '${Slot}-Http5xx'
+      Period: 300
+      Statistic: Sum
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+  Watchdog:
+    Type: AWS::CloudWatch::Alarm
+    Condition: MonitorHeartbeat
+    DependsOn: Subscription
+    Properties:
+      AlarmName: !Sub 'mimir-staging-${Slot}-watcher'
+      AlarmDescription: The staging runner missed three ten-minute heartbeat windows.
+      Namespace: Mimir/Staging
+      MetricName: WatcherHeartbeat
+      Dimensions:
+        - Name: PhysicalSlot
+          Value: !Ref Slot
+      Period: 600
+      Statistic: Maximum
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+Outputs:
+  AlarmName: {Value: !Ref Alarm}
+  QueueUrl: {Value: !Ref Intake}
+  TopicArn: {Value: !Ref Topic}
