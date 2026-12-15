@@ -48,7 +48,15 @@ def main() -> None:
         release = Release(db, host)
         if args.action.startswith("idle-"):
             release.journal.exclusive("")
-            host.power(*host.slots(), args.action.split("-")[1])
+            live, idle = host.slots()
+            if args.action == "idle-start":
+                from .database import database_name
+
+                release.wake_idle(
+                    live, idle, database_name(host.settings(live)["DATABASE_URL"])
+                )
+            else:
+                host.power(live, idle, "stop")
             return
         label = args.label or os.environ["VERSION_LABEL"]
         if args.action == "stage":

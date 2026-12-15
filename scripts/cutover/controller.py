@@ -112,8 +112,7 @@ class Release:
             "old_revision": settings.get("MIMIR_GIT_REVISION"),
             "old_mode": settings.get("MIMIR_RELEASE_MODE"),
         }
-        self.host.power(live, idle, "start")
-        self._verify_idle_before_clone(idle, source)
+        self.wake_idle(live, idle, source)
         self.journal.save(label, "staging", data)
         try:
             self._attach_stage(label, data, idle, settings, bundle)
@@ -128,7 +127,7 @@ class Release:
                     f"IDLE_ENV={idle['EnvironmentName']}\nIDLE_URL=http://{idle['CNAME']}\n"
                 )
 
-    def _verify_idle_before_clone(self, idle: dict, source: str) -> None:
+    def wake_idle(self, live: dict, idle: dict, source: str) -> None:
         """Prove the previous app can only boot privately or on a closed retained DB."""
         cfg = self.host.settings(idle)
         dbname = database_name(cfg["DATABASE_URL"])
@@ -136,27 +135,32 @@ class Release:
         if dbname == source:
             raise RuntimeError("Idle shares the serving database")
         if mode == "live":
-            closed = self.db.conn.execute(
-                "SELECT NOT datallowconn FROM pg_database WHERE datname=%s", (dbname,)
-            ).fetchone()
-            recorded = self.db.conn.execute(
-                """SELECT EXISTS(SELECT FROM public.mimir_release_journal
-                WHERE phase='released' AND evidence->>'source'=%s AND evidence->>'live_id'=%s
-                AND evidence->>'old_version'=%s AND evidence->>'old_mode'='live')""",
-                (dbname, idle["EnvironmentId"], idle["VersionLabel"]),
-            ).fetchone()
-            if closed != (True,) or recorded != (True,):
-                raise RuntimeError(
-                    "Unqualified former serving environment; use parking bootstrap"
-                )
+            self._verify_retired_source(idle, dbname)
+            self.host.power(live, idle, "start")
             return
         approved = {"staging": self.db.stage, "verify": self.db.reader}.get(mode)
         if not approved or cfg["DATABASE_URL"] != for_database(approved, dbname):
             raise RuntimeError("Unexpected private slot mode or database principal")
+        self.host.power(live, idle, "start")
         self.host.probe(
             "http://" + idle["CNAME"], cfg["MIMIR_GIT_REVISION"], dbname, mode
         )
         self._verify_denial("http://" + idle["CNAME"])
+
+    def _verify_retired_source(self, idle: dict, dbname: str) -> None:
+        closed = self.db.conn.execute(
+            "SELECT NOT datallowconn FROM pg_database WHERE datname=%s", (dbname,)
+        ).fetchone()
+        recorded = self.db.conn.execute(
+            """SELECT EXISTS(SELECT FROM public.mimir_release_journal
+            WHERE phase='released' AND evidence->>'source'=%s AND evidence->>'live_id'=%s
+            AND evidence->>'old_version'=%s AND evidence->>'old_mode'='live')""",
+            (dbname, idle["EnvironmentId"], idle["VersionLabel"]),
+        ).fetchone()
+        if closed != (True,) or recorded != (True,):
+            raise RuntimeError(
+                "Unqualified former serving environment; use parking bootstrap"
+            )
 
     def _validate_candidate(
         self, image: str, bundle: Path, stage: str, fresh: str
@@ -337,6 +341,24 @@ class Release:
         phase, data = self.journal.load(label)
         if phase != "writes-may-be-open":
             raise RuntimeError("Cannot reopen writes from this state")
+        new, old, settings = self._verify_recovery_target(label, data)
+        self.host.bind(
+            new,
+            label,
+            data["revision"],
+            for_database(self.db.writer, data["fresh"]),
+            "live",
+            "",
+            settings,
+        )
+        self.host.probe("https://" + HOST, data["revision"], data["fresh"], "live")
+        self._reopen(data["revision"])
+        self.journal.save(label, "released", data)
+        self.host.power(new, old, "stop")
+
+    def _verify_recovery_target(
+        self, label: str, data: dict
+    ) -> tuple[dict, dict, dict]:
         new, old = self.host.slots()
         if (new["EnvironmentId"], old["EnvironmentId"], new["VersionLabel"]) != (
             data["idle_id"],
@@ -359,19 +381,7 @@ class Release:
             or settings["DATABASE_URL"] != for_database(self.db.writer, data["source"])
         ):
             raise RuntimeError("Unexpected runtime binding at write reopening")
-        self.host.bind(
-            new,
-            label,
-            data["revision"],
-            for_database(self.db.writer, data["fresh"]),
-            "live",
-            "",
-            settings,
-        )
-        self.host.probe("https://" + HOST, data["revision"], data["fresh"], "live")
-        self._reopen(data["revision"])
-        self.journal.save(label, "released", data)
-        self.host.power(new, old, "stop")
+        return new, old, settings
 
     def reconcile(self, label: str) -> None:
         """Record human reconciliation of paused intake after recovery or release."""
@@ -402,6 +412,11 @@ class Release:
         }:
             raise RuntimeError("No active cutover to abort")
         self.journal.save(label, "aborting", data)
+        self._restore_old(data)
+        self._reopen(data["old_revision"])
+        self.journal.save(label, "aborted", data)
+
+    def _restore_old(self, data: dict) -> None:
         current, other = self.host.slots()
         if {current["EnvironmentId"], other["EnvironmentId"]} != {
             data["live_id"],
@@ -430,8 +445,6 @@ class Release:
                 ),
                 "previous serving revision",
             )
-        self._reopen(data["old_revision"])
-        self.journal.save(label, "aborted", data)
 
     def _reopen(self, revision: str) -> None:
         """Verify public service on the intended release; restore the notice on failure."""

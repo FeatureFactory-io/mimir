@@ -20,20 +20,54 @@ def test_power_script_never_stops_prod_cname() -> None:
 
 
 def test_deploy_idle_starts_before_backup() -> None:
-    import inspect
+    from unittest.mock import Mock
     from scripts.cutover.controller import Release
 
-    body = inspect.getsource(Release.stage)
-    assert body.index("self.host.power(") < body.index("self._attach_stage(")
+    release = Release.__new__(Release)
+    events = Mock()
+    release.host = events.host
+    release.db = events.db
+    release.db.stage = "postgresql://stage@host/parking"
+    release.host.settings.return_value = {
+        "DATABASE_URL": release.db.stage,
+        "MIMIR_RELEASE_MODE": "staging",
+        "MIMIR_GIT_REVISION": "park",
+    }
+    release._verify_denial = events.denial
+    release.wake_idle({}, {"CNAME": "idle"}, "mimir")
+    assert [c[0] for c in events.mock_calls] == [
+        "host.settings",
+        "host.power",
+        "host.probe",
+        "denial",
+    ]
     assert "host network" in (ROOT / "scripts" / "run-eb-backup.sh").read_text()
 
 
 def test_promote_stops_new_idle_after_success() -> None:
-    import inspect
+    from unittest.mock import Mock
     from scripts.cutover.controller import Release
 
-    body = inspect.getsource(Release.finish)
-    assert body.index('"released"') < body.index("self.host.power(")
+    release = Release.__new__(Release)
+    events = Mock()
+    release.host, release.journal = events.host, events.journal
+    release._verify_recovery_target = Mock(return_value=({}, {}, {}))
+    release._reopen = events.reopen
+    release.db = Mock(writer="postgresql://writer@host/mimir")
+    release.journal.load.return_value = (
+        "writes-may-be-open",
+        {"fresh": "mimir_live_123", "revision": "r1"},
+    )
+    release.finish("exact-label")
+    assert [c[0] for c in events.mock_calls] == [
+        "journal.load",
+        "host.bind",
+        "host.probe",
+        "reopen",
+        "journal.save",
+        "host.power",
+    ]
+    assert release.host.power.call_args.args[-1] == "stop"
 
 
 def test_makefile_has_idle_power_targets() -> None:

@@ -19,7 +19,7 @@ from scripts.cutover.database import Databases, database_name, for_database, rol
 
 
 def url(user, db):
-    return f"postgresql://{user}:synthetic@127.0.0.1:{os.environ['DRILL_PORT']}/{db}"
+    return f"postgresql://{user}:synthetic@127.0.0.1:{os.environ['DRILL_PORT']}/{db}?sslmode=verify-full&sslrootcert={os.environ['DRILL_CA']}"
 
 
 def django(db_url, *cmd):
@@ -113,15 +113,11 @@ class Hosted:
         """Exercise production middleware, concrete login, session DB and dashboard over HTTP."""
         cfg = self.settings(slot)
         with tempfile.TemporaryDirectory() as work:
-            Path(work, "isolated_prod.py").write_text(
-                "from mimir.settings.prod import *\n"
-                "DATABASES['default']['OPTIONS']['sslmode']='disable'\n"
-            )
             env = {
                 **os.environ,
                 "PYTHONPATH": os.pathsep.join([work, os.getcwd()]),
                 "DATABASE_URL": cfg["DATABASE_URL"],
-                "DJANGO_SETTINGS_MODULE": "isolated_prod",
+                "DJANGO_SETTINGS_MODULE": "mimir.settings.prod",
                 "DJANGO_SECRET_KEY": "drill-signing",
                 "MIMIR_STAGE_KEY": "local-drill-only",
                 "MIMIR_EXPECT_ROLE": role(cfg["DATABASE_URL"]),
@@ -204,8 +200,44 @@ class Hosted:
     def migrate(self, image, target, key):
         if self.fail == "migrate" and "mimir_live_" in target:
             raise ValueError("injected migration failure")
-        django(target, "migrate", "--noinput")
-        django(target, "migrate", "--check")
+        if not os.getenv("DRILL_APP_IMAGE"):
+            django(target, "migrate", "--noinput")
+            django(target, "migrate", "--check")
+            return
+        uri = (
+            f"postgresql://{role(target)}:synthetic@127.0.0.1:5432/{database_name(target)}"
+            "?sslmode=verify-full&sslrootcert=/etc/pki/mimir-rds/ca.pem"
+        )
+        params = {
+            "DATABASE_URL": uri,
+            "MIMIR_ENV": "prod",
+            "MIMIR_RELEASE_MODE": "verify",
+            "DJANGO_SECRET_KEY": "migration-drill",
+            "AWS_EC2_METADATA_DISABLED": "true",
+        }
+        cmd = [
+            "docker",
+            "run",
+            "--rm",
+            "--pull=never",
+            "--network",
+            "container:" + os.environ["DRILL_CONTAINER"],
+            "--mount",
+            "type=bind,source="
+            + os.environ["DRILL_CA"]
+            + ",target=/etc/pki/mimir-rds/ca.pem,readonly",
+            "--entrypoint",
+            "python",
+        ]
+        for key in params:
+            cmd.extend(["-e", key])
+        for step in ("--noinput", "--check"):
+            subprocess.run(
+                [*cmd, os.environ["DRILL_APP_IMAGE"], "manage.py", "migrate", step],
+                check=True,
+                env={**os.environ, **params},
+                stdout=subprocess.DEVNULL,
+            )
 
     def bind(self, slot, label, rev, target, mode, key, settings):
         slot["VersionLabel"] = label
@@ -297,6 +329,9 @@ def exercise():
     host = Hosted()
     release = Release(db, host)
     with psycopg.connect(db.writer) as seed:
+        assert seed.execute(
+            "SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"
+        ).fetchone() == (True,)
         source_session = seed.execute(
             "SELECT session_key FROM django_session"
         ).fetchone()[0]
@@ -424,6 +459,12 @@ def exercise():
                         pass
                     else:
                         raise AssertionError("discarded writes after release")
+    if os.getenv("DRILL_APP_IMAGE"):
+        subprocess.run(
+            ["bash", "tests/cutover/hosted-image.sh"],
+            check=True,
+            env={**os.environ, "DRILL_STAGE": data["stage"]},
+        )
     db.conn.close()
     print(
         "PASS: real PG16 + Django migration, private staging, lock contention, frozen copy, rollback, latest writes and staging exclusion"
