@@ -86,7 +86,10 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # MCP2026 is stateless; initialize deliberately targets its supported handshake era.
 _STDIO_HANDSHAKE_VERSION = "2025-11-25"
 _STDIO_TIMEOUT_SECONDS = 30.0
-_STDIO_EXIT_TIMEOUT_SECONDS = 5.0
+# Grace after stdin EOF before the child is killed. 5s was too tight when the
+# machine was busy (full suite + browsers): the facade exits fine, just slowly.
+_STDIO_EXIT_TIMEOUT_SECONDS = 30.0
+_STDIO_DIAGNOSTIC_TAIL_CHARS = 2000
 _STDIO_READ_SIZE = 65536
 _STDIO_STDERR_LIMIT = 65536
 _LEGACY_SETTINGS = "karma_mcp_subprocess_settings"
@@ -1308,6 +1311,19 @@ class StdioMCPClient(AbstractContextManager["StdioMCPClient"]):
             raise AssertionError("Facade stderr exposed its test credential.")
         self.stderr = stderr.decode("utf-8", errors="replace")
 
+    def _stderr_tail(self) -> str:
+        """Return the child's last diagnostics for failure messages (never the token).
+
+        :return: Up to ``_STDIO_DIAGNOSTIC_TAIL_CHARS`` characters, or "" if unavailable.
+        """
+        if self._stderr_file is None:
+            return ""
+        self._stderr_file.seek(0)
+        text = self._stderr_file.read(_STDIO_STDERR_LIMIT).decode("utf-8", "replace")
+        if self._token:
+            text = text.replace(self._token, "[redacted]")
+        return text[-_STDIO_DIAGNOSTIC_TAIL_CHARS:]
+
     def _stop_process(self) -> None:
         """Close child input, reap the process and close its diagnostic stream.
 
@@ -1326,7 +1342,9 @@ class StdioMCPClient(AbstractContextManager["StdioMCPClient"]):
                     self._process.kill()
                     self._process.communicate(timeout=_STDIO_EXIT_TIMEOUT_SECONDS)
                     raise RuntimeError(
-                        "Facade stdio process failed to stop on EOF."
+                        "Facade stdio process failed to stop on EOF within "
+                        f"{_STDIO_EXIT_TIMEOUT_SECONDS:g}s. "
+                        f"stderr tail: {self._stderr_tail()!r}"
                     ) from None
                 trailing = self._pending_stdout + stdout
                 if self._token and self._token.encode("utf-8") in trailing:
