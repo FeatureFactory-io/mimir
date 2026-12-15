@@ -65,6 +65,7 @@ def parse_notice(body: str, slot: str) -> dict[str, str]:
         "alarm": name,
         "state": state,
         "observed_at": timestamp,
+        "previous_state": alarm.get("OldStateValue", ""),
         "sns_id": envelope["MessageId"],
     }
 

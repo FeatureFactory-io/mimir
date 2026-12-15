@@ -1,11 +1,20 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Durable wake signals for the local Heimdall responder.
 Resources:
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-heimdall-dead-letters
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
   Events:
     Type: AWS::SQS::Queue
     Properties:
       QueueName: mimir-heimdall-events
       MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetters.Arn
+        maxReceiveCount: 5
       ReceiveMessageWaitTimeSeconds: 20
       SqsManagedSseEnabled: true
   AlarmDelivery:
@@ -53,7 +62,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io/mimir:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/heads/main
       Policies:
         - PolicyName: EnqueueMimirEvent
           PolicyDocument:
@@ -62,3 +71,33 @@ Resources:
               - Effect: Allow
                 Action: sqs:SendMessage
                 Resource: !GetAtt Events.Arn
+  RunnerHealth:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: mimir-production-event-runner
+      Namespace: Mimir/Production
+      MetricName: EventRunnerHealthy
+      Period: 300
+      EvaluationPeriods: 2
+      Statistic: Minimum
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
+      OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: mimir-production-event-deadletter
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - {Name: QueueName, Value: !GetAtt DeadLetters.QueueName}
+      Period: 300
+      EvaluationPeriods: 2
+      Statistic: Maximum
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
+      OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']

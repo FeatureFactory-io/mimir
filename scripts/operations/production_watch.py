@@ -19,7 +19,14 @@ TOPIC = f"arn:aws:sns:{REGION}:{ACCOUNT}:{QUEUE}"
 STATE = Path.home() / ".local/state/mimir-production-operations"
 ALARMS = {
     f"mimir-production-{name}"
-    for name in ("edge-5xx", "watcher", "database-cpu", "service-health")
+    for name in (
+        "edge-5xx",
+        "watcher",
+        "database-cpu",
+        "service-health",
+        "event-runner",
+        "event-deadletter",
+    )
 }
 
 
@@ -56,6 +63,7 @@ def notice(body: str) -> dict:
         "alarm": name,
         "state": state,
         "observed_at": at,
+        "previous_state": alarm.get("OldStateValue", ""),
         "sns_id": env["MessageId"],
         "reason": alarm["NewStateReason"],
     }

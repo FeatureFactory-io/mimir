@@ -1,0 +1,1 @@
+{"type":"object","properties":{"evidence":{"type":"string","description":"Observed result, receipts and open work."},"owner_update":{"type":"string","description":"Message to Denis, or empty for quiet results and ordinary tracker replies."}},"required":["evidence","owner_update"],"additionalProperties":false}

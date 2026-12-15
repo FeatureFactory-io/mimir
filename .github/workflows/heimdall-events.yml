@@ -11,8 +11,12 @@ on:
     inputs:
       completed_run:
         description: Existing completed Mimir delivery run to replay for qualification
-        required: true
+        required: false
         type: string
+      missed_issue:
+        description: File a controlled staging bug using GITHUB_TOKEN to exercise missed-event reconciliation
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -21,6 +25,7 @@ permissions:
 jobs:
   enqueue:
     if: >-
+      !inputs.missed_issue &&
       github.repository_id == '1067951860' &&
       !github.event.issue.pull_request &&
       (github.event_name != 'issue_comment' ||
@@ -37,15 +42,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          attempt=1
           case "$GITHUB_EVENT_NAME" in
             issues|issue_comment) kind=issue; number=$(jq -er '.issue.number' "$GITHUB_EVENT_PATH") ;;
-            workflow_run) kind=deployment; number=$(jq -er '.workflow_run.id' "$GITHUB_EVENT_PATH") ;;
+            workflow_run) kind=deployment; number=$(jq -er '.workflow_run.id' "$GITHUB_EVENT_PATH"); attempt=$(jq -er '.workflow_run.run_attempt' "$GITHUB_EVENT_PATH") ;;
             workflow_dispatch)
               kind=deployment
               number=$(jq -er '.inputs.completed_run | select(test("^[1-9][0-9]*$"))' "$GITHUB_EVENT_PATH")
-              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$number" | jq -e '.status=="completed" and (.name=="Build and Deploy Mimir" or .name=="Promote to Production")' >/dev/null ;;
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$number" > "$RUNNER_TEMP/deployment.json"
+              attempt=$(jq -er '.run_attempt' "$RUNNER_TEMP/deployment.json")
+              jq -e '.status=="completed" and (.name=="Build and Deploy Mimir" or .name=="Promote to Production")' "$RUNNER_TEMP/deployment.json" >/dev/null ;;
           esac
-          jq -n --arg kind "$kind" --argjson number "$number" --argjson delivery "$GITHUB_RUN_ID" \
-            '{repo:1067951860,kind:$kind,number:$number,delivery:$delivery}' > "$RUNNER_TEMP/event.json"
+          jq -n --arg kind "$kind" --argjson attempt "$attempt" --argjson number "$number" --argjson delivery "$GITHUB_RUN_ID" \
+            '{repo:1067951860,kind:$kind,number:$number,delivery:$delivery,attempt:$attempt}' > "$RUNNER_TEMP/event.json"
           aws sqs send-message --queue-url https://sqs.us-east-1.amazonaws.com/411113550285/mimir-heimdall-events \
             --message-body "file://$RUNNER_TEMP/event.json" --query MessageId --output text
+
+  qualify-reconciliation:
+    if: github.event_name == 'workflow_dispatch' && inputs.missed_issue && github.ref == 'refs/heads/main'
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: File the staging reconciliation fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/report.md" <<'REPORT'
+          This is the POS missed-event exercise on Mimir staging. Verify the reported missing request reference by sending a fresh X-Request-ID to staging /health/ and checking the returned reference, revision and DB status. Please acknowledge the original issue, post the measured outcome, and close once verified. No production change is requested.
+          REPORT
+          gh issue create --repo "$GITHUB_REPOSITORY" --label bug --body-file "$RUNNER_TEMP/report.md" \
+            --title "Staging exercise: missed tracker wake from qualification run $GITHUB_RUN_ID"
