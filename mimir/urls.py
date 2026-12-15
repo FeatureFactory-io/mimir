@@ -53,7 +53,7 @@ from methodology.api.viewsets_resources import (
     SkillViewSet,
     TeamViewSet,
 )
-from mimir import health_views, seo_views
+from mimir import health_views, release, seo_views
 
 handler500 = "mimir.operations.server_error"
 
@@ -73,6 +73,7 @@ router.register(r"teams", TeamViewSet, basename="api-team")
 router.register(r"experts", ExpertDirectoryViewSet, basename="api-expert")
 
 urlpatterns = [
+    path(release.PROBE_PATH.lstrip("/"), release.release_probe),
     path("health/", health_views.health_check, name="health_check"),
     path("robots.txt", seo_views.robots_txt, name="robots_txt"),
     path("sitemap.xml", seo_views.sitemap_xml, name="sitemap_xml"),

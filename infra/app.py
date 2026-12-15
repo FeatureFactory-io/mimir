@@ -54,5 +54,7 @@ backups = MimirBackups(
 # EB needs SES policy before it can send; MimirApp env vars reference the
 # configuration set name produced by MimirSes.
 app_stack.add_dependency(ses)
+# The CI role scopes maintenance writes to the KVS ARN exported by MimirDns.
+app_stack.add_dependency(dns)
 
 app.synth()

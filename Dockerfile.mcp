@@ -1,4 +1,6 @@
-FROM python:3.14-slim
+ARG PYTHON_BASE=python:3.14-slim
+ARG DEPENDENCY_BASE=local-dependencies
+FROM ${PYTHON_BASE} AS local-dependencies
 
 LABEL maintainer="Denis Petelin <denis.petelin@example.com>"
 LABEL description="Mimir MCP Facade — HTTP-client MCP server (no Django, no ORM)"
@@ -17,6 +19,8 @@ WORKDIR /app
 # Install only facade dependencies (fastmcp + httpx)
 COPY requirements-facade.txt .
 RUN pip install --no-cache-dir -r requirements-facade.txt
+
+FROM ${DEPENDENCY_BASE}
 
 # Copy only the facade package
 COPY mcp_integration/__init__.py ./mcp_integration/__init__.py

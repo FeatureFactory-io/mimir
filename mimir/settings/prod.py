@@ -93,9 +93,14 @@ DATABASES = {
     "default": dj_database_url.config(
         conn_max_age=600,
         conn_health_checks=True,
-        ssl_require=True,
+        ssl_require=False,
     )
 }
+
+# Preserve the private runner's stricter RDS certificate/hostname validation.
+_options = DATABASES["default"].setdefault("OPTIONS", {})
+if _options.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
+    _options["sslmode"] = "require"
 
 
 # Static files (CSS, JavaScript, Images)
@@ -221,3 +226,12 @@ if _ses_cfg_set:
 #
 # The MCP HTTP facade does **not** need GITHUB_TOKEN; it calls the web API, which
 # files issues using the token on the FOB container.
+
+# A staging clone can contain customer identities. Block ordinary ingress before
+# authentication and suppress email, issue delivery and external review side effects.
+MIDDLEWARE = ["mimir.release.ReleaseBoundaryMiddleware", *MIDDLEWARE]
+if os.getenv("MIMIR_RELEASE_MODE") in {"staging", "verify"}:
+    EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    BUG_REPORT_DRY_RUN = True
+    GITHUB_TOKEN = ""
+    GALDR_USE_ANTHROPIC = False

@@ -1,28 +1,56 @@
-"""Ensure deploy-idle.sh runs backup before update-environment."""
+"""The regular stage path verifies the serving archive before modifying the slot."""
 
 from pathlib import Path
-
-DEPLOY_IDLE = Path(__file__).resolve().parents[2] / "scripts" / "deploy-idle.sh"
-
-
-def test_deploy_idle_runs_backup_before_update_environment():
-    text = DEPLOY_IDLE.read_text()
-    backup_pos = text.find("run-eb-backup.sh")
-    update_pos = text.find("aws elasticbeanstalk update-environment")
-    assert backup_pos != -1, "run-eb-backup.sh not referenced in deploy-idle.sh"
-    assert update_pos != -1, "update-environment not found in deploy-idle.sh"
-    assert backup_pos < update_pos, "backup must run before update-environment"
+from unittest.mock import Mock
+import pytest
+from scripts.cutover.aws import Hosting
+from scripts.cutover.controller import Release
 
 
-def test_deploy_idle_requires_s3_backup_bucket():
-    text = DEPLOY_IDLE.read_text()
-    assert "S3_BACKUP_BUCKET" in text
-    assert "pre-migrate" in text
+def test_deploy_idle_runs_backup_before_update_environment(tmp_path):
+    release = Release.__new__(Release)
+    calls = Mock()
+    release.db = calls.db
+    release.host = calls.host
+    release.db.stage = "postgresql://stage@local/unused"
+    release._archive = calls.archive
+    release._archive.return_value = (tmp_path / "source.dump", {"verified": True})
+    data = {
+        "source": "mimir",
+        "stage": "mimir_stage_test",
+        "revision": "rev",
+        "image": "digest",
+    }
+    release._attach_stage("release", data, {}, {}, tmp_path / "bundle.zip")
+    assert [call[0] for call in calls.mock_calls] == [
+        "archive",
+        "db.staging_clone",
+        "host.migrate",
+        "host.publish_bundle",
+        "host.bind",
+    ]
+    assert data["stage_backup"] == {"verified": True}
+    assert (
+        "python3 -m scripts.cutover stage"
+        in (Path(__file__).resolve().parents[2] / "scripts/deploy-idle.sh").read_text()
+    )
+
+
+def test_deploy_idle_requires_s3_backup_bucket(monkeypatch):
+    monkeypatch.setattr("scripts.cutover.aws.boto3.Session", Mock())
+    monkeypatch.setenv("MIMIR_MAINTENANCE_KVS_ARN", "test-store")
+    monkeypatch.delenv("S3_BACKUP_BUCKET", raising=False)
+    with pytest.raises(KeyError, match="S3_BACKUP_BUCKET"):
+        Hosting()
 
 
 def test_deploy_idle_sets_live_galdr_model_on_update():
-    """Idle deploys must pin the live Anthropic model before promote/swap."""
-    text = DEPLOY_IDLE.read_text()
-    assert "OptionName=GALDR_MODEL" in text
-    assert "claude-sonnet-5-5" in text
-    assert "claude-sonnet-4-5" not in text
+    binding = Hosting._runtime_settings(
+        {"EnvironmentName": "mimir-idle"},
+        "r1",
+        "postgresql://stage@localhost/fixture",
+        "staging",
+        "key",
+        {},
+    )
+    assert binding["GALDR_MODEL"] == "claude-sonnet-5-5"

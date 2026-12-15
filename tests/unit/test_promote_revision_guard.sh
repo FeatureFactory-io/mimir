@@ -1,49 +1,17 @@
 #!/usr/bin/env bash
-# Unit tests for promote-prod.sh revision guard matching logic.
+# Exercise the real manual entrypoint without granting it AWS/DB credentials.
 set -euo pipefail
-
-_revision_guard_passes() {
-  local expected="$1"
-  local idle_revision="$2"
-  local idle_label="$3"
-  if [ -z "$expected" ]; then
-    return 0
-  fi
-  [ "$expected" = "$idle_revision" ] || [ "$expected" = "$idle_label" ]
-}
-
-assert_pass() {
-  local name="$1"
-  shift
-  if _revision_guard_passes "$@"; then
-    echo "PASS $name"
-  else
-    echo "FAIL $name"
-    exit 1
-  fi
-}
-
-assert_fail() {
-  local name="$1"
-  shift
-  if _revision_guard_passes "$@"; then
-    echo "FAIL $name (expected rejection)"
-    exit 1
-  else
-    echo "PASS $name"
-  fi
-}
-
-# Release tag from /health/ revision (primary workflow input)
-assert_pass "release tag matches idle revision" "v0.0.47" "v0.0.47" "v-v0.0.47-2b3a2ef-r238"
-
-# Full EB VersionLabel (copy from deploy summary)
-assert_pass "eb version label exact match" "v-v0.0.47-2b3a2ef-r238" "v0.0.47" "v-v0.0.47-2b3a2ef-r238"
-
-# Blank guard always passes
-assert_pass "empty guard skipped" "" "v0.0.47" "v-v0.0.47-2b3a2ef-r238"
-
-# Wrong tag rejected
-assert_fail "wrong release tag rejected" "v0.0.46" "v0.0.47" "v-v0.0.47-2b3a2ef-r238"
-
-echo "All promote revision guard tests passed."
+cd "$(dirname "$0")/../.."
+bin=$(mktemp -d)
+trap 'rm -rf "$bin"' EXIT
+cat > "$bin/python3" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == "-m scripts.cutover promote" && "$VERSION_LABEL" == 'v-approved-r41' ]]
+SH
+chmod +x "$bin/python3"
+export PATH="$bin:$PATH"
+unset EXPECTED_REVISION VERSION_LABEL CUTOVER_ACTION
+if bash scripts/promote-prod.sh 2>/dev/null; then exit 1; fi
+EXPECTED_REVISION=v-approved-r41 bash scripts/promote-prod.sh
+if VERSION_LABEL=v-approved-r41 CUTOVER_ACTION=swap bash scripts/promote-prod.sh 2>/dev/null; then exit 1; fi
+echo "PASS: empty label and unknown action rejected; exact label forwarded to guarded controller"

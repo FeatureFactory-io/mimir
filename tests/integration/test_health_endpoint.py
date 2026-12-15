@@ -59,7 +59,8 @@ class TestHealthEndpoint:
             data = response.json()
             assert data['status'] == 'unhealthy'
             assert data['checks']['database'] == 'failed'
-            assert 'error' in data
+            assert data['error'] == 'Database unavailable'
+            assert 'Database connection failed' not in response.content.decode()
 
     def test_health_endpoint_accessible_without_auth(self):
         """Health endpoint should be accessible without authentication."""

@@ -19,6 +19,7 @@ pymdown-extensions>=10.5.0
 
 # Configuration
 python-dotenv>=1.0.0
+PyYAML>=6.0,<7  # Parse and verify the release docker-compose manifest
 
 # Database
 dj-database-url>=2.1.0

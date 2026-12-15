@@ -1,4 +1,6 @@
-FROM python:3.14-slim
+ARG PYTHON_BASE=python:3.14-slim
+ARG DEPENDENCY_BASE=local-dependencies
+FROM ${PYTHON_BASE} AS local-dependencies
 
 LABEL maintainer="Denis Petelin <denis.petelin@example.com>"
 LABEL description="Mimir - Your Ever-Evolving Engineering Playbook"
@@ -26,6 +28,8 @@ WORKDIR /app
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+FROM ${DEPENDENCY_BASE}
 
 # Copy application code
 COPY . .

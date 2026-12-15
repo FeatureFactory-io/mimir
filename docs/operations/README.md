@@ -4,6 +4,8 @@
 
 See the [staging operations handover](staging-handover.md) for the staging binding, activation status, measured recovery evidence and delivery-owned work.
 
+[Fresh-copy cutover, private staging, manual intake and rollback](fresh-copy-cutover.md)
+
 ## Pre-deployment baseline
 
 The public health check on 2026-12-15 returned healthy, database OK, revision `v0.0.86`. Delivery and promotion succeeded for commit `1bc32ef9`. At preparation, the instrumentation candidate was on `feature/operations-instrumentation`. Its qualification target was the non-serving Elastic Beanstalk environment selected by CNAME at deployment time. AWS identified `mimir-idle` as the serving slot for v0.0.86. The non-serving slot `mimir-prod` had zero EC2 instances. Both physical slots run production Django settings. Use the recorded EB environment name and revision to select evidence.

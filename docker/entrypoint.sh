@@ -20,6 +20,16 @@ echo "  Database: $MIMIR_DB_PATH"
 echo "  Data Volume: /app/data"
 echo ""
 
+# Hosted releases run migrations as an explicit, audited cutover step. Never
+# bootstrap users or launch stdio/background components on a certified copy.
+if [[ -n "${MIMIR_RELEASE_MODE:-}" || ( "${MIMIR_ENV:-}" == prod && -n "${DATABASE_URL:-}" ) ]]; then
+    case "${MIMIR_RELEASE_MODE:-}" in staging|verify|live) ;; *) echo "Missing qualified release binding" >&2; exit 1;; esac
+    python manage.py shell -c 'from mimir.release import verify_database_binding; verify_database_binding()'
+    python manage.py migrate --check
+    python manage.py collectstatic --noinput
+    exec gunicorn mimir.wsgi:application --bind 0.0.0.0:8000 --workers "${WEB_CONCURRENCY:-2}" --timeout 120
+fi
+
 # Check if database exists
 if [ ! -f "$MIMIR_DB_PATH" ]; then
     echo "📦 First-time setup: Initializing database..."

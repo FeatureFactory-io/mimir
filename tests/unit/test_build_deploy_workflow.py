@@ -9,7 +9,7 @@ BUILD_AND_DEPLOY = (
 
 
 def test_release_workflow_installs_ripgrep_for_factory_contract_tests():
-    workflow = BUILD_AND_DEPLOY.read_text()
+    workflow = BUILD_AND_DEPLOY.with_name("test-suite.yml").read_text()
 
     install_position = workflow.find("apt-get install -y ripgrep")
     test_position = workflow.find("pytest tests/ -v")
