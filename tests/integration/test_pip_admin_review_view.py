@@ -453,3 +453,34 @@ def test_admin_17_decided_pip_readonly(bob_staff, reviewed_pip_all_accept):
     # Should redirect back without changing anything
     reviewed_pip_all_accept.refresh_from_db()
     assert reviewed_pip_all_accept.status == ProcessImprovementProposal.STATUS_ACCEPTED
+
+
+@pytest.mark.parametrize("override", [None, "A verified capability.\n\n" + "Detailed evidence. " * 50])
+def test_publication_note_log_story_happy(bob_staff, reviewed_pip_all_accept, caplog, override):
+    """The persisted history and MCP reader carry the complete approved narrative."""
+    from mcp_integration.tools import _serialize_version_row
+
+    pip = reviewed_pip_all_accept
+    choices = {row.pk: ("ACCEPT", "") for row in pip.changes.all()}
+    expected = override.strip() if override else pip.summary
+    with caplog.at_level("INFO"):
+        PIPAdminService.finalize_pip(pip, bob_staff, decisions=choices, release_note=override)
+    version = pip.playbook_versions.get()
+    assert version.description == version.change_summary == expected
+    assert _serialize_version_row(version)["change_summary"] == expected
+    assert "publication_note mode=" in caplog.text
+
+
+def test_publication_note_log_story_reject(bob_staff, reviewed_pip_partial, caplog):
+    """Missing partial narrative rolls back posted choices and version publication."""
+    from django.core.exceptions import ValidationError
+
+    pip = reviewed_pip_partial
+    rows = list(pip.changes.order_by("order"))
+    original = [row.admin_decision for row in rows]
+    choices = {rows[0].pk: ("ACCEPT", ""), rows[1].pk: ("REJECT", "")}
+    with pytest.raises(ValidationError, match="accepted changes"), caplog.at_level("INFO"):
+        PIPAdminService.finalize_pip(pip, bob_staff, decisions=choices, release_note=" ")
+    assert list(pip.changes.order_by("order").values_list("admin_decision", flat=True)) == original
+    assert not pip.playbook_versions.exists()
+    assert "missing_partial_note" in caplog.text
