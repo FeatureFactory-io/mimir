@@ -181,6 +181,10 @@
         </div>
     </div>
 
+    <label class="form-label" for="publication-note">Release narrative</label>
+    <textarea class="form-control" id="publication-note" rows="5" aria-describedby="publication-help"></textarea>
+    <p class="form-text" id="publication-help">Describe what people can do with the accepted changes. For a partial approval, write a note covering only the accepted work.</p>
+
     <!-- Actions -->
     <div class="d-flex justify-content-end gap-2 flex-wrap mt-4" data-testid="admin-form-actions">
         <a href="{% url 'mockup_pip_detail' pip_id=pip.id %}"

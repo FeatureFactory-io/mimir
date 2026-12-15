@@ -506,12 +506,12 @@
                             v{{ row.label }}</a>
                         <span class="badge ms-2 {% if row.kind_major %}bg-primary{% else %}bg-secondary text-white{% endif %}"
                               data-testid="history-version-kind">{{ row.kind_major|yesno:'major,minor' }}</span>
-                        <div class="text-muted small">{{ row.description|default:row.change_summary }}</div>
+                        <div class="text-muted small">{{ row.description|default:row.change_summary|linebreaksbr }}</div>
                     </div>
                     <div class="small text-muted text-end text-nowrap">
                         <div data-testid="history-version-source">{{ row.source }}</div>
                         {% if row.pip_id %}
-                            <span data-testid="history-pip-link" data-pip-id="{{ row.pip_id }}">PIP&nbsp;#{{ row.pip_id }}</span>
+                            <a href="{% url 'pip_detail' pk=row.pip_id %}" data-testid="history-pip-link" data-pip-id="{{ row.pip_id }}">PIP&nbsp;#{{ row.pip_id }}</a>
                         {% endif %}
                     </div>
                 </li>

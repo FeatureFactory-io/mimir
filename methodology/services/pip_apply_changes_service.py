@@ -43,7 +43,6 @@ logger = logging.getLogger(__name__)
 _VALID_ARTIFACT_TYPES = {choice[0] for choice in Artifact.ARTIFACT_TYPES}
 
 _APPEND_PREFIX = "APPEND TO GUIDANCE:"
-_VERSION_SUMMARY_LENGTH = 500
 
 
 def _normalize_artifact_type(raw: str | None) -> str:
@@ -813,9 +812,7 @@ def bump_playbook_major_version_after_pip_apply(
     next_ver = playbook.compute_next_major_line_version()
     playbook.version = next_ver
     playbook.save(update_fields=["version", "updated_at"])
-    summary = (summary_line.strip() or "PIP applied — playbook revised.")[
-        :_VERSION_SUMMARY_LENGTH
-    ]
+    summary = summary_line.strip()
     PlaybookVersion.objects.create(
         playbook=playbook,
         version_number=next_ver,

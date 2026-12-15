@@ -690,7 +690,7 @@ def _already_decided_response(request: HttpRequest, pk: int) -> HttpResponseRedi
 
 def _submit_admin_review(
     request: HttpRequest, pip: PipModel, action: str
-) -> HttpResponseRedirect:
+) -> HttpResponse:
     """Read form fields and present the service's save or finalization result.
 
     :param request: Real staff POST.
@@ -709,7 +709,10 @@ def _submit_admin_review(
     try:
         if action == "finalize":
             finalized = PIPAdminService.finalize_pip(
-                pip, request.user, decisions=decisions
+                pip,
+                request.user,
+                decisions=decisions,
+                release_note=request.POST.get("release_note"),
             )
             label = finalized.get_status_display().lower()
             outcome = (
@@ -725,10 +728,17 @@ def _submit_admin_review(
         return _already_decided_response(request, pip.pk)
     except ValidationError as exc:
         messages.error(request, _format_validation_error(exc))
+        if action == "finalize":
+            return _render_admin_review(request, pip, decisions=decisions)
     return redirect("pip_admin_review", pk=pip.pk)
 
 
-def _render_admin_review(request: HttpRequest, pip: PipModel) -> HttpResponse:
+def _render_admin_review(
+    request: HttpRequest,
+    pip: PipModel,
+    *,
+    decisions: dict[int, tuple[str, str]] | None = None,
+) -> HttpResponse:
     """Render Galdr output and the staff decision form using the loaded proposal.
 
     :param request: Authenticated staff request.
@@ -736,6 +746,10 @@ def _render_admin_review(request: HttpRequest, pip: PipModel) -> HttpResponse:
     :return: Existing PIP review template populated with counts and decision state.
     """
     changes = list(pip.changes.order_by("order"))
+    if decisions:
+        for change in changes:
+            if change.pk in decisions:
+                change.admin_decision, change.admin_note = decisions[change.pk]
     accepted_count = sum(ch.admin_decision == PipChange.ADMIN_ACCEPT for ch in changes)
     rejected_count = sum(ch.admin_decision == PipChange.ADMIN_REJECT for ch in changes)
     pending_count = len(changes) - accepted_count - rejected_count
@@ -752,6 +766,7 @@ def _render_admin_review(request: HttpRequest, pip: PipModel) -> HttpResponse:
         {
             "pip": pip,
             "changes": changes,
+            "posted_note": request.POST.get("release_note", ""),
             "can_finalize": pending_count == 0
             and pip.status == PipModel.STATUS_REVIEWED,
             "is_decided": pip.status in DECIDED_STATUSES,

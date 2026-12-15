@@ -92,11 +92,13 @@ class PIPAdminService:
         actor: AbstractBaseUser | None,
         *,
         decisions: Mapping[int, tuple[str, str]] | None = None,
+        release_note: str | None = None,
     ) -> ProcessImprovementProposal:
         """Apply reviewed choices, award eligible changes and schedule decision mail.
 
         :param pip: Reviewed proposal with per-change decisions. Example: PIP 42.
         :param actor: Staff user invoking finalisation. Example: mchen.
+        :param release_note: Reviewer-approved narrative. Required for partial acceptance.
         :param decisions: Optional choice and note overrides by change ID. Example: {7: ("ACCEPT", "Looks good")}.
         :return: Persisted proposal in a terminal state. Example: accepted PIP 42.
         :raises ValidationError: For insufficient permission, invalid decisions or award conflicts.
@@ -116,7 +118,10 @@ class PIPAdminService:
         if locked.playbook.status != "released":
             raise ValidationError("Only released playbooks consume PIPs.")
         if accepted:
-            PIPAdminService._publish_accepted_changes(locked, accepted, actor)
+            note = PIPAdminService._publication_note(
+                locked, release_note, rejected_count
+            )
+            PIPAdminService._publish_accepted_changes(locked, accepted, actor, note)
 
         PIPAdminService._apply_terminal_status(locked, len(accepted), rejected_count)
         PIPAdminService._award_finalized_pip(pip=locked, actor=actor)
@@ -210,6 +215,7 @@ class PIPAdminService:
         pip: ProcessImprovementProposal,
         accepted: list[PipChange],
         actor: AbstractBaseUser,
+        note: str,
     ) -> None:
         """Apply approved rows, then publish exactly one version for them.
 
@@ -226,7 +232,7 @@ class PIPAdminService:
             pip=pip,
             playbook=pip.playbook,
             actor=actor,
-            summary_line=PIPAdminService._describe_apply_summary(accepted),
+            summary_line=note,
         )
 
     @staticmethod
@@ -246,19 +252,29 @@ class PIPAdminService:
         transaction.on_commit(_send_email)
 
     @staticmethod
-    def _describe_apply_summary(accepted: list[PipChange]) -> str:
-        parts = []
-        for ch in accepted:
-            if ch.change_type in {PipChange.CHANGE_LINK, PipChange.CHANGE_UNLINK}:
-                lbl = ch.target_name_snapshot or f"{ch.relationship_type} link"
-            else:
-                lbl = (
-                    ch.name.strip()
-                    or ch.target_name_snapshot.strip()
-                    or f"{ch.change_type}-{ch.entity_type}"
-                )
-            parts.append(f"{ch.change_type} {lbl}")
-        return "; ".join(parts)[:495]
+    def _publication_note(
+        pip: ProcessImprovementProposal, release_note: str | None, rejected_count: int
+    ) -> str:
+        """Resolve the release narrative inside the locked publication transaction.
+
+        :param pip: Reviewed proposal supplying the full-approval default.
+        :param release_note: Reviewer's description of the shipped capability.
+        :param rejected_count: Number of excluded changes.
+        :return: Complete narrative, including its paragraph breaks.
+        :raises ValidationError: When a partial decision lacks its own narrative.
+        """
+        note = (release_note or "").strip()
+        if rejected_count and not note:
+            logger.info("publication_note missing_partial_note pip=%s", pip.pk)
+            raise ValidationError(
+                "Open the PIP review and describe only the accepted changes in the release narrative."
+            )
+        logger.info(
+            "publication_note mode=%s pip=%s",
+            "reviewer" if note else "proposal",
+            pip.pk,
+        )
+        return note or pip.summary.strip() or pip.title.strip()
 
     @staticmethod
     def _apply_terminal_status(
