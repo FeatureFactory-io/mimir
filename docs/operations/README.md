@@ -20,7 +20,7 @@ fields @timestamp, environment, revision, event, logger, function, route, status
 
 The deployment bundle connects Gunicorn workers to the ADOT collector over the internal Compose network. The collector exports to X-Ray in `us-east-1`. Root spans sample at 5%. Child spans follow the upstream sampling decision. Use the support ID for log lookup on either path. The EB instance role needs the log-stream write and X-Ray export permissions declared in MimirApp before deploying the bundle.
 
-The local drill returned HTTP 500 and support ID `local-ops-drill-001` with DEBUG off. The collector received trace `12121212121212121212121212121212` with that support ID, HTTP 500, service version `ops-candidate` and environment `local-drill`. Its diagnostic exporter supplied the local readback. The production collector configuration also started successfully in network isolation. The separately built MCP facade called the web image over a private Docker network. Both agreed on the error support ID, and the outgoing HTTP request carried the caller’s trace context. Integration tests exercise template failure, HTML/JSON negotiation and the Galdr thread handoff with sampled and unsampled parents.
+A Chromium check confirmed the error page displayed its response-header support ID and the home link reached HTTP 200. The local drill returned HTTP 500 and support ID `local-ops-drill-001` with DEBUG off. The collector received trace `12121212121212121212121212121212` with that support ID, HTTP 500, service version `ops-candidate` and environment `local-drill`. Its diagnostic exporter supplied the local readback. The production collector configuration also started successfully in network isolation. The separately built MCP facade called the web image over a private Docker network. Both agreed on the error support ID, and the outgoing HTTP request carried the caller’s trace context. Integration tests exercise template failure, HTML/JSON negotiation and the Galdr thread handoff with sampled and unsampled parents.
 
 ### AWS readbacks on December 15
 
@@ -48,7 +48,7 @@ The authenticated Feedback form and MCP report tool share the GitHub writer. The
 
 ## Edda proposals
 
-Galdr recommended acceptance for every submitted change. Administrative disposition is separate.
+All three PIPs reached accepted status. Every change has both Galdr and administrative ACCEPT decisions. Junior Edda v107.0 readback confirmed Saga’s updated definition and acceptance assignment, the revised tracker guidance and the threshold-aware readiness drill.
 
 - [PIP 100](https://mimir.featurefactory.io/pips/100/) gives Saga an explicit readiness assignment and links her to iteration acceptance. Artifact 400 already identifies activity 725 as its producer. The candidate supplies producer IDs in Galdr’s playbook context.
 - [PIP 101](https://mimir.featurefactory.io/pips/101/) distinguishes Mimir’s shared-writer example from proof of replay-safe delivery.
