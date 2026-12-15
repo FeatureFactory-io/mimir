@@ -7,7 +7,7 @@ trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 export DATABASE_URL="postgresql://stage:synthetic@127.0.0.1:5432/${DRILL_STAGE}?sslmode=verify-full&sslrootcert=/etc/pki/mimir-rds/ca.pem"
 docker run --pull=never -d --name "$container" --network "container:$DRILL_CONTAINER" \
   --mount "type=bind,source=$DRILL_CA,target=/etc/pki/mimir-rds/ca.pem,readonly" \
-  -e DATABASE_URL -e MIMIR_ENV=prod -e MIMIR_RELEASE_MODE=staging \
+  -e DATABASE_URL -e DJANGO_SETTINGS_MODULE=mimir.settings -e MIMIR_ENV=prod -e MIMIR_RELEASE_MODE=staging \
   -e MIMIR_STAGE_KEY=synthetic-stage-only -e DJANGO_SECRET_KEY=synthetic-signing-only \
   -e MIMIR_EXPECT_ROLE=stage -e "MIMIR_EXPECT_DB=$DRILL_STAGE" \
   -e AWS_EC2_METADATA_DISABLED=true -e MIMIR_GIT_REVISION=local-image-drill "$DRILL_APP_IMAGE" >/dev/null
