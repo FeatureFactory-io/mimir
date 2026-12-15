@@ -21,7 +21,7 @@ import boto3
 
 from .. import production_watch as prod
 from ..staging_watch import ACCOUNT, REGION, SLOTS
-from .provider import native
+from .provider import native, verified_instance
 
 STATE = Path.home() / ".local/state/mimir-heimdall-events"
 NAMESPACE = "Mimir/POS"
@@ -383,6 +383,7 @@ def target_samples(session, w: Window, target: dict) -> tuple[bool, int, dict | 
     supplemental_coverage = True
     for index, instance in enumerate(ids):
         try:
+            ec2_host = verified_instance(session.client("ec2"), instance, target)
             h = remote(
                 session.client("ssm"), instance, w.end, production and index == 0
             )
@@ -392,9 +393,21 @@ def target_samples(session, w: Window, target: dict) -> tuple[bool, int, dict | 
                 target["VersionLabel"] == revision
                 or target["VersionLabel"].startswith(f"v-{revision}-")
             )
-            w.emit({"HostRevisionMatches": int(matches)}, InstanceId=instance)
+            w.emit(
+                {"HostRevisionMatches": int(matches), "HostBindingMatches": 1},
+                InstanceId=instance,
+            )
+            if h.get("deployment_label"):
+                w.emit(
+                    {
+                        "HostDeploymentLabelMatches": int(
+                            h["deployment_label"] == target["EnvironmentName"]
+                        )
+                    },
+                    InstanceId=instance,
+                )
             try:
-                native(w, session.client("ec2"), session.client("cloudwatch"), instance)
+                native(w, ec2_host, session.client("cloudwatch"), instance)
             except Exception:
                 LOG.exception("Provider metrics unavailable for %s", instance)
                 supplemental_coverage = False

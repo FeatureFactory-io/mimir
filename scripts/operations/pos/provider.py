@@ -19,11 +19,23 @@ EBS = {
 }
 
 
-def native(window, ec2, cw, instance: str) -> None:
-    """Read the latest published period in a bounded window; preserve source timestamp."""
+def verified_instance(ec2, instance: str, target: dict) -> dict:
+    """Require EC2's EB tags to agree with the resolved deployment before sampling."""
     host = ec2.describe_instances(InstanceIds=[instance])["Reservations"][0][
         "Instances"
     ][0]
+    tags = {tag["Key"]: tag["Value"] for tag in host.get("Tags", [])}
+    if (
+        host["InstanceId"] != instance
+        or tags.get("elasticbeanstalk:environment-id") != target["EnvironmentId"]
+        or tags.get("elasticbeanstalk:environment-name") != target["EnvironmentName"]
+    ):
+        raise ValueError("EC2 instance does not match resolved EB environment")
+    return host
+
+
+def native(window, host: dict, cw, instance: str) -> None:
+    """Read the latest published period in a bounded window; preserve source timestamp."""
     sources = [("AWS/EC2", "InstanceId", instance, EC2)]
     sources.extend(
         ("AWS/EBS", "VolumeId", m["Ebs"]["VolumeId"], EBS)

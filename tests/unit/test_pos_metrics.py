@@ -143,6 +143,7 @@ def test_role_with_missing_shared_db_still_publishes_observed_host(monkeypatch):
     target = {"VersionLabel": "v-test-r1", "EnvironmentId": "e-test"}
     monkeypatch.setattr(collect, "inventory", lambda *_: (["i-test"], 1))
     monkeypatch.setattr(collect, "probe", lambda *_: {"ReadinessHealthy": 0})
+    monkeypatch.setattr(collect, "verified_instance", lambda *_: {})
     monkeypatch.setattr(collect, "native", lambda *_: None)
     monkeypatch.setattr(
         collect,
@@ -185,3 +186,34 @@ def test_production_with_zero_hosts_reports_lost_coverage(monkeypatch):
     target = {"VersionLabel": "v-test-r1", "EnvironmentId": "e-test"}
     assert collect.target_samples(MagicMock(), window, target) == (False, 0, None)
     window.emit.assert_any_call({"ExpectedActive": 1, "ObservedHosts": 0})
+
+
+def test_verified_instance_with_stale_slot_tag_rejects_sample():
+    from unittest.mock import Mock
+
+    import pytest
+
+    from scripts.operations.pos.provider import verified_instance
+
+    ec2 = Mock()
+    ec2.describe_instances.return_value = {
+        "Reservations": [
+            {
+                "Instances": [
+                    {
+                        "InstanceId": "i-1",
+                        "Tags": [
+                            {
+                                "Key": "elasticbeanstalk:environment-id",
+                                "Value": "e-wrong",
+                            }
+                        ],
+                    }
+                ]
+            }
+        ]
+    }
+    with pytest.raises(ValueError, match="does not match"):
+        verified_instance(
+            ec2, "i-1", {"EnvironmentId": "e-1", "EnvironmentName": "mimir-prod"}
+        )

@@ -331,6 +331,9 @@ def sample(end: int, shared: bool) -> dict:
         "workers": workers(web),
         "traffic": traffic(web, end),
         "log_bytes": int(run(["du", "-sb", "/var/log"]).split()[0]),
+        "deployment_label": run(
+            ["docker", "exec", web, "sh", "-c", 'printf %s "${MIMIR_DEPLOYMENT_ENV:-}"']
+        ).strip(),
         "revision": run(
             ["docker", "exec", web, "printenv", "MIMIR_GIT_REVISION"]
         ).strip(),
