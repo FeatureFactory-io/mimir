@@ -13,6 +13,8 @@ from urllib.request import urlopen
 
 import boto3
 
+from .pos.catalog import accepted
+
 REGION = "us-east-1"
 ACCOUNT = "411113550285"
 TOPIC = f"arn:aws:sns:{REGION}:{ACCOUNT}:mimir-staging-operations"
@@ -53,6 +55,9 @@ def parse_notice(body: str, slot: str) -> dict[str, str]:
     if name not in {
         f"mimir-staging-{slot}-http-5xx",
         f"mimir-staging-{slot}-watcher",
+        "mimir-staging-pos-qualification-disk",
+        "mimir-staging-pos-qualification-telemetry",
+        *accepted("Staging"),
     } or state not in {
         "OK",
         "ALARM",

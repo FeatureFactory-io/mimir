@@ -10,6 +10,8 @@ from uuid import uuid4
 
 import boto3
 
+from .pos.catalog import accepted
+
 from .staging_watch import ACCOUNT, REGION, AlarmLedger, drain_queue
 
 HOST = "mimir.featurefactory.io"
@@ -17,7 +19,7 @@ DISTRIBUTION = "E327XORZJUU2N2"
 QUEUE = "mimir-production-operations"
 TOPIC = f"arn:aws:sns:{REGION}:{ACCOUNT}:{QUEUE}"
 STATE = Path.home() / ".local/state/mimir-production-operations"
-ALARMS = {
+ALARMS = accepted("Production") | {
     f"mimir-production-{name}"
     for name in (
         "edge-5xx",

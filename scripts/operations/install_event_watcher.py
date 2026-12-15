@@ -15,7 +15,7 @@ def main() -> None:
     directory = Path.home() / "Library/LaunchAgents"
     directory.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
-    for mode in ("listen", "urgent", "work", "tick"):
+    for mode in ("listen", "urgent", "work", "tick", "metrics"):
         label = "io.featurefactory.mimir.heimdall." + mode
         path = directory / (label + ".plist")
         config = {
@@ -35,7 +35,17 @@ def main() -> None:
             "ThrottleInterval": 10,
             "StandardErrorPath": str(state / (mode + ".log")),
         }
-        config.update({"StartInterval": 300} if mode == "tick" else {"KeepAlive": True})
+        if mode == "metrics":
+            config["ProgramArguments"] = [
+                sys.executable,
+                "-m",
+                "scripts.operations.pos.collect",
+            ]
+            config["StartCalendarInterval"] = [{"Minute": minute} for minute in range(0, 60, 5)]
+        elif mode == "tick":
+            config["StartInterval"] = 300
+        else:
+            config["KeepAlive"] = True
         data = plistlib.dumps(config)
         if (
             path.exists()
