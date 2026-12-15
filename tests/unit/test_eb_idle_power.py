@@ -10,7 +10,7 @@ MAKEFILE = (ROOT / "Makefile").read_text()
 
 
 def test_power_script_never_stops_prod_cname() -> None:
-    assert "PROD_CNAME_SUBSTRING" in POWER
+    assert "CUTOVER_LIVE_CNAME" in POWER and "CUTOVER_IDLE_ID" in POWER
     assert "will not" in POWER
     assert "suspend-processes" in POWER
     assert "SingleInstance" in POWER
@@ -20,20 +20,20 @@ def test_power_script_never_stops_prod_cname() -> None:
 
 
 def test_deploy_idle_starts_before_backup() -> None:
-    start_pos = DEPLOY.find('eb_idle_power.sh" start')
-    backup_pos = DEPLOY.find("run-eb-backup.sh")
-    assert start_pos != -1
-    assert backup_pos != -1
-    assert start_pos < backup_pos
+    import inspect
+    from scripts.cutover.controller import Release
+
+    body = inspect.getsource(Release.stage)
+    assert body.index("self.host.power(") < body.index("self._attach_stage(")
     assert "host network" in (ROOT / "scripts" / "run-eb-backup.sh").read_text()
 
 
 def test_promote_stops_new_idle_after_success() -> None:
-    success_pos = PROMOTE.find("PROMOTE SUCCESS")
-    stop_pos = PROMOTE.find('eb_idle_power.sh" stop')
-    assert success_pos != -1
-    assert stop_pos != -1
-    assert success_pos < stop_pos
+    import inspect
+    from scripts.cutover.controller import Release
+
+    body = inspect.getsource(Release.finish)
+    assert body.index('"released"') < body.index("self.host.power(")
 
 
 def test_makefile_has_idle_power_targets() -> None:

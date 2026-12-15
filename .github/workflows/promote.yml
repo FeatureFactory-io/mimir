@@ -11,9 +11,17 @@ on:
   workflow_dispatch:
     inputs:
       expected_revision:
-        description: 'Release tag (v0.0.47) or EB VersionLabel from idle deploy. Leave blank to promote whatever is staged.'
+        description: 'Exact EB version label qualified by the staging deployment'
+        required: true
+      intake_receipt:
+        description: 'Release-specific JSON receipt from the cutover runbook (promote/reconcile)'
+        type: string
         required: false
-        default: ''
+      action:
+        description: 'Promote or recover the recorded release'
+        type: choice
+        options: [promote, abort, finish, reconcile, status]
+        default: promote
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
@@ -21,7 +29,8 @@ env:
 jobs:
   promote:
     name: Promote Idle → Production
-    runs-on: ubuntu-latest
+    if: github.ref_protected
+    runs-on: [self-hosted, linux, x64, mimir-cutover]
     environment:
       name: production
       url: https://mimir.featurefactory.io
@@ -37,21 +46,19 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Promote idle → production
-        env:
-          EB_APP: mimir
-          EB_ENV_A: mimir-prod
-          EB_ENV_B: mimir-idle
-          EXPECTED_REVISION: ${{ inputs.expected_revision }}
-          MIMIR_PROD_URL: https://mimir.featurefactory.io
-        run: bash scripts/promote-prod.sh
+      - name: Authenticate digest-pinned migration image
+        uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Promotion summary
-        if: always()
-        run: |
-          echo "## 🚀 Production Promotion — ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Field | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Expected revision** | \`${{ inputs.expected_revision || '(from staged env)' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Prod URL** | https://mimir.featurefactory.io |" >> $GITHUB_STEP_SUMMARY
+      - name: Run recorded cutover action
+        env:
+          VERSION_LABEL: ${{ inputs.expected_revision }}
+          CUTOVER_INTAKE_RECEIPT: ${{ inputs.intake_receipt }}
+          CUTOVER_ACTION: ${{ inputs.action }}
+          CUTOVER_CONTROL_URL: ${{ secrets.CUTOVER_CONTROL_URL }}
+          CUTOVER_WRITER_URL: ${{ secrets.CUTOVER_WRITER_URL }}
+          CUTOVER_STAGE_URL: ${{ secrets.CUTOVER_STAGE_URL }}
+          CUTOVER_READER_URL: ${{ secrets.CUTOVER_READER_URL }}
+          MIMIR_MAINTENANCE_KVS_ARN: ${{ vars.MIMIR_MAINTENANCE_KVS_ARN }}
+          S3_BACKUP_BUCKET: ${{ vars.S3_BACKUP_BUCKET }}
+          CUTOVER_BUDGET_SECONDS: ${{ vars.CUTOVER_BUDGET_SECONDS }}
+        run: bash scripts/promote-prod.sh

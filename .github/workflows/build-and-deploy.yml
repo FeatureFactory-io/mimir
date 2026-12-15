@@ -169,6 +169,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.rerun_081))))
 
     outputs:
+      web_digest: ${{ steps.web-image.outputs.digest }}
       image_suffix: ${{ steps.tag.outputs.suffix }}
       git_revision: ${{ steps.tag.outputs.revision }}
 
@@ -295,10 +296,14 @@ jobs:
     # Deploys to whichever env is currently idle (dynamically resolved by CNAME).
     # Does NOT swap prod. Trigger promote.yml after reviewing idle staging smoke.
     needs: build-and-push
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, mimir-cutover]
+    environment: cutover-staging
+    outputs:
+      IDLE_ENV: ${{ steps.deploy.outputs.IDLE_ENV }}
+      IDLE_URL: ${{ steps.deploy.outputs.IDLE_URL }}
     # Only on published release or manual dispatch — not on every push to main.
     if: >
-      always() && needs.build-and-push.result == 'success' && vars.AWS_ACCOUNT_ID != '' && !inputs.preflight_only && !inputs.experts_staging_only && (
+      always() && needs.build-and-push.result == 'success' && vars.AWS_ACCOUNT_ID != '' && !inputs.rerun_081 && github.ref_protected && !inputs.preflight_only && !inputs.experts_staging_only && (
         github.event_name == 'release' ||
         (github.event_name == 'workflow_dispatch' && inputs.deploy_to_idle)
       )
@@ -314,7 +319,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.rerun_081 && 'refs/tags/v0.0.81' || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -344,7 +349,7 @@ jobs:
 
       - name: Generate docker-compose.yml from template
         env:
-          IMAGE_WEB: ${{ steps.ecr-login.outputs.registry }}/mimir:${{ steps.version.outputs.suffix }}
+          IMAGE_WEB: ${{ steps.ecr-login.outputs.registry }}/mimir@${{ needs.build-and-push.outputs.web_digest }}
         run: |
           envsubst '$IMAGE_WEB' < deploy/docker-compose.tmpl.yml > docker-compose.yml
           echo "=== Deployment manifest ===" && cat docker-compose.yml
@@ -372,9 +377,12 @@ jobs:
           VERSION_LABEL: ${{ steps.version.outputs.label }}
           GIT_REVISION: ${{ steps.version.outputs.revision }}
           DEPLOY_BUNDLE_PATH: deploy-bundle.zip
-          # GitHub PAT for the in-app Feedback widget (Issues: write on FeatureFactory-io/mimir).
-          # Store as repo secret GH_BUG_REPORT_TOKEN. If absent, the existing EB value is kept.
-          GH_BUG_REPORT_TOKEN: ${{ secrets.GH_BUG_REPORT_TOKEN }}
+          CUTOVER_CONTROL_URL: ${{ secrets.CUTOVER_CONTROL_URL }}
+          CUTOVER_WRITER_URL: ${{ secrets.CUTOVER_WRITER_URL }}
+          CUTOVER_STAGE_URL: ${{ secrets.CUTOVER_STAGE_URL }}
+          CUTOVER_READER_URL: ${{ secrets.CUTOVER_READER_URL }}
+          MIMIR_MAINTENANCE_KVS_ARN: ${{ vars.MIMIR_MAINTENANCE_KVS_ARN }}
+          CUTOVER_IMAGE: ${{ steps.ecr-login.outputs.registry }}/mimir@${{ needs.build-and-push.outputs.web_digest }}
           S3_BACKUP_BUCKET: ${{ env.S3_BACKUP_BUCKET }}
         run: bash scripts/deploy-idle.sh
 
@@ -394,8 +402,9 @@ jobs:
 
   wake_idle:
     name: Bring existing idle environment online
-    if: github.event_name == 'workflow_dispatch' && inputs.wake_idle && !inputs.experts_staging_only
-    runs-on: ubuntu-latest
+    if: github.ref_protected && github.event_name == 'workflow_dispatch' && inputs.wake_idle && !inputs.experts_staging_only
+    runs-on: [self-hosted, linux, x64, mimir-cutover]
+    environment: cutover-staging
     timeout-minutes: 25
     concurrency:
       group: mimir-idle-power
@@ -420,12 +429,14 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
       - name: Start only the environment without the production CNAME
         env:
-          EB_APP: mimir
-          EB_ENV_A: mimir-prod
-          EB_ENV_B: mimir-idle
-          PROD_CNAME_SUBSTRING: mimir-prod.eba-
+          CUTOVER_CONTROL_URL: ${{ secrets.CUTOVER_CONTROL_URL }}
+          CUTOVER_WRITER_URL: ${{ secrets.CUTOVER_WRITER_URL }}
+          CUTOVER_STAGE_URL: ${{ secrets.CUTOVER_STAGE_URL }}
+          CUTOVER_READER_URL: ${{ secrets.CUTOVER_READER_URL }}
+          MIMIR_MAINTENANCE_KVS_ARN: ${{ vars.MIMIR_MAINTENANCE_KVS_ARN }}
+          S3_BACKUP_BUCKET: ${{ vars.S3_BACKUP_BUCKET }}
           EB_IDLE_WAIT_SSM: '1'
-        run: bash scripts/eb_idle_power.sh start
+        run: python3 -m scripts.cutover idle-start
 
   staging-preflight:
     name: Read-only staging identity and capacity

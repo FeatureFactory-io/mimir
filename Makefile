@@ -186,8 +186,8 @@ backup: ## [prod] pg_dump + dumpdata to S3 — requires S3_BACKUP_BUCKET and DAT
 # Release flow (mirrors Huginn):
 #   gh release create vX.Y.Z
 #     → CI: test → build → deploy-idle.sh (dynamically resolves idle env) → staging smoke
-#   make swap   (after human review of idle URL)
-#     → promote-prod.sh: resolves live/idle, revision guard (/health/ or VersionLabel), swap, smoke
+#   make swap VERSION_LABEL=<exact staged label>   (after review of private staging results)
+#     → promote-prod.sh: journaled write freeze, fresh copy, migrate, verify, route and reopen
 #
 # Two physical EB envs whose CNAMEs rotate on every swap:
 #   mimir-prod  /  mimir-idle
@@ -198,21 +198,17 @@ EB_ENV_B  ?= mimir-idle
 AWS_REGION ?= us-east-1
 
 .PHONY: swap
-swap: ## [prod] Promote idle → prod: resolve live/idle, SHA guard, CNAME swap, smoke prod
+swap: ## [prod] Promote the exact staged label using the database-aware journal
 	@EB_APP=$(EB_APP) EB_ENV_A=$(EB_ENV_A) EB_ENV_B=$(EB_ENV_B) \
 	  AWS_DEFAULT_REGION=$(AWS_REGION) bash scripts/promote-prod.sh
 
 .PHONY: idle-start
-idle-start: ## Start the idle EB env if scaled to 0 (used by deploy-idle.sh before backup)
-	@EB_APP=$(EB_APP) EB_ENV_A=$(EB_ENV_A) EB_ENV_B=$(EB_ENV_B) \
-	  AWS_DEFAULT_REGION=$(AWS_REGION) PROD_CNAME_SUBSTRING=mimir-prod.eba- EB_IDLE_WAIT_SSM=1 \
-	  bash scripts/eb_idle_power.sh start
+idle-start: ## Wake the qualified idle environment under the release lock
+	@python3 -m scripts.cutover idle-start
 
 .PHONY: idle-stop
-idle-stop: ## Scale the idle EB env to 0 instances — never touches the env holding mimir-prod CNAME
-	@EB_APP=$(EB_APP) EB_ENV_A=$(EB_ENV_A) EB_ENV_B=$(EB_ENV_B) \
-	  AWS_DEFAULT_REGION=$(AWS_REGION) PROD_CNAME_SUBSTRING=mimir-prod.eba- \
-	  bash scripts/eb_idle_power.sh stop
+idle-stop: ## Scale down the qualified idle environment under the release lock
+	@python3 -m scripts.cutover idle-stop
 
 .PHONY: eb-status
 eb-status: ## Show health, CNAME, and version of both EB environments

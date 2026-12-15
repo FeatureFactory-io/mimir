@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from aws_cdk import CustomResource, Duration, Stack
+from aws_cdk import CfnOutput, CustomResource, Duration, Stack
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
@@ -70,6 +70,13 @@ class MimirDns(Stack):
             ),
         )
 
+        switch = cloudfront.KeyValueStore(self, "ReleaseSwitch", key_value_store_name="mimir-release-switch")
+        maintenance = cloudfront.Function(
+            self, "PlannedMaintenance",
+            code=cloudfront.FunctionCode.from_file(file_path=str(Path(__file__).with_name("maintenance.js"))),
+            runtime=cloudfront.FunctionRuntime.JS_2_0, key_value_store=switch,
+        )
+        CfnOutput(self, "MaintenanceStoreArn", export_name="MimirMaintenanceStoreArn", value=switch.key_value_store_arn)
         return cloudfront.Distribution(
             self,
             "MimirCdn",
@@ -84,6 +91,9 @@ class MimirDns(Stack):
                 cache_policy=cloudfront.CachePolicy.CACHING_DISABLED,
                 origin_request_policy=cloudfront.OriginRequestPolicy.ALL_VIEWER,
                 response_headers_policy=hsts_policy,
+                function_associations=[cloudfront.FunctionAssociation(
+                    function=maintenance, event_type=cloudfront.FunctionEventType.VIEWER_REQUEST,
+                )],
                 allowed_methods=cloudfront.AllowedMethods.ALLOW_ALL,
             ),
         )

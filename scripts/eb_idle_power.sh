@@ -8,7 +8,7 @@
 # Required env:
 #   EB_APP                    e.g. huginn
 #   EB_ENV_A / EB_ENV_B       e.g. huginn-blue / huginn-green
-#   PROD_CNAME_SUBSTRING      e.g. huginn-prod  (CNAME fragment that marks live)
+#   CUTOVER_LIVE_CNAME and CUTOVER_IDLE_ID from the release controller
 #
 # Optional:
 #   AWS_DEFAULT_REGION        default us-east-1
@@ -19,7 +19,8 @@ set -euo pipefail
 : "${EB_APP:?EB_APP not set}"
 : "${EB_ENV_A:?EB_ENV_A not set}"
 : "${EB_ENV_B:?EB_ENV_B not set}"
-: "${PROD_CNAME_SUBSTRING:?PROD_CNAME_SUBSTRING not set}"
+: "${CUTOVER_LIVE_CNAME:?use the release controller}"
+: "${CUTOVER_IDLE_ID:?missing observed physical idle ID}"
 
 ACTION="${1:-}"
 if [ "$ACTION" != "start" ] && [ "$ACTION" != "stop" ]; then
@@ -200,15 +201,17 @@ _idle_already_runnable() {
 }
 
 CNAME_A=$(_env_cname "$EB_ENV_A")
-if echo "$CNAME_A" | grep -q "$PROD_CNAME_SUBSTRING"; then
-  LIVE_ENV="$EB_ENV_A"
-  IDLE_ENV="$EB_ENV_B"
+CNAME_B=$(_env_cname "$EB_ENV_B")
+if [[ "$CNAME_A" == "$CUTOVER_LIVE_CNAME" && "$CNAME_B" != "$CUTOVER_LIVE_CNAME" ]]; then
+  LIVE_ENV="$EB_ENV_A"; IDLE_ENV="$EB_ENV_B"
+elif [[ "$CNAME_B" == "$CUTOVER_LIVE_CNAME" && "$CNAME_A" != "$CUTOVER_LIVE_CNAME" ]]; then
+  LIVE_ENV="$EB_ENV_B"; IDLE_ENV="$EB_ENV_A"
 else
-  LIVE_ENV="$EB_ENV_B"
-  IDLE_ENV="$EB_ENV_A"
+  echo "Ambiguous or changed serving origin" >&2; exit 1
 fi
-
-echo "Live env:  ${LIVE_ENV}  (holds ${PROD_CNAME_SUBSTRING} — will not ${ACTION})"
+actual_id=$(aws elasticbeanstalk describe-environments --environment-names "$IDLE_ENV" --query 'Environments[0].EnvironmentId' --output text)
+[[ "$actual_id" == "$CUTOVER_IDLE_ID" ]] || { echo "Physical idle identity changed" >&2; exit 1; }
+echo "Live env:  ${LIVE_ENV} (will not ${ACTION})"
 echo "Idle env:  ${IDLE_ENV}  ← ${ACTION}"
 
 if [ "$ACTION" = "stop" ]; then

@@ -13,6 +13,7 @@ EB_SECRET_KEYS = frozenset({
     "DJANGO_SECRET_KEY",
     "GITHUB_TOKEN",
     "DATABASE_URL",
+    "MIMIR_STAGE_KEY",
 })
 
 _INFRA_DIR = Path(__file__).resolve().parent.parent

@@ -47,7 +47,8 @@ def health_check(request):
     except Exception as e:
         health_status['status'] = 'unhealthy'
         health_status['checks']['database'] = 'failed'
-        health_status['error'] = str(e)
+        health_status['error'] = 'Database unavailable'
+        # Keep connection details in protected logs. RequestIDMiddleware returns the support ID.
         status_code = 503
         logger.error(f"Database health check failed: {e}", exc_info=True)
     

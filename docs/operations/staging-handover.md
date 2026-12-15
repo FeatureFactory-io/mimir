@@ -1,5 +1,8 @@
 # Mimir staging operations
 
+The [fresh-copy cutover runbook](fresh-copy-cutover.md) governs adoption, private staging certification, release-specific intake checkpoints, freeze and routing verification, and recovery on either side of write reopening. For a promotion or rollback, Heimdall records the actual serving EB ID, revision, DB marker, queue checkpoint and first healthy customer journey. Production adoption requires the runbook's hosting drill and explicit promotion decision.
+
+
 ## Scope and binding
 
 The owner authorized merge and staging deployment of `fdb20492`. The target is the non-serving slot of the Mimir EB application in `us-east-1`, AWS account `411113550285`. At handover the physical staging slot was `mimir-prod`. Production traffic used the `mimir-prod.eba-` CNAME on `mimir-idle`. Confirm both identities before every drill or intervention. On a swap, retain the checkpoint, suspend actions and requalify the binding.

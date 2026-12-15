@@ -14,6 +14,7 @@ SECRET_NAMES = frozenset({
     "DJANGO_SECRET_KEY",
     "GITHUB_TOKEN",
     "DATABASE_URL",
+    "MIMIR_STAGE_KEY",
 })
 # CFN blob duplicates env vars and embeds secrets.
 SKIP_OPTIONS = frozenset({"EnvironmentVariables"})

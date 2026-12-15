@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from aws_cdk import Duration, RemovalPolicy, Stack
+from aws_cdk import Fn, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_cloudwatch as cw
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecr as ecr
@@ -10,7 +10,7 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_logs as logs
 from constructs import Construct
 
-from stacks.eb_env import EB_APP_ENV_NS, EB_SECRET_KEYS, secret_env_values
+from stacks.eb_env import EB_APP_ENV_NS, EB_SECRET_KEYS
 
 # Verified 2026-05-11: aws elasticbeanstalk list-available-solution-stacks
 EB_SOLUTION_STACK = "64bit Amazon Linux 2023 v4.12.3 running Docker"
@@ -131,6 +131,16 @@ class MimirApp(Stack):
                     resources=["*"],
                 ),
                 iam.PolicyStatement(
+                    sid="ReadQualifiedProductionRoute",
+                    actions=["cloudfront:GetDistribution"],
+                    resources=[f"arn:aws:cloudfront::{self.account}:distribution/E327XORZJUU2N2"],
+                ),
+                iam.PolicyStatement(
+                    sid="OperateQualifiedMaintenanceSwitch",
+                    actions=["cloudfront-keyvaluestore:DescribeKeyValueStore","cloudfront-keyvaluestore:PutKey"],
+                    resources=[Fn.import_value("MimirMaintenanceStoreArn")],
+                ),
+                iam.PolicyStatement(
                     sid="SSMPreDeployBackup",
                     actions=[
                         "ssm:SendCommand",
@@ -212,17 +222,12 @@ class MimirApp(Stack):
             for row in rows
             if not (
                 row["namespace"] == EB_APP_ENV_NS
-                and row["option_name"] in EB_SECRET_KEYS
+                and row["option_name"] in EB_SECRET_KEYS | {
+                    "MIMIR_EXPECT_DB", "MIMIR_EXPECT_ROLE", "MIMIR_RELEASE_MODE", "MIMIR_GIT_REVISION",
+                    "GALDR_MODEL", "BUG_REPORT_DRY_RUN", "MIMIR_DEPLOYMENT_ENV",
+                }
             )
         ]
-        for key, value in secret_env_values().items():
-            settings.append(
-                eb.CfnEnvironment.OptionSettingProperty(
-                    namespace=EB_APP_ENV_NS,
-                    option_name=key,
-                    value=value,
-                )
-            )
         return settings
 
     # ── CloudWatch Alarms ──────────────────────────────────────────────────────

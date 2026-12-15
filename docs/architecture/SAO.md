@@ -2325,9 +2325,13 @@ Context keys in `infra/cdk.json`: `account`, `region`, `vpc_id`, `huginn_rds_sg_
 
 Before a platform-touching deploy: `infra/scripts/diff_eb_live_vs_cdk.py` should report **0** diffs (secrets excluded).
 
-**Disaster recovery (new region/account):** copy `infra/.env` from `.env.example` → `cdk deploy --all` → run **build-and-deploy** pipeline → `make swap`. Re-export or edit the platform snapshot if VPC/subnet IDs change.
+**Disaster recovery (new region/account):** prepare and review the platform configuration, restore the named recovery point, configure release-owned secrets and bootstrap the isolated slots and edge gate. Re-export or edit the platform snapshot if VPC/subnet IDs change. Qualify the new routing identity, restore, freeze budget and recovery on the replacement target before stage and promotion. See the [cutover runbook](../operations/fresh-copy-cutover.md).
 
 ### Idle power scripts
+
+For the fresh-copy release implementation, use the controller and its dedicated control database. It resolves both physical EB slots against the CloudFront default origin, acquires the advisory lock, verifies the expected idle ID and rejects a shared or legacy idle binding before waking it. The rollout and first-adoption gates are documented in the [fresh-copy cutover runbook](../operations/fresh-copy-cutover.md).
+
+**Historical power and release interfaces before the controller**
 
 | Script / target | When | Behaviour |
 |-----------------|------|-----------|
@@ -2385,6 +2389,10 @@ On release from `main`, images are also tagged `:latest`.
 
 ### Release Process
 
+On the protected fresh-copy flow, the regular stage job archives the serving database, restores and sanitizes a disposable staging database, migrates, attaches the pinned image and certifies a private sign-in and dashboard. Manual promotion consumes the exact staged label and an intake-pause receipt. It freezes the former database, copies the latest state, migrates the fresh target, verifies the reader/route, then opens writes and reconciles intake. The old database remains fenced. The release owner follows the [runbook](../operations/fresh-copy-cutover.md).
+
+The following illustrates the earlier shared-database release interface.
+
 ```bash
 # Commit everything to main, then:
 gh release create vX.Y.Z --title "..." --notes "..."
@@ -2401,24 +2409,24 @@ make swap
 
 Full blueprint: [Production AWS Infrastructure](#production-aws-infrastructure) (default VPC lookup, shared `huginn-db`, LoadBalanced EB, idle power, cost scope).
 
-**CDK vs pipeline:** `cdk deploy` applies **platform** (network, EB option settings, DNS, backups, IAM). GitHub **build-and-deploy** pushes the **Docker app** to the idle EB env (`deploy-idle.sh`: start idle → backup → `update-environment` → smoke). Do not run `cdk deploy` on every release unless platform settings changed.
+**CDK vs pipeline:** `cdk deploy` applies **platform** (network, EB option settings, DNS, backups, IAM). GitHub **build-and-deploy** pushes the **Docker app** to the idle EB env (`deploy-idle.sh`: qualify/wake idle → verify archive → isolate/migrate stage clone → verify private configuration → deploy exact version → exercise staged login). Do not run `cdk deploy` on every release unless platform settings changed.
 
 ### Elastic Beanstalk Deployment
 
 - **Application**: `mimir`
 - **Two physical environments**: `mimir-prod` and `mimir-idle` — names are fixed; **CNAME labels rotate on every swap**
 - **Region**: `us-east-1`
-- **Deploy target**: whichever env is currently **idle**, resolved dynamically by `scripts/deploy-idle.sh` (checks which env holds `mimir-prod.eba-…` CNAME — that's live; the other is idle)
-- **Deploy mechanism**: docker-compose bundle uploaded to S3, applied via `update-environment`
+- **Deploy target**: whichever env is currently **idle**, resolved from the current public CloudFront default origin and both EB physical IDs under the release lock
+- **Deploy mechanism**: content-addressed Compose bundle in S3. Apply private configuration, verify readback and apply the exact EB VersionLabel in a separate update
 - **Version label format**: `v-{branch}-{sha}-r{run_number}`
-- **Staging smoke**: `deploy-idle.sh` hits the idle env's own CNAME over **HTTP** (`http://<idle>.eba-…/health/`) and verifies `revision` matches `GIT_REVISION` before declaring success
+- **Staging smoke**: inspect the direct origin without credentials for the revision, DB marker and ordinary-caller denial. Run the temporary user sign-in and dashboard on container loopback through signed SSM, then verify the restart and repeat the private journey
 
 The deploy job generates `docker-compose.yml` from `deploy/docker-compose.tmpl.yml` by
-substituting `$IMAGE_WEB` (ECR) with the exact SHA-tagged image built in the preceding job.
+substituting `$IMAGE_WEB` (ECR) with the exact digest-pinned image built in the preceding job.
 The MCP facade (`featurefactory/mimir-mcp`) is a client-side component distributed via Docker Hub;
 it is **not** deployed to EB.
 
-### Database backup before migrate
+### Historical shared-database backup before migrate
 
 Backup is **deploy-bound** (orchestrated by `deploy-idle.sh`), not container entrypoint. Both EB
 environments share the same RDS (`huginn-db`). Before `update-environment` rolls out a new image
@@ -2465,6 +2473,8 @@ baseline; these artifacts are pre-migration snapshots for bad-migration recovery
 **Not in scope:** backup on every container restart; changes to `docker/entrypoint.sh`.
 
 ### Blue/Green Promotion Workflow
+
+The fresh-copy controller supersedes the following historical CNAME-only sequence. Keep these legacy receipts when tracing older releases. New releases use the [database-aware sequence and rollback boundaries](../operations/fresh-copy-cutover.md).
 
 ```
 gh release create vX.Y.Z
