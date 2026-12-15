@@ -98,6 +98,14 @@ class Hosted:
         self.notice = False
         self.fail = None
 
+    def prove_source(self, slot, url, revision):
+        assert self.settings(slot)["MIMIR_GIT_REVISION"] == revision
+        with psycopg.connect(url) as c:
+            assert c.execute("SELECT current_database(),current_user").fetchone() == (
+                database_name(url),
+                role(url),
+            )
+
     def power(self, *args):
         pass
 
@@ -356,7 +364,7 @@ def exercise():
                 )
                 if host.fail:
                     try:
-                        release.promote(label, 180)
+                        release.promote(label, 180, 5)
                     except ValueError as e:
                         assert "injected" in str(e)
                     else:
@@ -379,7 +387,7 @@ def exercise():
 
                         with patch.object(host, "bind", interrupted):
                             try:
-                                release.promote(label, 180)
+                                release.promote(label, 180, 5)
                             except ConnectionError:
                                 pass
                             else:
@@ -398,7 +406,7 @@ def exercise():
                             raise AssertionError("unsafe reverse after write intent")
                         release.finish(label)
                     else:
-                        release.promote(label, 180)
+                        release.promote(label, 180, 5)
                     assert (
                         release.journal.load(label)[0] == "released" and not host.notice
                     )

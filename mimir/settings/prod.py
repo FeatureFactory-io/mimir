@@ -93,9 +93,14 @@ DATABASES = {
     "default": dj_database_url.config(
         conn_max_age=600,
         conn_health_checks=True,
-        ssl_require=True,
+        ssl_require=False,
     )
 }
+
+# Preserve the private runner's stricter RDS certificate/hostname validation.
+_options = DATABASES["default"].setdefault("OPTIONS", {})
+if _options.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
+    _options["sslmode"] = "require"
 
 
 # Static files (CSS, JavaScript, Images)

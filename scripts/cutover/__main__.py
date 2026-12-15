@@ -59,7 +59,11 @@ def main() -> None:
                 Path(os.environ["DEPLOY_BUNDLE_PATH"]),
             )
         elif args.action == "promote":
-            release.promote(label, int(os.environ["CUTOVER_BUDGET_SECONDS"]))
+            release.promote(
+                label,
+                int(os.environ["CUTOVER_BUDGET_SECONDS"]),
+                int(os.environ["CUTOVER_REOPEN_RESERVE_SECONDS"]),
+            )
         elif args.action == "status":
             print(json.dumps(release.journal.load(label), indent=2))
         else:

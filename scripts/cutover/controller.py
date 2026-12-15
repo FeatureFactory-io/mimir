@@ -95,6 +95,9 @@ class Release:
         self.journal.exclusive(label)
         live, idle = self.host.slots()
         source, settings = self._source(live)
+        self.host.prove_source(
+            live, settings["DATABASE_URL"], settings["MIMIR_GIT_REVISION"]
+        )
         stage, fresh = release_databases(label)
         self._validate_candidate(image, bundle, stage, fresh)
         data = {
@@ -197,15 +200,20 @@ class Release:
         if denial.status_code != 503:
             raise RuntimeError("Clone accepted ordinary direct-origin traffic")
 
-    def promote(self, label: str, window_seconds: int) -> None:
+    def promote(
+        self, label: str, window_seconds: int, reopen_reserve_seconds: int
+    ) -> None:
         phase, data = self.journal.load(label)
         self.journal.exclusive(label)
-        if phase != "staged" or window_seconds <= 0:
+        if phase != "staged" or not 0 < reopen_reserve_seconds < window_seconds:
             raise ValueError(
-                "Require an approved, staged release and positive outage budget"
+                "Require an approved, staged release with a measured reopening reserve inside the outage budget"
             )
         live, idle = self.host.slots()
         source, settings = self._source(live)
+        self.host.prove_source(
+            live, settings["DATABASE_URL"], settings["MIMIR_GIT_REVISION"]
+        )
         self._verify_staged_binding(label, data, live, idle, source)
         self.host.probe(
             "http://" + idle["CNAME"], data["revision"], data["stage"], "staging"
@@ -215,11 +223,11 @@ class Release:
                 source, label, "promotion", directory
             )
         data["intake_pause"] = self.host.intake_receipt(label, source, "paused")
+        data["reopen_reserve_seconds"] = reopen_reserve_seconds
         data["deadline"] = time.time() + window_seconds
         self.journal.save(label, "maintenance-intent", data)
 
         self._run_window(label, data, live, idle, source, settings, window_seconds)
-        self.finish(label)
 
     @staticmethod
     def _verify_staged_binding(
@@ -259,9 +267,14 @@ class Release:
         signal.setitimer(signal.ITIMER_REAL, window_seconds)
         try:
             self._frozen_cutover(label, data, live, idle, source, settings)
+            self.finish(label)
         except Exception:
             signal.setitimer(signal.ITIMER_REAL, 0)
-            self.abort(label)
+            phase, _ = self.journal.load(label)
+            if phase == "writes-may-be-open":
+                self.host.maintenance(True)
+            elif phase != "released":
+                self.abort(label)
             raise
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
@@ -306,7 +319,10 @@ class Release:
         self.journal.save(label, "switch-intent", data)
         self.host.swap(live, idle)
         self.host.probe("https://" + HOST, data["revision"], data["fresh"], "verify")
-        self._budget(data)
+        if self._budget(data) < data["reopen_reserve_seconds"]:
+            raise TimeoutError(
+                "Insufficient approved time left for verified write reopening"
+            )
         self.journal.save(label, "writes-may-be-open", data)
 
     @staticmethod

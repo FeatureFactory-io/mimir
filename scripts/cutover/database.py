@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 import psycopg
 from psycopg import sql
 
+RDS_TRUST_DIR = "/etc/pki/mimir-rds"
 SAFE_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}\Z")
 RELEASE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
 BUSINESS_TABLES = {
@@ -136,6 +137,16 @@ class Databases:
             or len({role(u) for u in (control, writer, stage, reader)}) != 4
         ):
             raise ValueError("Require one cluster and four distinct principals")
+        if targets[0][0] not in {"localhost", "127.0.0.1", "::1"}:
+            for uri in (control, writer, stage, reader):
+                options = client_env(uri)
+                if (
+                    options.get("PGSSLMODE") != "verify-full"
+                    or options.get("PGSSLROOTCERT") != RDS_TRUST_DIR + "/ca.pem"
+                ):
+                    raise ValueError(
+                        "Require hostname-validated TLS and the provisioned RDS trust bundle"
+                    )
         self.conn = psycopg.connect(control, autocommit=True, connect_timeout=10)
         if not self.conn.execute(
             "SELECT pg_try_advisory_lock(hashtext('mimir:all-release-routes'))"

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -15,7 +16,7 @@ import boto3
 import requests
 
 from scripts.operations.production_watch import DISTRIBUTION, HOST, serving_slot
-from .database import database_name, role
+from .database import RDS_TRUST_DIR, database_name, role
 
 NS = "aws:elasticbeanstalk:application:environment"
 PROBE = "/__cutover__/probe"
@@ -109,13 +110,6 @@ class Hosting:
 
     def staged_journey(self, slot: dict) -> None:
         """Run the exact deployed candidate, keeping all tester secrets on EB loopback."""
-        instances = self.eb.describe_environment_resources(
-            EnvironmentId=slot["EnvironmentId"]
-        )["EnvironmentResources"]["Instances"]
-        if not instances:
-            raise RuntimeError("No qualified idle instances")
-        ids = [instance["Id"] for instance in instances]
-        client = self.session.client("ssm")
         command = """set -eu
 set -- $(docker ps --filter label=com.docker.compose.service=web --format '{{.ID}}')
 test "$#" -eq 1
@@ -130,6 +124,34 @@ for attempt in $(seq 1 60); do
   sleep 2
 done
 docker exec "$container" python -m scripts.cutover.stage_smoke"""
+        self._run_on_web_instances(slot, command)
+
+    def prove_source(self, slot: dict, url: str, revision: str) -> None:
+        """Check current_database/current_user in every running serving web container."""
+        target = hashlib.sha256(
+            (database_name(url) + "|" + role(url) + "|" + revision).encode()
+        ).hexdigest()
+        check = (
+            "from django.db import connection; import os,hashlib; "
+            "c=connection.cursor();c.execute('SELECT current_database(),current_user');"
+            "observed='|'.join((*c.fetchone(),os.environ['MIMIR_GIT_REVISION']));"
+            f"\nif hashlib.sha256(observed.encode()).hexdigest()!={target!r}: raise RuntimeError('Serving runtime identity mismatch')"
+        )
+        command = (
+            "set -eu\nset -- $(docker ps --filter label=com.docker.compose.service=web --format '{{.ID}}')"
+            '\ntest "$#" -eq 1\ndocker exec "$1" python manage.py shell -c '
+            + shlex.quote(check)
+        )
+        self._run_on_web_instances(slot, command)
+
+    def _run_on_web_instances(self, slot: dict, command: str) -> None:
+        instances = self.eb.describe_environment_resources(
+            EnvironmentId=slot["EnvironmentId"]
+        )["EnvironmentResources"]["Instances"]
+        if not instances:
+            raise RuntimeError("No qualified web instances")
+        ids = [instance["Id"] for instance in instances]
+        client = self.session.client("ssm")
         result = client.send_command(
             InstanceIds=ids,
             DocumentName="AWS-RunShellScript",
@@ -402,6 +424,8 @@ docker exec "$container" python -m scripts.cutover.stage_smoke"""
             "--rm",
             "--network",
             "mimir-cutover-db-only",
+            "--mount",
+            f"type=bind,source={RDS_TRUST_DIR},target={RDS_TRUST_DIR},readonly",
             "--entrypoint",
             "python",
         ]

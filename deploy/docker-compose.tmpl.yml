@@ -21,6 +21,8 @@ services:
     image: ${IMAGE_WEB}
     ports:
       - "8080:8000"
+    volumes:
+      - /etc/pki/mimir-rds:/etc/pki/mimir-rds:ro
     environment:
       DJANGO_SETTINGS_MODULE: mimir.settings
       MIMIR_ENV: prod
