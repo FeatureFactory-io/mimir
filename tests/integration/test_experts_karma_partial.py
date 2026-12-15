@@ -115,7 +115,9 @@ def test_finalize_partial_with_outer_commit_sends_one_normal_notification() -> N
     dataset, pip, before = _partial_setup()
     started = timezone.now()
     with transaction.atomic():
-        PIPAdminService.finalize_pip(pip, dataset.users_by_username["mchen"], release_note=_PARTIAL_NOTE)
+        PIPAdminService.finalize_pip(
+            pip, dataset.users_by_username["mchen"], release_note=_PARTIAL_NOTE
+        )
         _assert_partial_outcome(dataset, pip, before, started)
         _assert_partial_notification_pending()
     assert not connection.in_atomic_block and not connection.run_on_commit
@@ -135,7 +137,9 @@ def test_finalize_partial_with_outer_rollback_preserves_baseline_and_sends_no_ma
     original = _partial_transaction_state()
     started = timezone.now()
     with pytest.raises(RuntimeError, match=_ROLLBACK_SIGNAL), transaction.atomic():
-        PIPAdminService.finalize_pip(pip, dataset.users_by_username["mchen"], release_note=_PARTIAL_NOTE)
+        PIPAdminService.finalize_pip(
+            pip, dataset.users_by_username["mchen"], release_note=_PARTIAL_NOTE
+        )
         _assert_partial_outcome(dataset, pip, before, started)
         _assert_partial_notification_pending()
         raise RuntimeError(_ROLLBACK_SIGNAL)
@@ -156,7 +160,10 @@ def test_partial_decision_log_story_happy(caplog: LogCaptureFixture) -> None:
     caplog.clear()
     with capture_experts_logs(caplog, _PARTIAL_LOGGERS):
         PIPAdminService.finalize_pip(
-            pip, dataset.users_by_username["mchen"], decisions=_partial_choices(pip), release_note=_PARTIAL_NOTE
+            pip,
+            dataset.users_by_username["mchen"],
+            decisions=_partial_choices(pip),
+            release_note=_PARTIAL_NOTE,
         )
     _assert_partial_outcome(dataset, pip, before, started)
     _assert_partial_log_story(caplog, pip, dataset)
@@ -177,7 +184,10 @@ def test_partial_decision_log_story_reject(caplog: LogCaptureFixture) -> None:
     caplog.clear()
     with capture_experts_logs(caplog, _PARTIAL_LOGGERS):
         PIPAdminService.finalize_pip(
-            pip, dataset.users_by_username["mchen"], decisions=_partial_choices(pip), release_note=_PARTIAL_NOTE
+            pip,
+            dataset.users_by_username["mchen"],
+            decisions=_partial_choices(pip),
+            release_note=_PARTIAL_NOTE,
         )
     _assert_partial_outcome(dataset, pip, before, started)
     _assert_partial_log_story(caplog, pip, dataset)

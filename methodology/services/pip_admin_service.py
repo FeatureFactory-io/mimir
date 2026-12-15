@@ -118,7 +118,9 @@ class PIPAdminService:
         if locked.playbook.status != "released":
             raise ValidationError("Only released playbooks consume PIPs.")
         if accepted:
-            note = PIPAdminService._publication_note(locked, release_note, rejected_count)
+            note = PIPAdminService._publication_note(
+                locked, release_note, rejected_count
+            )
             PIPAdminService._publish_accepted_changes(locked, accepted, actor, note)
 
         PIPAdminService._apply_terminal_status(locked, len(accepted), rejected_count)
@@ -267,7 +269,11 @@ class PIPAdminService:
             raise ValidationError(
                 "Open the PIP review and describe only the accepted changes in the release narrative."
             )
-        logger.info("publication_note mode=%s pip=%s", "reviewer" if note else "proposal", pip.pk)
+        logger.info(
+            "publication_note mode=%s pip=%s",
+            "reviewer" if note else "proposal",
+            pip.pk,
+        )
         return note or pip.summary.strip() or pip.title.strip()
 
     @staticmethod

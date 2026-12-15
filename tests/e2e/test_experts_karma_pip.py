@@ -510,3 +510,44 @@ def _assert_local_notification(
     assert f'ADD Activity "{change.name}"' in notification.body
     assert "Decision: ACCEPT" in notification.body
     assert f"is now v{_TARGET_V3}" in notification.body
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_staff_with_partial_approval_publishes_only_reviewed_narrative(
+    page: Page, live_server_url: str, cedar_dataset: CedarDataset
+) -> None:
+    """Prove selection changes invalidate draft text and HTML/MCP history stays readable."""
+    from tests.support.experts_data import create_reviewed_partial_pip
+
+    pip = create_reviewed_partial_pip(cedar_dataset)
+    login(page, live_server_url, "mchen", CEDAR_PASSWORD)
+    page.goto(live_server_url + reverse("pip_admin_review", args=[pip.pk]))
+    page.get_by_test_id("admin-decision-1").select_option("ACCEPT")
+    second = page.get_by_test_id("admin-decision-2")
+    second.select_option("ACCEPT")
+    finalize = page.get_by_test_id("finalize-btn")
+    finalize.click()
+    note = page.get_by_label("Release narrative")
+    expect(note).to_have_value(pip.summary)
+    note.fill("Both changes.")
+    page.get_by_role("button", name="Go back").click()
+    second.select_option("REJECT")
+    finalize.click()
+    expect(note).to_have_value("")
+    confirm = page.get_by_test_id("confirm-finalize-btn")
+    expect(confirm).to_be_disabled()
+    narrative = (
+        "Adds a recovery check.\n\nReviewers compare <expected> with observed recovery."
+    )
+    note.fill(narrative)
+    confirm.click()
+    expect(page).to_have_url(live_server_url + reverse("pip_detail", args=[pip.pk]))
+    page.goto(live_server_url + reverse("playbook_detail", args=[pip.playbook_id]))
+    page.get_by_test_id("tab-history").click()
+    row = page.get_by_test_id("history-version-row").filter(
+        has_text="Adds a recovery check."
+    )
+    expect(row).to_contain_text("Reviewers compare <expected> with observed recovery.")
+    row.get_by_test_id("history-pip-link").click()
+    expect(page).to_have_url(live_server_url + reverse("pip_detail", args=[pip.pk]))
