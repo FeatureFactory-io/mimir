@@ -138,13 +138,14 @@ Feature: Playbook Versioning and Lifecycle Management
       |     0.3 | Draft    | minor | 2024-01-10 | Updated playbook description                 | author     |
       |     1.0 | Released | major | 2024-01-15 | Initial production release                   | release    |
       |     1.1 | Released | minor | 2024-02-01 | PIP-12: add Activity "Generate Manifest"     | PIP-12     |
-      |     1.2 | Released | minor | 2024-02-10 | PIP-15: 3 edits across Workflow BTE          | PIP-15     |
+      |     1.2 | Released | minor | 2024-02-10 | Teams can verify the manifest before handoff          | PIP-15     |
       |     2.0 | Released | major | 2024-03-01 | GORBACT rollout: uniform manifests           | release    |
     When I view the playbook details
     And I navigate to "History" tab
     Then I should see version timeline with all 7 entries in reverse-chronological order
     And each entry shows: version, kind (major/minor), status, date, description, source
     And major entries (v1.0, v2.0) are visually distinguished from minor entries
+    And PIP narratives preserve the full approved text and paragraph breaks
     And entries sourced from a PIP link to that PIP
     And entries sourced from a release show the release description
     # ==================== DUPLICATE & EXPORT ====================
