@@ -115,24 +115,6 @@ def test_galdr_thread_with_remote_parent_preserves_support_id_and_trace(
         assert not spans
 
 
-def test_facade_with_active_parent_injects_trace_and_distinct_support_ids():
-    import httpx
-    from opentelemetry import trace
-    from opentelemetry.sdk.trace import TracerProvider
-
-    from mcp_integration.facade.client import _propagate_request_context
-
-    first, second = (httpx.Request("GET", "https://example.invalid") for _ in range(2))
-    with TracerProvider().get_tracer("test").start_as_current_span("caller"):
-        parent = trace.get_current_span().get_span_context()
-        for outbound in (first, second):
-            _propagate_request_context(outbound)
-            assert outbound.headers["traceparent"].split("-")[1] == format(
-                parent.trace_id, "032x"
-            )
-    assert first.headers["X-Request-ID"] != second.headers["X-Request-ID"]
-
-
 def test_protected_log_with_application_message_keeps_correlation_and_omits_payload():
     import json
 

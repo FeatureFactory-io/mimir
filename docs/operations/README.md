@@ -20,7 +20,7 @@ fields @timestamp, environment, revision, event, logger, function, route, status
 
 The deployment bundle connects Gunicorn workers to the ADOT collector over the internal Compose network. The collector exports to X-Ray in `us-east-1`. Root spans sample at 5%. Child spans follow the upstream sampling decision. Use the support ID for log lookup on either path. The EB instance role needs the log-stream write and X-Ray export permissions declared in MimirApp before deploying the bundle.
 
-The local drill returned HTTP 500 and support ID `local-ops-drill-001` with DEBUG off. The collector received trace `12121212121212121212121212121212` with that support ID, HTTP 500, service version `ops-candidate` and environment `local-drill`. Its diagnostic exporter supplied the local readback. The production collector configuration also started successfully in network isolation. Integration tests exercise template failure, HTML/JSON negotiation and the Galdr thread handoff with sampled and unsampled parents.
+The local drill returned HTTP 500 and support ID `local-ops-drill-001` with DEBUG off. The collector received trace `12121212121212121212121212121212` with that support ID, HTTP 500, service version `ops-candidate` and environment `local-drill`. Its diagnostic exporter supplied the local readback. The production collector configuration also started successfully in network isolation. The separately built MCP facade called the web image over a private Docker network. Both agreed on the error support ID, and the outgoing HTTP request carried the caller’s trace context. Integration tests exercise template failure, HTML/JSON negotiation and the Galdr thread handoff with sampled and unsampled parents.
 
 ### AWS readbacks on December 15
 
