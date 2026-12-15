@@ -13,6 +13,10 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      tests_only:
+        description: Run all four test runners and combine coverage without building or deploying
+        type: boolean
+        default: false
       rerun_081:
         description: Rebuild and deploy the existing v0.0.81 tag with its approved test bypass
         type: boolean
@@ -70,92 +74,8 @@ jobs:
   test:
     name: Run Tests
     # Denis explicitly authorized skipping pipeline tests for this one release.
-    if: ${{ !inputs.preflight_only && !inputs.experts_staging_only && !(github.event_name == 'release' && github.event.release.tag_name == 'v0.0.81') && !(github.event_name == 'workflow_dispatch' && inputs.rerun_081) }}
-    runs-on: ubuntu-latest
-    env:
-      MIMIR_ENV: test
-      DJANGO_SETTINGS_MODULE: mimir.settings
-      DATABASE_URL: postgresql://huginn:huginn@localhost:5432/mimir_test
-      EXPERTS_OWNED_PG_TESTS: '1'
-      MIMIR_REQUIRE_FOB_COMPAT: '1'
-
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: mimir_test
-          POSTGRES_USER: huginn
-          POSTGRES_PASSWORD: huginn
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
-          cache: 'pip'
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ripgrep graphviz
-          pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -r requirements-facade.txt
-          pip install pytest-cov pytest-html
-
-      - name: Run database migrations
-        run: python manage.py migrate --noinput
-
-      - name: Run tests with coverage
-        run: |
-          bash -n scripts/factory.sh scripts/preflight.sh scripts/claim.sh scripts/done.sh \
-                   scripts/reject.sh scripts/status.sh scripts/bb-append.sh \
-                   scripts/verify-result.sh scripts/integrate.sh scripts/release.sh \
-                   scripts/archive.sh scripts/rescue-result.sh scripts/factory-git.sh \
-                   scripts/lib/factory-common.sh scripts/lib/factory-git-inner.sh
-          bash tests/unit/test_promote_revision_guard.sh
-          pytest tests/ -v \
-            --ignore=tests/e2e \
-            --ignore=tests/integration/test_mcp_server_acceptance.py \
-            --ignore=tests/integration/test_mcp_facade.py \
-            --ignore=tests/integration/test_mcp_e2e_all_tools.py \
-            --ignore=tests/unit/test_activity_graph_service.py \
-            --cov=. \
-            --cov-report=html \
-            --cov-report=term \
-            --cov-report=xml \
-            --html=report.html \
-            --self-contained-html
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        if: github.event_name != 'pull_request'
-        with:
-          files: ./coverage.xml
-          flags: unittests
-          name: codecov-mimir
-
-      - name: Upload test results
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-results
-          path: |
-            report.html
-            htmlcov/
-
+    if: ${{ inputs.tests_only || (!inputs.preflight_only && !inputs.experts_staging_only && !(github.event_name == 'release' && github.event.release.tag_name == 'v0.0.81') && !(github.event_name == 'workflow_dispatch' && inputs.rerun_081)) }}
+    uses: ./.github/workflows/test-suite.yml
 
   # ── 2. Build and push Docker images ──────────────────────────────────────
   build-and-push:
@@ -163,7 +83,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     if: >
-      always() && !inputs.preflight_only && !inputs.experts_staging_only &&
+      always() && !inputs.tests_only && !inputs.preflight_only && !inputs.experts_staging_only &&
       (needs.test.result == 'success' ||
        (needs.test.result == 'skipped' && ((github.event_name == 'release' && github.ref == 'refs/tags/v0.0.81') ||
         (github.event_name == 'workflow_dispatch' && inputs.rerun_081))))
@@ -402,7 +322,7 @@ jobs:
 
   wake_idle:
     name: Bring existing idle environment online
-    if: github.ref_protected && github.event_name == 'workflow_dispatch' && inputs.wake_idle && !inputs.experts_staging_only
+    if: github.ref_protected && github.event_name == 'workflow_dispatch' && inputs.wake_idle && !inputs.experts_staging_only && !inputs.tests_only
     runs-on: [self-hosted, linux, x64, mimir-cutover]
     environment: cutover-staging
     timeout-minutes: 25
@@ -442,7 +362,7 @@ jobs:
     name: Read-only staging identity and capacity
     needs: wake_idle
     if: >-
-      always() && github.event_name == 'workflow_dispatch' && inputs.preflight_only && !inputs.experts_staging_only &&
+      always() && github.event_name == 'workflow_dispatch' && inputs.preflight_only && !inputs.experts_staging_only && !inputs.tests_only &&
       (needs.wake_idle.result == 'success' || needs.wake_idle.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -585,7 +505,7 @@ jobs:
 
   experts-staging:
     name: Owned Cedar companion readiness on existing idle
-    if: github.event_name == 'workflow_dispatch' && inputs.experts_staging_only
+    if: github.event_name == 'workflow_dispatch' && inputs.experts_staging_only && !inputs.tests_only
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.experts_suite == 'full' && 180 || 45 }}
     concurrency:
