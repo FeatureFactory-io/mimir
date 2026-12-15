@@ -130,3 +130,29 @@ def test_requests_at_window_boundary_are_counted_once_across_adjacent_windows():
     )
     assert host.requests([row], 0, 300)["requests"] == 0
     assert host.requests([row], 300, 600)["requests"] == 1
+
+
+def test_role_with_missing_shared_db_still_publishes_observed_host(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from scripts.operations.pos import collect
+
+    window = MagicMock(role="Production")
+    window.role = "Production"
+    session = MagicMock()
+    target = {"VersionLabel": "v-test-r1", "EnvironmentId": "e-test"}
+    monkeypatch.setattr(collect, "inventory", lambda *_: (["i-test"], 1))
+    monkeypatch.setattr(collect, "probe", lambda *_: {"ReadinessHealthy": 0})
+    monkeypatch.setattr(collect, "native", lambda *_: None)
+    monkeypatch.setattr(
+        collect,
+        "remote",
+        lambda *_: {
+            "revision": "test",
+            "workers": {"galdr_threads": 0},
+            "db_error": True,
+        },
+    )
+    assert collect.target_samples(session, window, target) == (False, 0, None)
+    window.finish.assert_called_once()
+    window.host.assert_called_once()

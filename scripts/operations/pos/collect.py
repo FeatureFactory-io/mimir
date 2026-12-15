@@ -380,6 +380,7 @@ def target_samples(session, w: Window, target: dict) -> tuple[bool, int, dict | 
         w.emit({"EBHealthOK": int(enhanced == "Ok")})
     threads = 0
     shared_db = None
+    supplemental_coverage = True
     for index, instance in enumerate(ids):
         try:
             h = remote(
@@ -392,7 +393,14 @@ def target_samples(session, w: Window, target: dict) -> tuple[bool, int, dict | 
                 or target["VersionLabel"].startswith(f"v-{revision}-")
             )
             w.emit({"HostRevisionMatches": int(matches)}, InstanceId=instance)
-            native(w, session.client("ec2"), session.client("cloudwatch"), instance)
+            try:
+                native(w, session.client("ec2"), session.client("cloudwatch"), instance)
+            except Exception:
+                LOG.exception("Provider metrics unavailable for %s", instance)
+                supplemental_coverage = False
+            if h.get("db_error"):
+                LOG.warning("Shared database measurements unavailable on %s", instance)
+                supplemental_coverage = False
             threads += h["workers"]["galdr_threads"]
             shared_db = h.get("db", shared_db)
         except Exception:
@@ -400,7 +408,7 @@ def target_samples(session, w: Window, target: dict) -> tuple[bool, int, dict | 
             healthy = False
     if ids and healthy:
         w.finish()
-    return healthy, threads, shared_db
+    return healthy and supplemental_coverage, threads, shared_db
 
 
 def collect(session, db: sqlite3.Connection, end: int) -> None:

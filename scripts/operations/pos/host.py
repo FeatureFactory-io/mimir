@@ -336,7 +336,12 @@ def sample(end: int, shared: bool) -> dict:
         ).strip(),
     }
     if shared:
-        result["db"] = json.loads(run(["docker", "exec", web, "python", "-c", DB_CODE]))
+        try:
+            result["db"] = json.loads(
+                run(["docker", "exec", web, "python", "-c", DB_CODE])
+            )
+        except (subprocess.SubprocessError, ValueError, OSError):
+            result["db_error"] = True
     return result
 
 
