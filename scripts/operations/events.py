@@ -224,13 +224,24 @@ def main() -> None:
 
             tick(db)
         elif args.mode == "show":
-            print(
-                db.execute(
-                    "SELECT report FROM events WHERE id=?", (args.id,)
-                ).fetchone()[0]
-            )
+            print(json.dumps(read_report(db, args.id)))
         else:
             acknowledge_delivery(db, args.id)
+
+
+def read_report(db: sqlite3.Connection, key: str) -> dict:
+    """Return the report with an empty owner update if this chat already delivered it."""
+    row = db.execute("SELECT report FROM events WHERE id=?", (key,)).fetchone()
+    if not row or not row[0]:
+        raise ValueError("Unknown or unfinished Heimdall event")
+    result = json.loads(row[0])
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS owner_receipts(id TEXT PRIMARY KEY,seen REAL)"
+    )
+    seen = db.execute("SELECT seen FROM owner_receipts WHERE id=?", (key,)).fetchone()
+    if seen:
+        result.update(owner_update="", delivered_at=seen[0])
+    return result
 
 
 def acknowledge_delivery(db: sqlite3.Connection, key: str) -> None:

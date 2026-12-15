@@ -83,3 +83,15 @@ def test_supervisor_detects_accepted_relay_without_chat_receipt():
         assert overdue_receipt(db, 1100) is True
         db.execute("insert into owner_receipts values(?,?)", ("issue:2:1", 1101))
         assert overdue_receipt(db, 1102) is False
+
+
+def test_chat_readback_suppresses_already_reported_update(tmp_path):
+    with sqlite3.connect(tmp_path / "events.db") as db:
+        events.record(db, "issue:4:99", "issue", 4)
+        db.execute(
+            "update events set completed=1,report=?",
+            ('{"evidence":"ok","owner_update":"alert"}',),
+        )
+        assert events.read_report(db, "issue:4:99")["owner_update"] == "alert"
+        events.acknowledge_delivery(db, "issue:4:99")
+        assert events.read_report(db, "issue:4:99")["owner_update"] == ""
