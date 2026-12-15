@@ -910,7 +910,9 @@ def _publish_partial_cedar_pip(dataset: CedarDataset) -> ProcessImprovementPropo
             content="Published on acceptance.",
             admin_decision=decision,
         )
-    finalized = PIPAdminService.finalize_pip(pip, staff)
+    finalized = PIPAdminService.finalize_pip(
+        pip, staff, release_note="Adds the reviewed activity to the published playbook."
+    )
     assert finalized.status == ProcessImprovementProposal.STATUS_ACCEPTED_PARTIAL
     return finalized
 

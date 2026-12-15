@@ -41,6 +41,10 @@ class PIPAlreadyDecidedError(ValidationError):
     """The persisted proposal has already reached a staff decision."""
 
 
+class PartialPublicationNoteRequired(ValidationError):
+    """The reviewer must supply an accepted-only narrative before publication."""
+
+
 class PIPAdminService:
     """Apply administrator decisions atomically."""
 
@@ -266,7 +270,7 @@ class PIPAdminService:
         note = (release_note or "").strip()
         if rejected_count and not note:
             logger.info("publication_note missing_partial_note pip=%s", pip.pk)
-            raise ValidationError(
+            raise PartialPublicationNoteRequired(
                 "Open the PIP review and describe only the accepted changes in the release narrative."
             )
         logger.info(

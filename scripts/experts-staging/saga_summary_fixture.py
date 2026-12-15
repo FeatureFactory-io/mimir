@@ -820,7 +820,7 @@ def validate_receipt(change: PipChange, decision: dict[str, Any]) -> None:
         "category": "design",
     }
     assert (
-        receipt.change_summary == f"ADD {change.name}"
+        receipt.change_summary == (pip.summary.strip() or pip.title.strip())
         and receipt.description == receipt.change_summary
     )
     bounded(
