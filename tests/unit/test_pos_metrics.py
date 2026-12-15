@@ -156,3 +156,32 @@ def test_role_with_missing_shared_db_still_publishes_observed_host(monkeypatch):
     assert collect.target_samples(session, window, target) == (False, 0, None)
     window.finish.assert_called_once()
     window.host.assert_called_once()
+
+
+def test_staging_with_confirmed_zero_capacity_is_healthy_idle(monkeypatch):
+    from unittest.mock import Mock
+
+    from scripts.operations.pos import collect
+
+    window = Mock()
+    window.role = "Staging"
+    monkeypatch.setattr(collect, "inventory", lambda *_: ([], 0))
+    probe = Mock()
+    monkeypatch.setattr(collect, "probe", probe)
+    assert collect.target_samples(Mock(), window, {}) == (True, 0, None)
+    window.emit.assert_called_once_with({"ExpectedActive": 0, "ObservedHosts": 0})
+    probe.assert_not_called()
+
+
+def test_production_with_zero_hosts_reports_lost_coverage(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from scripts.operations.pos import collect
+
+    window = MagicMock()
+    window.role = "Production"
+    monkeypatch.setattr(collect, "inventory", lambda *_: ([], 0))
+    monkeypatch.setattr(collect, "probe", lambda *_: {"ReadinessHealthy": 0})
+    target = {"VersionLabel": "v-test-r1", "EnvironmentId": "e-test"}
+    assert collect.target_samples(MagicMock(), window, target) == (False, 0, None)
+    window.emit.assert_any_call({"ExpectedActive": 1, "ObservedHosts": 0})
