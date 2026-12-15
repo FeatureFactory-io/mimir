@@ -9,6 +9,7 @@ import json
 import os
 import sys
 from threading import Thread
+from time import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -41,6 +42,7 @@ def run(slot: str, revision: str) -> None:
     ):
         raise ValueError("The container is outside the qualified slot or revision")
     run_id = f"oan-stage-{uuid4().hex[:12]}"
+    trace_ids = []
     with (
         override_settings(ROOT_URLCONF=__name__),
         make_server("127.0.0.1", 0, application) as server,
@@ -49,19 +51,30 @@ def run(slot: str, revision: str) -> None:
         thread.start()
         try:
             for sequence in range(1, BREACH_COUNT + 1):
-                request_once(server.server_port, f"{run_id}-{sequence}")
+                trace_ids.append(
+                    request_once(
+                        server.server_port, f"{run_id}-{sequence}", sequence == 1
+                    )
+                )
         finally:
             server.shutdown()
             thread.join()
     print(
         json.dumps(
-            {"probe": run_id, "count": BREACH_COUNT, "revision": revision, "slot": slot}
+            {
+                "probe": run_id,
+                "count": BREACH_COUNT,
+                "revision": revision,
+                "slot": slot,
+                "trace_ids": trace_ids,
+            }
         )
     )
 
 
-def request_once(port: int, support_id: str) -> None:
+def request_once(port: int, support_id: str, sampled: bool) -> str:
     """Verify the real 500 page handler returns the same ID in header and JSON."""
+    trace_id = f"{int(time()):08x}{uuid4().hex[:24]}"
     request = Request(
         f"http://127.0.0.1:{port}/staging-alarm-exercise/",
         headers={
@@ -69,6 +82,7 @@ def request_once(port: int, support_id: str) -> None:
             "X-Forwarded-Proto": "https",
             "Accept": "application/json",
             "X-Request-ID": support_id,
+            "traceparent": f"00-{trace_id}-{uuid4().hex[:16]}-0{int(sampled)}",
         },
     )
     try:
@@ -81,6 +95,8 @@ def request_once(port: int, support_id: str) -> None:
             or json.load(error)["support_id"] != support_id
         ):
             raise RuntimeError("Unexpected error response or correlation ID") from error
+
+    return trace_id
 
 
 if __name__ == "__main__":
