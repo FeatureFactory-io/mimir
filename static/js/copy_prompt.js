@@ -165,24 +165,72 @@
         throw new Error("Copy receipt delivery failed");
     }
 
-    function handleCopyClick(btn) {
+    /**
+     * Copy through a temporary textarea and ``execCommand``.
+     *
+     * Needed because ``navigator.clipboard`` exists only in secure contexts (HTTPS or
+     * localhost): on a plain-HTTP origin it is undefined, and it can also reject when the
+     * page lacks permission. ``execCommand`` is deprecated but works in a user gesture.
+     *
+     * @param {string} text Prompt to place on the clipboard.
+     * @returns {boolean} True when the browser reported the copy as done.
+     */
+    function legacyCopy(text) {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "0";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try {
+            return document.execCommand("copy");
+        } catch {
+            return false;
+        } finally {
+            document.body.removeChild(area);
+        }
+    }
+
+    /**
+     * Write text with the Clipboard API, falling back to ``legacyCopy``.
+     *
+     * @param {string} text Prompt to place on the clipboard.
+     * @returns {Promise<void>} Resolves once copied; rejects when every method failed.
+     */
+    async function writeToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch (err) {
+                console.warn("[copy-prompt] Clipboard API rejected, trying fallback", err);
+            }
+        }
+        if (!legacyCopy(text)) {
+            throw new Error("Clipboard unavailable: API missing or denied and fallback failed");
+        }
+    }
+
+    async function handleCopyClick(btn) {
         var source = resolveSource(btn);
         var text = source ? source.value : "";
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(async function () {
-                showCopySuccess(btn);
-                if (!btn.dataset.copyReceiptUrl) {
-                    return;
-                }
-                try {
-                    await reportSuccessfulCopy(btn, createCopyActionIdentity());
-                } catch {
-                    console.warn("[copy-prompt] receipt delivery failed");
-                }
-            }, showCopyError);
+        try {
+            await writeToClipboard(text);
+        } catch (err) {
+            showCopyError(err);
             return;
         }
-        showCopyError(new Error("Clipboard API unavailable"));
+        showCopySuccess(btn);
+        if (!btn.dataset.copyReceiptUrl) {
+            return;
+        }
+        try {
+            await reportSuccessfulCopy(btn, createCopyActionIdentity());
+        } catch {
+            console.warn("[copy-prompt] receipt delivery failed");
+        }
     }
 
     document.addEventListener("click", function (event) {
