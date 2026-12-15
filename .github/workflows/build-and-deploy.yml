@@ -13,10 +13,11 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
-      tests_only:
-        description: Run all four test runners and combine coverage without building or deploying
-        type: boolean
-        default: false
+      ci_mode:
+        description: Run delivery, verify tests alone, or prepare and verify dependency images alone
+        type: choice
+        options: [delivery, tests, dependency-images]
+        default: delivery
       rerun_081:
         description: Rebuild and deploy the existing v0.0.81 tag with its approved test bypass
         type: boolean
@@ -74,17 +75,54 @@ jobs:
   test:
     name: Run Tests
     # Denis explicitly authorized skipping pipeline tests for this one release.
-    if: ${{ inputs.tests_only || (!inputs.preflight_only && !inputs.experts_staging_only && !(github.event_name == 'release' && github.event.release.tag_name == 'v0.0.81') && !(github.event_name == 'workflow_dispatch' && inputs.rerun_081)) }}
+    if: ${{ inputs.ci_mode == 'tests' || ((!inputs.ci_mode || inputs.ci_mode == 'delivery') && !inputs.preflight_only && !inputs.experts_staging_only && !(github.event_name == 'release' && github.event.release.tag_name == 'v0.0.81') && !(github.event_name == 'workflow_dispatch' && inputs.rerun_081)) }}
     uses: ./.github/workflows/test-suite.yml
+
+  dependency-bases:
+    name: Prepare Docker dependency images
+    needs: test
+    if: >-
+      always() && !cancelled() &&
+      (inputs.ci_mode == 'dependency-images' ||
+       (needs.test.result == 'success' && (!inputs.ci_mode || inputs.ci_mode == 'delivery') && !inputs.rerun_081))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      web: ${{ steps.web.outputs.web }}
+      facade: ${{ steps.facade.outputs.facade }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Prepare web dependencies
+        id: web
+        run: bash scripts/prepare-dependency-base.sh web
+      - name: Prepare facade dependencies
+        id: facade
+        run: bash scripts/prepare-dependency-base.sh facade
+      - name: Verify application builds against retained bases
+        if: inputs.ci_mode == 'dependency-images'
+        env:
+          WEB_BASE: ${{ steps.web.outputs.web }}
+          FACADE_BASE: ${{ steps.facade.outputs.facade }}
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "DEPENDENCY_BASE=$WEB_BASE" .
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "DEPENDENCY_BASE=$FACADE_BASE" -f Dockerfile.mcp .
 
   # ── 2. Build and push Docker images ──────────────────────────────────────
   build-and-push:
     name: Build and Push Docker Images
-    needs: test
+    needs: [test, dependency-bases]
     runs-on: ubuntu-latest
     if: >
-      always() && !inputs.tests_only && !inputs.preflight_only && !inputs.experts_staging_only &&
-      (needs.test.result == 'success' ||
+      always() && (!inputs.ci_mode || inputs.ci_mode == 'delivery') && !inputs.preflight_only && !inputs.experts_staging_only &&
+      ((needs.test.result == 'success' && needs.dependency-bases.result == 'success') ||
        (needs.test.result == 'skipped' && ((github.event_name == 'release' && github.ref == 'refs/tags/v0.0.81') ||
         (github.event_name == 'workflow_dispatch' && inputs.rerun_081))))
 
@@ -100,6 +138,14 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Log in to dependency registry
+        if: needs.dependency-bases.result == 'success'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -146,6 +192,7 @@ jobs:
         with:
           context: .
           file: Dockerfile
+          build-args: ${{ needs.dependency-bases.outputs.web && format('DEPENDENCY_BASE={0}', needs.dependency-bases.outputs.web) || '' }}
           push: true
           tags: |
             ${{ steps.ecr-login.outputs.registry }}/mimir:${{ steps.tag.outputs.suffix }}
@@ -160,6 +207,7 @@ jobs:
         with:
           context: .
           file: Dockerfile.mcp
+          build-args: ${{ needs.dependency-bases.outputs.facade && format('DEPENDENCY_BASE={0}', needs.dependency-bases.outputs.facade) || '' }}
           push: true
           tags: |
             ${{ env.DOCKERHUB_IMAGE }}:${{ steps.tag.outputs.suffix }}
@@ -314,7 +362,7 @@ jobs:
 
   wake_idle:
     name: Bring existing idle environment online
-    if: github.event_name == 'workflow_dispatch' && inputs.wake_idle && !inputs.experts_staging_only && !inputs.tests_only
+    if: github.event_name == 'workflow_dispatch' && inputs.wake_idle && !inputs.experts_staging_only && (!inputs.ci_mode || inputs.ci_mode == 'delivery')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     concurrency:
@@ -351,7 +399,7 @@ jobs:
     name: Read-only staging identity and capacity
     needs: wake_idle
     if: >-
-      always() && github.event_name == 'workflow_dispatch' && inputs.preflight_only && !inputs.experts_staging_only && !inputs.tests_only &&
+      always() && github.event_name == 'workflow_dispatch' && inputs.preflight_only && !inputs.experts_staging_only && (!inputs.ci_mode || inputs.ci_mode == 'delivery') &&
       (needs.wake_idle.result == 'success' || needs.wake_idle.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -494,7 +542,7 @@ jobs:
 
   experts-staging:
     name: Owned Cedar companion readiness on existing idle
-    if: github.event_name == 'workflow_dispatch' && inputs.experts_staging_only && !inputs.tests_only
+    if: github.event_name == 'workflow_dispatch' && inputs.experts_staging_only && (!inputs.ci_mode || inputs.ci_mode == 'delivery')
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.experts_suite == 'full' && 180 || 45 }}
     concurrency:

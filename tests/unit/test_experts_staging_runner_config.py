@@ -167,7 +167,7 @@ def test_workflow_with_normal_defaults_has_no_implicit_companion_dispatch() -> N
         assert "!inputs.experts_staging_only" in jobs[name]["if"]
     assert (
         jobs["experts-staging"]["if"]
-        == "github.event_name == 'workflow_dispatch' && inputs.experts_staging_only && !inputs.tests_only"
+        == "github.event_name == 'workflow_dispatch' && inputs.experts_staging_only && (!inputs.ci_mode || inputs.ci_mode == 'delivery')"
     )
     assert jobs["experts-staging"]["concurrency"] == {
         "group": "mimir-idle-power",
