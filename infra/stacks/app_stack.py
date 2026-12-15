@@ -237,7 +237,14 @@ class MimirApp(Stack):
             removal_policy=RemovalPolicy.RETAIN,
         )
 
+        role = iam.Role.from_role_name(self, "OperationsWriter", "aws-elasticbeanstalk-ec2-role")
+        log_group.grant_write(role)
+        role.add_to_principal_policy(iam.PolicyStatement(
+            actions=["xray:PutTraceSegments", "xray:PutTelemetryRecords"], resources=["*"]
+        ))
         self._alarm_5xx(log_group)
+        for slot in ("mimir-prod", "mimir-idle"):
+            self._alarm_5xx(log_group, slot=slot)
         self._alarm_rds_cpu()
         if self.node.try_get_context("eb_unhealthy_alarms") != "legacy":
             for env_name in ("mimir-prod", "mimir-idle"):
@@ -245,24 +252,29 @@ class MimirApp(Stack):
         else:
             self._alarm_eb_unhealthy_legacy()
 
-    def _alarm_5xx(self, log_group: logs.LogGroup) -> None:
+    def _alarm_5xx(self, log_group: logs.LogGroup, *, slot: str = "") -> None:
         """Alarm on > 5 HTTP 5xx log entries per 5 minutes."""
+        suffix = slot.replace("-", "").title()
+        clauses = ['($.event = "http_response")', "($.status_code >= 500)", "($.status_code < 600)"]
+        if slot:
+            clauses.append(f'($.environment = "{slot}")')
+        filter_pattern = "{ " + " && ".join(clauses) + " }"
         metric_filter = logs.MetricFilter(
             self,
-            "Http5xxFilter",
+            f"Http5xxFilter{suffix}",
             log_group=log_group,
-            filter_pattern=logs.FilterPattern.literal('"HTTP/1." 5'),
+            filter_pattern=logs.FilterPattern.literal(filter_pattern),
             metric_namespace="Mimir",
-            metric_name="Http5xxErrors",
+            metric_name=f"Http5xxErrors{suffix}",
             metric_value="1",
             default_value=0,
         )
         cw.Alarm(
             self,
-            "Http5xxAlarm",
-            alarm_name="mimir-http-5xx-rate",
+            f"Http5xxAlarm{suffix}",
+            alarm_name=f"{slot or 'mimir'}-http-5xx-rate",
             alarm_description="More than 5 HTTP 5xx responses in 5 minutes",
-            metric=metric_filter.metric(period=Duration.minutes(5)),
+            metric=metric_filter.metric(period=Duration.minutes(5), statistic="Sum"),
             threshold=5,
             evaluation_periods=1,
             comparison_operator=cw.ComparisonOperator.GREATER_THAN_THRESHOLD,

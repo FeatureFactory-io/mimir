@@ -24,6 +24,10 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: mimir.settings
       MIMIR_ENV: prod
+      AWS_DEFAULT_REGION: us-east-1
+      MIMIR_WEB_LOG_GROUP: /mimir/web
+      MIMIR_DEPLOYMENT_ENV: ${MIMIR_DEPLOYMENT_ENV:?EB environment name required}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       DATABASE_URL: ${DATABASE_URL}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
@@ -40,6 +44,13 @@ services:
       GITHUB_BUG_REPO: ${GITHUB_BUG_REPO:-FeatureFactory-io/mimir}
       BUG_REPORT_DRY_RUN: ${BUG_REPORT_DRY_RUN:-}
       MIMIR_GIT_REVISION: ${MIMIR_GIT_REVISION:-unknown}
+    restart: unless-stopped
+
+  otel-collector:
+    image: amazon/aws-otel-collector:v0.51.0@sha256:955e240b27d7fd3c7995fd937db4b963975948eb553f656d8c37a564e5b5e07d
+    command: ["--config=/etc/mimir-otel.yaml"]
+    volumes:
+      - ./deploy/otel-collector.yaml:/etc/mimir-otel.yaml:ro
     restart: unless-stopped
 
   # mcp-facade is a client-side image (Docker Hub: featurefactory/mimir-mcp).

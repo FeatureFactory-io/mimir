@@ -29,13 +29,10 @@ def submit_feedback(request: HttpRequest) -> HttpResponse:
     reporter_email = (getattr(request.user, "email", None) or "").strip()
     page_url = (request.POST.get("page_url") or "").strip()
     form_data = (request.POST.get("form_data") or "").strip()
-    client_version = (request.POST.get("app_version") or "").strip()
     logger.info(
-        "submit_feedback user=%s authenticated=%s page=%s client_ver=%s len_desc=%s",
+        "submit_feedback user=%s authenticated=%s len_desc=%s",
         getattr(request.user, "pk", None),
         request.user.is_authenticated,
-        page_url or request.path,
-        client_version,
         len(description),
     )
 

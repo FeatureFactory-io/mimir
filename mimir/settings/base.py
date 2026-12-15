@@ -73,6 +73,7 @@ def _installed_apps() -> list[str]:
 INSTALLED_APPS = _installed_apps()
 
 MIDDLEWARE = [
+    "mimir.operations.operations_middleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

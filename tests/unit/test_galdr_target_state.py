@@ -122,7 +122,7 @@ def test_build_playbook_context_summary_includes_artifacts(author, released_play
     summary = build_playbook_context_summary(released_playbook)
 
     assert "--- Artifacts ---" in summary
-    assert "Feature Files" in summary
+    assert f"Feature Files (Template), produced by Activity [{act.pk}]" in summary
 
 
 @pytest.mark.django_db

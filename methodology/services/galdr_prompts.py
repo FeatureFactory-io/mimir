@@ -137,7 +137,7 @@ def _append_entity_catalogs_and_links(lines: list[str], playbook) -> None:
         lines,
         "--- Artifacts ---",
         Artifact.objects.filter(playbook=playbook).order_by("pk"),
-        lambda art: f"  Artifact [{art.pk}] {art.name} ({art.type})",
+        lambda art: f"  Artifact [{art.pk}] {art.name} ({art.type}), produced by Activity [{art.produced_by_id}]",
     )
     _append_catalog_section(
         lines,

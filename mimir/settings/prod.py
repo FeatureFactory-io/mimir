@@ -102,7 +102,7 @@ DATABASES = {
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 # WhiteNoise for static file serving
-MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")  # noqa: F405
+MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")  # noqa: F405
 
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
@@ -168,6 +168,20 @@ LOGGING = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+if log_group := os.getenv("MIMIR_WEB_LOG_GROUP"):
+    LOGGING["formatters"]["operational"] = {"()": "mimir.operations.OperationalLogFormatter"}
+    LOGGING["handlers"]["operations_cloudwatch"] = {
+        "class": "watchtower.CloudWatchLogHandler",
+        "log_group_name": log_group,
+        "log_stream_name": os.environ["MIMIR_DEPLOYMENT_ENV"] + "/{machine_name}/{process_id}",
+        "create_log_group": False,
+        "formatter": "operational",
+    }
+    LOGGING["loggers"]["mimir"] = {"handlers": ["console"], "level": "INFO", "propagate": False}
+    for logger_name in ("mimir", "django", "accounts", "methodology", "mcp_integration"):
+        LOGGING["loggers"][logger_name]["handlers"].append("operations_cloudwatch")
+
+
 # Email — AWS SES via django-ses
 # ─────────────────────────────────────────────────────────────────────────────
 # Required environment variables:

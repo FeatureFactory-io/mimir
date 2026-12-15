@@ -270,8 +270,25 @@ class TestMimirApp:
     def test_5xx_alarm_created(self, template):
         template.has_resource_properties(
             "AWS::CloudWatch::Alarm",
-            {"AlarmName": "mimir-http-5xx-rate"},
+            {"AlarmName": "mimir-http-5xx-rate", "Statistic": "Sum", "Threshold": 5, "Period": 300},
         )
+
+    def test_5xx_filter_counts_only_structured_completion_events(self, template):
+        template.has_resource_properties("AWS::Logs::MetricFilter", {
+            "FilterPattern": '{ ($.event = "http_response") && ($.status_code >= 500) && ($.status_code < 600) }',
+            "MetricTransformations": [{"MetricNamespace": "Mimir", "MetricName": "Http5xxErrors",
+                                       "MetricValue": "1", "DefaultValue": 0}],
+        })
+
+    def test_slot_alarms_use_distinct_metrics(self, template):
+        for slot, metric in (("mimir-prod", "Http5xxErrorsMimirprod"),
+                             ("mimir-idle", "Http5xxErrorsMimiridle")):
+            template.has_resource_properties("AWS::CloudWatch::Alarm", {
+                "AlarmName": f"{slot}-http-5xx-rate", "MetricName": metric, "Statistic": "Sum",
+            })
+            template.has_resource_properties("AWS::Logs::MetricFilter", {
+                "FilterPattern": assertions.Match.string_like_regexp(f'environment = "{slot}"'),
+            })
 
     def test_rds_cpu_alarm_created(self, template):
         template.has_resource_properties(

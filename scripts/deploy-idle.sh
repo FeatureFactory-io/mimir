@@ -96,6 +96,7 @@ fi
 GALDR_MODEL_VALUE="${GALDR_MODEL:-claude-sonnet-5-5}"
 OPTION_SETTINGS="Namespace=aws:elasticbeanstalk:application:environment,OptionName=MIMIR_GIT_REVISION,Value=${GIT_REVISION}"
 OPTION_SETTINGS="${OPTION_SETTINGS} Namespace=aws:elasticbeanstalk:application:environment,OptionName=GALDR_MODEL,Value=${GALDR_MODEL_VALUE}"
+OPTION_SETTINGS="${OPTION_SETTINGS} Namespace=aws:elasticbeanstalk:application:environment,OptionName=MIMIR_DEPLOYMENT_ENV,Value=${IDLE_ENV}"
 echo "GALDR_MODEL will be set to ${GALDR_MODEL_VALUE} on idle env"
 if [ -n "${GH_BUG_REPORT_TOKEN:-}" ]; then
   OPTION_SETTINGS="${OPTION_SETTINGS} Namespace=aws:elasticbeanstalk:application:environment,OptionName=GITHUB_TOKEN,Value=${GH_BUG_REPORT_TOKEN}"

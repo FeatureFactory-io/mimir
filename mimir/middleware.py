@@ -46,7 +46,7 @@ class RequestIDMiddleware(MiddlewareMixin):
         :return: None to continue processing.
         """
         upstream_id = normalize_request_id(request.headers.get(_REQUEST_ID_HEADER))
-        request.request_id = upstream_id or str(uuid.uuid4())
+        request.request_id = normalize_request_id(getattr(request, "request_id", None)) or upstream_id or str(uuid.uuid4())
         actor_id = getattr(getattr(request, "user", None), "pk", None)
         set_current_request(request)
         logger.info(

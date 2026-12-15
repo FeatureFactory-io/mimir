@@ -5,13 +5,22 @@ Provides a shared httpx.Client instance configured with
 the server URL and token from the facade's startup arguments.
 """
 import logging
+from uuid import uuid4
+
 import httpx
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 logger = logging.getLogger(__name__)
 
 _server_url: str = ""
 _token: str = ""
 _http_client: httpx.Client | None = None
+
+
+def _propagate_request_context(request: httpx.Request) -> None:
+    """Give each outbound request a support ID and propagate any active W3C trace."""
+    request.headers.setdefault("X-Request-ID", str(uuid4()))
+    TraceContextTextMapPropagator().inject(request.headers)
 
 
 def configure(server_url: str, token: str) -> None:
@@ -31,6 +40,7 @@ def configure(server_url: str, token: str) -> None:
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
+        event_hooks={"request": [_propagate_request_context]},
         timeout=30.0,
     )
     logger.info(f"HTTP client configured: server={_server_url}")

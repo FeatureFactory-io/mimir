@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from django.conf import settings
 
+from mimir.operations import emit_event
 from mimir.versioning import get_deployed_revision
 
 logger = logging.getLogger(__name__)
@@ -75,15 +76,18 @@ class BugReportService:
         )
         title = _issue_title(description, source)
         if getattr(settings, "BUG_REPORT_DRY_RUN", False):
-            logger.info(
-                "BugReportService.submit_bug dry-run; skipping GitHub API title=%r",
-                title,
-            )
+            emit_event("feedback_delivery", source=source, outcome="dry_run")
             return {
                 "issue_url": f"https://github.com/{settings.GITHUB_BUG_REPO}/issues/0",
                 "issue_number": 0,
             }
-        return _create_github_issue(title, body, source)
+        try:
+            result = _create_github_issue(title, body, source)
+        except Exception:
+            emit_event("feedback_delivery", source=source, outcome="unconfirmed")
+            raise
+        emit_event("feedback_delivery", source=source, outcome="created", issue_number=result["issue_number"])
+        return result
 
     @staticmethod
     def build_body_for_diagnostics(
@@ -204,8 +208,8 @@ def _parse_and_redact_form_data(raw: str) -> Any:
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        logger.info("BugReportService form_data not JSON; storing truncated raw string")
-        return {"_unparsed": raw[:4000]}
+        logger.info("BugReportService form_data not JSON; omitting the snapshot")
+        return {"_unparsed": "[omitted]"}
     return _redact_sensitive(data)
 
 

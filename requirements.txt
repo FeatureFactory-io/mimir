@@ -55,3 +55,8 @@ weasyprint>=68.0          # PDF generation for legal document downloads
 # Development
 black>=23.0.0
 ruff>=0.1.0
+
+# Operational events and distributed tracing
+watchtower>=3.4,<4
+opentelemetry-sdk>=1.30,<2
+opentelemetry-exporter-otlp-proto-http>=1.30,<2

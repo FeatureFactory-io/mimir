@@ -2,6 +2,7 @@
 
 import logging
 
+from mimir.operations import support_context
 from mimir.request_local import get_current_request, normalize_request_id
 
 _NO_REQUEST = "NO_REQUEST"
@@ -18,5 +19,5 @@ class RequestIDFilter(logging.Filter):
         """
         request = get_current_request()
         identifier = normalize_request_id(getattr(request, "request_id", None))
-        record.request_id = identifier or _NO_REQUEST
+        record.request_id = identifier or support_context.get() or _NO_REQUEST
         return True

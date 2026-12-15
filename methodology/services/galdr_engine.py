@@ -9,6 +9,7 @@ from typing import ClassVar
 from django.conf import settings
 from django.db import close_old_connections, transaction
 from django.utils import timezone
+from opentelemetry import trace
 
 from methodology.llm.base import BaseLLM
 from methodology.models import PipChange, ProcessImprovementProposal
@@ -30,6 +31,7 @@ from methodology.services.public_contribution_evidence import (
     _MAX_DATABASE_ID,
     _SENSITIVE_TEXT,
 )
+from mimir.operations import support_context, worker_observation
 
 logger = logging.getLogger(__name__)
 
@@ -68,14 +70,21 @@ class GaldrEngine:
             or _CREDENTIAL.search(correlation_id)
         ):
             raise ValueError("A safe processing correlation ID is required.")
+        identifier = support_context.get() or correlation_id
+        parent = trace.get_current_span().get_span_context()
+
+        def process() -> None:
+            with worker_observation(identifier, parent, pip_id):
+                cls._run_scheduled_processing(pip_id, llm, correlation_id)
+
         if settings.GALDR_EAGER:
-            cls._run_scheduled_processing(pip_id, llm, correlation_id)
+            process()
             return
 
         def _runner() -> None:
             close_old_connections()
             try:
-                cls._run_scheduled_processing(pip_id, llm, correlation_id)
+                process()
             finally:
                 close_old_connections()
 

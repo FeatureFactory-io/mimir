@@ -55,6 +55,8 @@ from methodology.api.viewsets_resources import (
 )
 from mimir import health_views, seo_views
 
+handler500 = "mimir.operations.server_error"
+
 # DRF Router for API endpoints
 router = DefaultRouter()
 router.register(r"playbooks", PlaybookViewSet, basename="api-playbook")

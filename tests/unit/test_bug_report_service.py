@@ -102,3 +102,20 @@ def test_submit_bug_calls_github_create_issue(mock_gh_class):
     assert "Crash" in call_kw["body"]
     assert "merging workflows" in call_kw["body"]
     assert "mcp" in call_kw["title"] or "[mimir:mcp]" in call_kw["title"]
+
+
+def test_malformed_snapshot_with_private_values_omits_raw_input():
+    body = BugReportService.build_body_for_diagnostics(
+        "Save failed", "person@example.org", source="ui", form_data="password=private-value"
+    )
+    assert "private-value" not in body
+
+
+@override_settings(BUG_REPORT_DRY_RUN=True)
+def test_dry_run_emits_simulated_delivery_without_report_text(caplog):
+    with caplog.at_level("INFO"):
+        BugReportService.submit_bug("private description", "person@example.org", source="ui")
+    events = [r for r in caplog.records if getattr(r, "event", None) == "feedback_delivery"]
+    assert len(events) == 1
+    assert events[0].outcome == "dry_run"
+    assert "private description" not in caplog.text
