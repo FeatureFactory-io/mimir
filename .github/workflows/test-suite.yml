@@ -1,0 +1,125 @@
+name: Mimir test suite
+on: workflow_call
+
+jobs:
+  tests:
+    name: Tests (runner ${{ matrix.shard }}/4)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    env:
+      MIMIR_ENV: test
+      DJANGO_SETTINGS_MODULE: mimir.settings
+      DATABASE_URL: postgresql://huginn:huginn@localhost:5432/mimir_test
+      EXPERTS_OWNED_PG_TESTS: '1'
+      MIMIR_REQUIRE_FOB_COMPAT: '1'
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: mimir_test
+          POSTGRES_USER: huginn
+          POSTGRES_PASSWORD: huginn
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ripgrep graphviz
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-facade.txt
+          pip install pytest-cov pytest-html
+
+      - name: Run database migrations
+        run: python manage.py migrate --noinput
+
+      - name: Check shell scripts
+        if: matrix.shard == 1
+        run: |
+          bash -n scripts/factory.sh scripts/preflight.sh scripts/claim.sh scripts/done.sh \
+                   scripts/reject.sh scripts/status.sh scripts/bb-append.sh \
+                   scripts/verify-result.sh scripts/integrate.sh scripts/release.sh \
+                   scripts/archive.sh scripts/rescue-result.sh scripts/factory-git.sh \
+                   scripts/lib/factory-common.sh scripts/lib/factory-git-inner.sh
+          bash tests/unit/test_promote_revision_guard.sh
+
+      - name: Run tests with coverage
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m pytest tests/ -v -p tests.support.ci_shards --ci-shard="$SHARD" \
+            --ignore=tests/e2e \
+            --ignore=tests/integration/test_mcp_server_acceptance.py \
+            --ignore=tests/integration/test_mcp_facade.py \
+            --ignore=tests/integration/test_mcp_e2e_all_tools.py \
+            --ignore=tests/unit/test_activity_graph_service.py \
+            --cov=. \
+            --cov-report= \
+            --html=report-${{ matrix.shard }}.html \
+            --self-contained-html
+
+      - name: Retain shard results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-shard-${{ matrix.shard }}
+          include-hidden-files: true
+          path: |
+            .coverage
+            report-*.html
+
+  reports:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-shard-*
+          path: shards
+      - name: Combine coverage from all four runners
+        run: |
+          python -m pip install coverage
+          coverage combine shards/test-shard-{1,2,3,4}/.coverage
+          coverage xml
+          coverage html
+          cp shards/test-shard-*/report-*.html .
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          files: ./coverage.xml
+          flags: unittests
+          name: codecov-mimir
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            report-*.html
+            htmlcov/
