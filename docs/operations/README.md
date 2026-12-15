@@ -2,7 +2,7 @@
 
 ## Handover
 
-The public health check on 2026-12-15 returned healthy, database OK, revision `v0.0.86`. Delivery and promotion succeeded for commit `1bc32ef9`. The instrumentation candidate is on `feature/operations-instrumentation`. Its qualification target is the non-serving Elastic Beanstalk environment selected by CNAME at deployment time. Both physical slots run production Django settings. Use the recorded EB environment name and revision to select evidence.
+The public health check on 2026-12-15 returned healthy, database OK, revision `v0.0.86`. Delivery and promotion succeeded for commit `1bc32ef9`. The instrumentation candidate is on `feature/operations-instrumentation`. Its qualification target is the non-serving Elastic Beanstalk environment selected by CNAME at deployment time. AWS identified `mimir-idle` as the serving slot for v0.0.86. The non-serving slot `mimir-prod` had zero EC2 instances. Both physical slots run production Django settings. Use the recorded EB environment name and revision to select evidence.
 
 [Serving health](https://mimir.featurefactory.io/health/) · [Release build](https://github.com/FeatureFactory-io/mimir/actions/runs/49592206841) · [Production promotion](https://github.com/FeatureFactory-io/mimir/actions/runs/49606355594)
 
@@ -22,17 +22,26 @@ The deployment bundle connects Gunicorn workers to the ADOT collector over the i
 
 The local drill returned HTTP 500 and support ID `local-ops-drill-001` with DEBUG off. The collector received trace `12121212121212121212121212121212` with that support ID, HTTP 500, service version `ops-candidate` and environment `local-drill`. Its diagnostic exporter supplied the local readback. The production collector configuration also started successfully in network isolation. Integration tests exercise template failure, HTML/JSON negotiation and the Galdr thread handoff with sampled and unsampled parents.
 
+### AWS readbacks on December 15
+
+- Production echoed the labeled health request ID `edda-ops-route-20261215-1918`. Four matching records were retrieved from the serving slot’s EB container stdout/stderr log group. The legacy dedicated group `/mimir/web` had zero log streams, 30-day retention and the filter `"HTTP/1." 5`.
+- The live HTTP alarm used Average with threshold five and zero configured alarm actions. After deploying the code and infrastructure, verify the new Sum statistic and attach the owner’s selected delivery route. Alarm state alone cannot demonstrate that a responder received it.
+- The IAM simulator returned implicit deny on the EB role for creating a stream and writing events to `/mimir/web`. Both X-Ray write actions were allowed. The CloudWatch grant in this branch is a hosting prerequisite.
+- A local candidate using the production logging configuration wrote a controlled 500 to the dedicated AWS group `/mimir/qualification/operations-20261215` with one-day retention. CloudWatch returned four related records for `ops-qual-20261215T191855Z`. Its metric-filter test matched exactly the one completion event. The event carried the exception class and source location.
+
+- A second candidate 500 produced support ID `ops-qual-c8fe8b2c8639`. CloudWatch readback returned its completion event and the matching trace ID. AWS X-Ray returned one segment for [the qualification trace](https://us-east-1.console.aws.amazon.com/xray/home?region=us-east-1#/traces/1-6b2192e0-348f6b88e3924241b15665b5). The Dockerized ADOT exporter sent its segment through a local relay that accepted only this trace ID and signed the AWS request with the operator session. The hosted EB role was checked separately by IAM simulation.
+
 ## Metrics and feedback
 
 Count `event = http_response` and numeric `500 <= status_code < 600`. Each Django response generates one completion event. The existing aggregate alarm and one alarm per physical EB slot use a five-minute sum greater than five and treat missing data as non-breaching. Proxy failures before Django require a separate upstream signal. Before a staging alarm drill, check subscribers of the aggregate alarm and arrange a labeled test window. Verify alarm delivery, recovery and the affected user journey.
 
-The authenticated Feedback form and MCP report tool share the GitHub writer. The operational event `feedback_delivery` records the source and a dry-run, created or unconfirmed outcome. A created issue includes its issue number. For an unconfirmed outcome, inspect the tracker before retrying. A dry-run issue number of zero is synthetic. In local tests both entry points reached the shared writer. The staging tracker still needs independent issue readback from each entry point.
+The authenticated Feedback form and MCP report tool share the GitHub writer. The operational event `feedback_delivery` records the source and a dry-run, created or unconfirmed outcome. A created issue includes its issue number. For an unconfirmed outcome, inspect the tracker before retrying. A dry-run issue number of zero is synthetic. In local tests both entry points reached the shared writer. Tracker readback also found existing [UI issue 151](https://github.com/FeatureFactory-io/mimir/issues/151) and [MCP issue 186](https://github.com/FeatureFactory-io/mimir/issues/186) with their source labels. A new candidate-to-staging delivery and replay exercise remains open.
 
 ## Qualification and open findings
 
 | Finding | Owner and completion evidence |
 |---|---|
-| Hosted telemetry and recovery | Heimdall verifies the deployed candidate's log stream, trace export, per-slot alarm transition, destination and recovery. During preparation, AWS CLI authentication had expired and the CloudWatch connector could not list the group. |
+| Hosted telemetry and recovery | Heimdall verifies the deployed candidate's log stream, trace export, per-slot alarm transition, destination and recovery. During preparation, the serving EB stdout route and an isolated candidate CloudWatch write were verified. The non-serving slot had zero instances. |
 | Tracker replay safety | The writer has no durable submission key. A successful remote create followed by a lost response can duplicate an issue on retry. Delivery owns persistence and reconciliation. Verify a single staging issue after timeout and replay. |
 | Tracker classification and attribution | A 422 from GitHub retries without labels. A label-filtered watcher can miss the resulting issue. The MCP report supports a contact-email override. Verify the tracker binding and distinguish the authenticated submitting principal from the supplied contact. |
 | Operations takeover | The owner supplies release window, fallback contact, Sev 1 criteria, recovery target and any standing authority. Saga qualifies the exact release, slot, ADE and host after the staging drill. Activation, direct production hotfix authority and production promotion require their recorded decisions. |
