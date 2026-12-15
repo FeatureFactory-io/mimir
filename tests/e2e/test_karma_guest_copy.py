@@ -58,13 +58,17 @@ class GuestCopyCase:
     ]
 )
 def guest_copy_case(
-    request: FixtureRequest, transactional_db: None, cedar_dataset: CedarDataset
+    request: FixtureRequest,
+    transactional_db: None,
+    cedar_dataset: CedarDataset,
+    live_server_url: str,
 ) -> GuestCopyCase:
     """Prepare guidance in the owned test DB before snapshotting guest state.
 
     :param request: Parameterized case. Example: CRLF for browser-authored Markdown.
     :param transactional_db: Existing real test DB fixture. Example: isolated SQLite.
     :param cedar_dataset: Fresh Cedar dataset imported into the live server test DB.
+    :param live_server_url: Live origin the prompt's URLs are built from.
     :return: Frozen activity 6203 case with full prompt and pre-copy DB state.
     :raises AssertionError: If the activity is ineligible or Mike lacks 12,450 points.
     """
@@ -84,7 +88,7 @@ def guest_copy_case(
     assert mike.karma_awards.aggregate(points=Sum("points"))["points"] == (
         _MIKE_BASELINE_POINTS
     )
-    prompt = CopyPromptService.build_activity_prompt(activity)
+    prompt = CopyPromptService.build_activity_prompt(activity, f"{live_server_url}/")
     assert prompt and prompt != _CLIPBOARD_MARKER
     return GuestCopyCase(
         activity_path=reverse(

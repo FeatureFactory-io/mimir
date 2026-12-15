@@ -130,7 +130,7 @@ class TestCopyPromptIntegration:
         assert response.status_code == HTTPStatus.FOUND
         activity = Activity.objects.get(workflow=workflow, name=name)
         assert activity.guidance == posted_guidance
-        prompt = CopyPromptService.build_activity_prompt(activity)
+        prompt = CopyPromptService.build_activity_prompt(activity, "http://testserver/")
         assert prompt.partition("\n\n")[2] == guidance
         assert "\r" not in prompt
         activity.refresh_from_db(fields=["guidance"])

@@ -247,7 +247,7 @@ def phase_detail(request, playbook_pk, phase_pk):
     
     # Transform workflow_activities dict to list of dicts for template
     CopyPromptService.attach_activity_copy_prompts_grouped(
-        phase_data['workflow_activities']
+        phase_data['workflow_activities'], request.build_absolute_uri('/')
     )
     workflow_activities_list = [
         {'workflow': workflow, 'activities': activities}

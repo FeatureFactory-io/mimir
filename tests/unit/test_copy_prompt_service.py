@@ -17,6 +17,9 @@ from methodology.models import (
 from methodology.services.copy_prompt_service import CopyPromptService
 
 
+BASE_URL = "https://mimir.example.com/"
+
+
 @pytest.mark.django_db
 class TestCopyPromptService:
     """Copy prompt builders per FOB-COPY-PROMPT-SERVICE scenarios."""
@@ -51,7 +54,7 @@ class TestCopyPromptService:
             guidance="## Overview\nScaffold the component folder structure.",
             order=1,
         )
-        prompt = CopyPromptService.build_activity_prompt(activity)
+        prompt = CopyPromptService.build_activity_prompt(activity, BASE_URL)
         assert "React Frontend Development" in prompt
         assert "Component Development" in prompt
         assert "Setup component structure" in prompt
@@ -166,7 +169,7 @@ class TestCopyPromptService:
         a2 = Activity.objects.create(
             workflow=workflow, name="A2", guidance="g", order=2
         )
-        mapped = CopyPromptService.map_activity_prompts([a1, a2])
+        mapped = CopyPromptService.map_activity_prompts([a1, a2], BASE_URL)
         assert set(mapped.keys()) == {a1.pk, a2.pk}
         assert "A1" in mapped[a1.pk]
 
@@ -176,8 +179,59 @@ class TestCopyPromptService:
             Activity.objects.create(
                 workflow=workflow, name=name, guidance="SECRET-GUIDANCE-BODY", order=order
             )
-        prompt = CopyPromptService.build_workflow_prompt(workflow)
+        prompt = CopyPromptService.build_workflow_prompt(workflow, BASE_URL)
         assert f"'{workflow.name}' workflow from playbook '{playbook.name}'" in prompt
         assert prompt.index("Setup component structure") < prompt.index("Add tests")
         assert "SECRET-GUIDANCE-BODY" not in prompt
 
+    def test_workflow_prompt_with_base_url_includes_absolute_workflow_and_activity_urls(
+        self, playbook, workflow
+    ):
+        """FOB-COPY-PROMPT-SERVICE-09."""
+        first = Activity.objects.create(workflow=workflow, name="First", guidance="g", order=1)
+        second = Activity.objects.create(workflow=workflow, name="Second", guidance="g", order=2)
+        prompt = CopyPromptService.build_workflow_prompt(workflow, BASE_URL)
+        root = f"https://mimir.example.com/playbooks/{playbook.pk}/workflows/{workflow.pk}/"
+        assert root in prompt
+        line_1 = f"- First: {root}activities/{first.pk}/"
+        line_2 = f"- Second: {root}activities/{second.pk}/"
+        assert line_1 in prompt and line_2 in prompt
+        assert prompt.index(line_1) < prompt.index(line_2)
+
+    def test_workflow_prompt_with_base_url_lacking_trailing_slash_builds_clean_urls(
+        self, playbook, workflow
+    ):
+        """Boundary: a base URL without trailing slash must not yield '//' in the path."""
+        activity = Activity.objects.create(workflow=workflow, name="A", guidance="g", order=1)
+        prompt = CopyPromptService.build_workflow_prompt(workflow, "https://mimir.example.com")
+        expected = (
+            f"https://mimir.example.com/playbooks/{playbook.pk}"
+            f"/workflows/{workflow.pk}/activities/{activity.pk}/"
+        )
+        assert expected in prompt
+        assert "com//" not in prompt
+
+    @pytest.mark.parametrize("bad", ["", "   ", "/relative/", "mimir.example.com"])
+    def test_workflow_prompt_with_non_absolute_base_url_raises(self, workflow, bad):
+        with pytest.raises(ValueError, match="absolute"):
+            CopyPromptService.build_workflow_prompt(workflow, bad)
+
+
+    def test_activity_prompt_with_base_url_includes_its_absolute_url(self, playbook, workflow):
+        """FOB-COPY-PROMPT-SERVICE-10."""
+        activity = Activity.objects.create(
+            workflow=workflow, name="Review & Commit", guidance="## Objective\nShip it.", order=1
+        )
+        prompt = CopyPromptService.build_activity_prompt(activity, BASE_URL)
+        url = (
+            f"https://mimir.example.com/playbooks/{playbook.pk}"
+            f"/workflows/{workflow.pk}/activities/{activity.pk}/"
+        )
+        first_line = prompt.split("\n", 1)[0]
+        assert f"(workflow '{workflow.name}') - {url}." in first_line
+        assert "## Objective\nShip it." in prompt
+
+    def test_activity_prompt_with_non_absolute_base_url_raises(self, workflow):
+        activity = Activity.objects.create(workflow=workflow, name="A", guidance="g", order=1)
+        with pytest.raises(ValueError, match="absolute"):
+            CopyPromptService.build_activity_prompt(activity, "/relative/")

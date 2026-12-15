@@ -179,7 +179,9 @@ def workflow_detail(request, playbook_pk, pk):
         'has_activities': activity_count > 0,
         'activities': activities,
         'is_guest_browse': not request.user.is_authenticated,
-        'copy_prompt_text': CopyPromptService.build_workflow_prompt(workflow),
+        'copy_prompt_text': CopyPromptService.build_workflow_prompt(
+            workflow, request.build_absolute_uri('/')
+        ),
         'copy_prompt_text_testid': f'copy-prompt-text-workflow-{workflow.pk}',
     }
     logger.info("workflow_detail workflow copy prompt built workflow=%s", workflow.pk)

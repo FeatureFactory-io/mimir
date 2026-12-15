@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 from typing import Dict, Iterable, List
+from urllib.parse import urlsplit
 
+from django.urls import reverse
 from django.utils.text import normalize_newlines
 
 from methodology.models import (
@@ -42,17 +44,52 @@ def _activity_display_ref(activity: Activity) -> str:
     return f"'{activity.name}'"
 
 
+def _validated_base_url(base_url: str) -> str:
+    """Return ``base_url`` without a trailing slash, requiring scheme and host.
+
+    :param base_url: Site root. Example: "https://mimir.example.com/"
+    :return: Normalised root. Example: "https://mimir.example.com"
+    :raises ValueError: If it is blank or not an absolute http(s) URL.
+    """
+    candidate = (base_url or "").strip()
+    parts = urlsplit(candidate)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError(f"base_url must be an absolute http(s) URL, got {base_url!r}")
+    return candidate.rstrip("/")
+
+
+def _workflow_url(base_url: str, workflow: Workflow) -> str:
+    """Absolute web URL of a workflow page. Example: "https://h/playbooks/3/workflows/8/"."""
+    path = reverse("workflow_detail", args=[workflow.playbook_id, workflow.pk])
+    return f"{base_url}{path}"
+
+
+def _activity_url(base_url: str, activity: Activity) -> str:
+    """Absolute web URL of an activity page, nested under its workflow."""
+    workflow = activity.workflow
+    path = reverse("activity_detail", args=[workflow.playbook_id, workflow.pk, activity.pk])
+    return f"{base_url}{path}"
+
+
 class CopyPromptService:
     """Assemble clipboard-ready prompts for playbook entities."""
 
     @staticmethod
-    def build_activity_prompt(activity: Activity) -> str:
-        """Build prompt for an activity including full guidance Markdown."""
+    def build_activity_prompt(activity: Activity, base_url: str) -> str:
+        """Build prompt for an activity: its absolute URL plus full guidance Markdown.
+
+        :param activity: Activity to describe.
+        :param base_url: Absolute site root. Example: "https://mimir.example.com/"
+        :return: Prompt text; first line ends with " - <activity URL>."
+        :raises ValueError: If ``base_url`` is not an absolute http(s) URL.
+        """
+        root = _validated_base_url(base_url)
         workflow = activity.workflow
         playbook = workflow.playbook
         instruction = (
             f"Read the {_activity_display_ref(activity)} activity from playbook "
-            f"'{playbook.name}' (workflow '{workflow.name}'). "
+            f"'{playbook.name}' (workflow '{workflow.name}') - "
+            f"{_activity_url(root, activity)}. "
             f"Follow its guidance when assisting me."
         )
         logger.info(
@@ -134,29 +171,36 @@ class CopyPromptService:
         return _join_instruction_and_body(instruction, artifact.description or "")
 
     @staticmethod
-    def build_workflow_prompt(workflow: Workflow) -> str:
-        """Build workflow summary with activity names only (no full guidance)."""
+    def build_workflow_prompt(workflow: Workflow, base_url: str) -> str:
+        """Build a workflow summary: URLs of the workflow and each activity, no guidance.
+
+        :param workflow: Workflow to describe.
+        :param base_url: Absolute site root. Example: "https://mimir.example.com/"
+        :return: Prompt text. Example line: "- Define User Journey: https://…/activities/95/"
+        :raises ValueError: If ``base_url`` is not an absolute http(s) URL.
+        """
+        root = _validated_base_url(base_url)
         playbook = workflow.playbook
         instruction = (
-            f"Read the '{workflow.name}' workflow from playbook '{playbook.name}'. "
+            f"Read the '{workflow.name}' workflow from playbook '{playbook.name}' "
+            f"({_workflow_url(root, workflow)}). "
             f"Use it to orient planning and execution."
         )
-        activities = workflow.activities.order_by("order")
         lines: List[str] = []
         description = (workflow.description or "").strip()
         if description:
             lines.append(description)
-        if activities.exists():
+        activities = list(workflow.activities.select_related("workflow").order_by("order"))
+        if activities:
             lines.append("Activities (in order):")
-            for act in activities:
-                lines.append(f"- {act.name}")
-        body = "\n".join(lines)
+            lines.extend(f"- {act.name}: {_activity_url(root, act)}" for act in activities)
         logger.info(
-            "CopyPromptService.build_workflow_prompt workflow=%s playbook=%s",
+            "CopyPromptService.build_workflow_prompt workflow=%s playbook=%s activities=%s",
             workflow.pk,
             playbook.pk,
+            len(activities),
         )
-        return _join_instruction_and_body(instruction, body)
+        return _join_instruction_and_body(instruction, "\n".join(lines))
 
     @staticmethod
     def build_phase_prompt(phase: Phase) -> str:
@@ -241,10 +285,13 @@ class CopyPromptService:
         return _join_instruction_and_body(instruction, body)
 
     @staticmethod
-    def map_activity_prompts(activities: Iterable[Activity]) -> Dict[int, str]:
+    def map_activity_prompts(
+        activities: Iterable[Activity], base_url: str
+    ) -> Dict[int, str]:
         """Build copy prompts keyed by activity pk for list templates."""
         return {
-            act.pk: CopyPromptService.build_activity_prompt(act) for act in activities
+            act.pk: CopyPromptService.build_activity_prompt(act, base_url)
+            for act in activities
         }
 
     @staticmethod
@@ -264,8 +311,13 @@ class CopyPromptService:
         return {a.pk: CopyPromptService.build_artifact_prompt(a) for a in artifacts}
 
     @staticmethod
-    def map_workflow_prompts(workflows: Iterable[Workflow]) -> Dict[int, str]:
-        return {w.pk: CopyPromptService.build_workflow_prompt(w) for w in workflows}
+    def map_workflow_prompts(
+        workflows: Iterable[Workflow], base_url: str
+    ) -> Dict[int, str]:
+        return {
+            w.pk: CopyPromptService.build_workflow_prompt(w, base_url)
+            for w in workflows
+        }
 
     @staticmethod
     def map_phase_prompts(phases: Iterable[Phase]) -> Dict[int, str]:
@@ -282,9 +334,12 @@ class CopyPromptService:
             item.copy_prompt_text = builder(item)
 
     @staticmethod
-    def attach_activity_copy_prompts_grouped(activities_by_phase: dict) -> None:
+    def attach_activity_copy_prompts_grouped(
+        activities_by_phase: dict, base_url: str
+    ) -> None:
         """Attach copy prompts for workflow activity lists grouped by phase."""
         for activities in activities_by_phase.values():
             CopyPromptService.attach_copy_prompts(
-                activities, CopyPromptService.build_activity_prompt
+                activities,
+                lambda act: CopyPromptService.build_activity_prompt(act, base_url),
             )

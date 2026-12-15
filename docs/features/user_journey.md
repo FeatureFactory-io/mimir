@@ -3040,7 +3040,7 @@ Read the '<ref> <name>' <entity_type> from playbook '<playbook>' …
 <raw Markdown or text body>
 ```
 
-Entity-specific bodies: Activity → full `guidance`; Skill → `content` + metadata; Rule → slug + `always_apply` + body; PIP → summary + change list (no Galdr reasoning).
+Entity-specific bodies: Activity → its exact absolute URL in the instruction line + full `guidance`; Skill → `content` + metadata; Rule → slug + `always_apply` + body; PIP → summary + change list (no Galdr reasoning).
 
 **Entry points**:
 
@@ -3050,7 +3050,7 @@ Entity-specific bodies: Activity → full `guidance`; Skill → `content` + meta
 | LIST+FIND row Actions | `FOB-COPY-PROMPT-LIST-1` (pattern) | `btn-group-sm` beside existing View (eye) icon |
 | Content Browser embed | (same as VIEW embed) | Inside `?embed=1` partial — no navbar |
 
-**Entity types in scope**: Activity, Skill, Agent, Rule, Artifact, PIP, **Workflow** (BPE-08: Workflow VIEW header and Workflow rows on Playbook Overview; prompt = description + ordered activity names, no guidance).
+**Entity types in scope**: Activity, Skill, Agent, Rule, Artifact, PIP, **Workflow** (BPE-08: Workflow VIEW header and Workflow rows on Playbook Overview; prompt = description + ordered activity names, no guidance; each of the workflow and its activities is followed by its exact absolute URL).
 
 **Out of scope (collections — no Copy Prompt)**: Playbook and Phase VIEW headers and LIST rows; Teams; Profile API token copy (Act 14); Use Cases sample commands; PIP admin-review; create/edit forms; playbook list **cards** (table Actions only for lists).
 

@@ -83,3 +83,20 @@ Feature: FOB-COPY-PROMPT-SERVICE-1 Copy Prompt — server-built text
     Then the prompt names workflow "Component Development" and playbook "React Frontend Development"
     And the prompt lists the activity names in order
     And the prompt does NOT include any activity guidance Markdown
+
+  # BPE-08 change: the prompt must let the assistant open the workflow and each activity.
+  Scenario: FOB-COPY-PROMPT-SERVICE-09 Workflow prompt carries absolute URLs of the workflow and each activity
+    Given workflow "Component Development" with activities "Setup component structure" and "Add tests"
+    And the site base URL is "https://mimir.example.com/"
+    When CopyPromptService builds the workflow prompt
+    Then the prompt includes the workflow URL "https://mimir.example.com/playbooks/<playbook_pk>/workflows/<workflow_pk>/"
+    And each activity line reads "- <activity name>: https://mimir.example.com/playbooks/<playbook_pk>/workflows/<workflow_pk>/activities/<activity_pk>/"
+    And the activity lines stay in workflow order
+
+  # BPE-08 change: the activity prompt must let the assistant open the activity page.
+  Scenario: FOB-COPY-PROMPT-SERVICE-10 Activity prompt carries its absolute URL
+    Given activity "Setup component structure" in workflow "Component Development"
+    And the site base URL is "https://mimir.example.com/"
+    When CopyPromptService builds the activity prompt
+    Then the first line ends the workflow reference with " - https://mimir.example.com/playbooks/<playbook_pk>/workflows/<workflow_pk>/activities/<activity_pk>/."
+    And the prompt includes the guidance Markdown unchanged

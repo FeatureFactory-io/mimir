@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as html_module
 import logging
 
 import pytest
@@ -84,3 +85,39 @@ def test_workflow_detail_log_story_happy(workflow, caplog) -> None:
         where="workflow copy prompt built",
         beats={"processing": [f"workflow={workflow.pk}"]},
     )
+
+
+@pytest.mark.django_db
+def test_workflow_detail_copy_prompt_contains_absolute_workflow_and_activity_urls(
+    workflow,
+) -> None:
+    """FOB-COPY-PROMPT-SERVICE-09 through the real view: URLs use the request host."""
+    activity = workflow.activities.get()
+    html = html_module.unescape(_detail(Client(), workflow))
+    root = f"http://testserver/playbooks/{workflow.playbook_id}/workflows/{workflow.pk}/"
+    assert f"({root})" in html
+    assert f"- Setup component structure: {root}activities/{activity.pk}/" in html
+
+
+@pytest.mark.django_db
+def test_playbook_overview_workflow_row_prompt_contains_activity_urls(workflow) -> None:
+    """The Overview-tab row prompt carries the same URLs as the Workflow page."""
+    activity = workflow.activities.get()
+    url = reverse("playbook_detail", kwargs={"pk": workflow.playbook_id})
+    html = html_module.unescape(Client().get(url).content.decode("utf-8"))
+    expected = (
+        f"http://testserver/playbooks/{workflow.playbook_id}"
+        f"/workflows/{workflow.pk}/activities/{activity.pk}/"
+    )
+    assert expected in html
+
+
+@pytest.mark.django_db
+def test_activity_detail_copy_prompt_contains_its_absolute_url(workflow) -> None:
+    """FOB-COPY-PROMPT-SERVICE-10 through the real Activity view."""
+    activity = workflow.activities.get()
+    path = reverse(
+        "activity_detail", args=[workflow.playbook_id, workflow.pk, activity.pk]
+    )
+    html = html_module.unescape(Client().get(path).content.decode("utf-8"))
+    assert f"- http://testserver{path}." in html

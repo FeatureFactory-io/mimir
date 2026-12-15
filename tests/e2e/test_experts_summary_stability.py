@@ -219,7 +219,7 @@ def _copy_in_browser(
     :raises AssertionError: For a clipboard/receipt mismatch or wrong route.
     """
     activity = cedar.activities_by_pk[_ACTIVITY]
-    expected = CopyPromptService.build_activity_prompt(activity)
+    expected = CopyPromptService.build_activity_prompt(activity, f"{origin}/")
     path = reverse(
         "activity_detail",
         args=[activity.workflow.playbook_id, activity.workflow_id, activity.pk],

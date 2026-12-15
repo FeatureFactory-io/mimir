@@ -121,7 +121,9 @@ def test_guest_activity_with_initial_get_renders_full_prompt_without_awards(
     assert "visually-hidden" in dict(prompt.attributes).get("class", "").split()
     source = _CEDAR_PROMPT_TEXTAREA.search(html)
     assert source is not None, "Expected the hidden activity prompt textarea."
-    if unescape(source[1]) != CopyPromptService.build_activity_prompt(activity):
+    if unescape(source[1]) != CopyPromptService.build_activity_prompt(
+        activity, "http://testserver/"
+    ):
         pytest.fail("The activity textarea does not contain the complete prompt.")
     if _guest_state_snapshot() != before:
         pytest.fail("Guest GET changed account, profile, award or session rows.")

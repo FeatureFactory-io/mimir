@@ -422,14 +422,17 @@ def _log_informer_variant(request: HttpRequest, playbook_pk: int) -> str:
     return variant
 
 
-def _attach_workflow_copy_prompts(playbook_pk: int, workflows: list) -> None:
+def _attach_workflow_copy_prompts(playbook_pk: int, workflows: list, base_url: str) -> None:
     """Attach ``copy_prompt_text`` to each workflow row for the Overview tab.
 
     :param playbook_pk: Playbook being viewed. Example: 12
     :param workflows: Workflow instances shown on the page (mutated in place).
+    :param base_url: Absolute site root for the URLs inside each prompt.
     :return: None
     """
-    CopyPromptService.attach_copy_prompts(workflows, CopyPromptService.build_workflow_prompt)
+    CopyPromptService.attach_copy_prompts(
+        workflows, lambda workflow: CopyPromptService.build_workflow_prompt(workflow, base_url)
+    )
     logger.info(
         "playbook_detail workflow copy prompts attached count=%s playbook=%s",
         len(workflows),
@@ -479,7 +482,7 @@ def playbook_detail(request, pk):
         )
 
     informer_variant = _log_informer_variant(request, playbook.pk)
-    _attach_workflow_copy_prompts(playbook.pk, workflows)
+    _attach_workflow_copy_prompts(playbook.pk, workflows, request.build_absolute_uri('/'))
 
     context = {
         "playbook": playbook,

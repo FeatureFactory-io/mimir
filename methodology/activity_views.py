@@ -6,6 +6,7 @@ within workflows.
 """
 
 import logging
+from functools import partial
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import Http404
 from django.contrib.auth.decorators import login_required
@@ -103,7 +104,11 @@ def activity_global_list(request):
     )
 
     CopyPromptService.attach_copy_prompts(
-        activities, CopyPromptService.build_activity_prompt
+        activities,
+        partial(
+            CopyPromptService.build_activity_prompt,
+            base_url=request.build_absolute_uri('/'),
+        ),
     )
     
     return render(request, 'activities/global_list.html', {
@@ -133,7 +138,11 @@ def activity_list_for_playbook(request, playbook_pk):
         cnt,
     )
     CopyPromptService.attach_copy_prompts(
-        activities_qs, CopyPromptService.build_activity_prompt
+        activities_qs,
+        partial(
+            CopyPromptService.build_activity_prompt,
+            base_url=request.build_absolute_uri('/'),
+        ),
     )
     return render(request, 'activities/playbook_list.html', {
         'playbook': playbook,
@@ -190,7 +199,9 @@ def activity_list(request, playbook_pk, workflow_pk):
     
     logger.info(f"Loaded {total_activities} activities with {len(activities_by_phase)} phases for workflow {workflow_pk}")
 
-    CopyPromptService.attach_activity_copy_prompts_grouped(activities_by_phase)
+    CopyPromptService.attach_activity_copy_prompts_grouped(
+        activities_by_phase, request.build_absolute_uri('/')
+    )
     
     context = {
         'playbook': playbook,
@@ -409,7 +420,9 @@ def activity_detail(request, playbook_pk, workflow_pk, activity_pk):
         'artifact_inputs': artifact_inputs,
         'artifact_outputs': artifact_outputs,
         'is_guest_browse': not request.user.is_authenticated,
-        'copy_prompt_text': CopyPromptService.build_activity_prompt(activity),
+        'copy_prompt_text': CopyPromptService.build_activity_prompt(
+            activity, request.build_absolute_uri('/')
+        ),
         'copy_prompt_text_testid': f"copy-prompt-text-activity-{activity.pk}",
     }
     if request.GET.get('embed') == '1':

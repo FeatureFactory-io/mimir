@@ -64,16 +64,17 @@ class _CopyState:
 
 
 @pytest.fixture
-def expected_activity_prompt(cedar_dataset: CedarDataset) -> str:
+def expected_activity_prompt(cedar_dataset: CedarDataset, live_server_url: str) -> str:
     """Build the oracle from real ORM fields before browser interaction starts.
 
     :param cedar_dataset: Loaded, transactionally isolated Cedar data.
+    :param live_server_url: Live origin the prompt's URLs are built from.
     :return: Full Copy Prompt service text for Mike's activity 6203.
     """
     activity = Activity.objects.select_related("workflow__playbook").get(
         pk=cedar_dataset.activities_by_pk[ACTIVITY_ID].pk
     )
-    prompt = CopyPromptService.build_activity_prompt(activity)
+    prompt = CopyPromptService.build_activity_prompt(activity, f"{live_server_url}/")
     assert prompt and prompt != CLIPBOARD_MARKER
     return prompt
 

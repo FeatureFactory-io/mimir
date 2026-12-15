@@ -86,7 +86,9 @@ def actual_activity_prompt_is_the_copy_payload(context: Context) -> None:
         "Expected one rendered clipboard source for activity 6203."
     )
     activity = context.cedar_dataset.activities_by_pk[_ACTIVITY_ID]
-    expected = CopyPromptService.build_activity_prompt(activity)
+    expected = CopyPromptService.build_activity_prompt(
+        activity, response.wsgi_request.build_absolute_uri("/")
+    )
     assert expected and unescape(matches[0]) == expected, "The rendered prompt differs."
     logger.info(
         "Copy server acceptance | rendered prompt matched | activity_id=%s", activity.pk
