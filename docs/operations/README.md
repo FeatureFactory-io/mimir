@@ -1,5 +1,7 @@
 # Mimir operations contract and evidence
 
+[Production takeover, active responder and receipts](production-handover.md)
+
 See the [staging operations handover](staging-handover.md) for the staging binding, activation status, measured recovery evidence and delivery-owned work.
 
 ## Pre-deployment baseline

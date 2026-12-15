@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -121,9 +122,18 @@ class AlarmLedger:
 
 def collect_receipts(sqs: Any, ledger: AlarmLedger, slot: str) -> None:
     """Read and acknowledge only the designated staging queue, with bounded work."""
-    queue = sqs.get_queue_url(
-        QueueName="mimir-staging-operations", QueueOwnerAWSAccountId=ACCOUNT
-    )["QueueUrl"]
+    drain_queue(
+        sqs, ledger, "mimir-staging-operations", lambda body: parse_notice(body, slot)
+    )
+
+
+def drain_queue(
+    sqs: Any, ledger: AlarmLedger, queue_name: str, parse: Callable[[str], dict]
+) -> None:
+    """Commit each verified receipt before acknowledging its transport message."""
+    queue = sqs.get_queue_url(QueueName=queue_name, QueueOwnerAWSAccountId=ACCOUNT)[
+        "QueueUrl"
+    ]
     for _ in range(10):
         messages = sqs.receive_message(
             QueueUrl=queue,
@@ -134,7 +144,7 @@ def collect_receipts(sqs: Any, ledger: AlarmLedger, slot: str) -> None:
         if not messages:
             break
         for message in messages:
-            ledger.record(parse_notice(message["Body"], slot))
+            ledger.record(parse(message["Body"]))
             sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
 
 

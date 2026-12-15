@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Mimir production incident delivery and service-level alarms.
+Parameters:
+  OwnerEmail:
+    Type: String
+    NoEcho: true
+  Distribution:
+    Type: String
+  Database:
+    Type: String
+Resources:
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: mimir-production-operations
+  Owner:
+    Type: AWS::SNS::Subscription
+    Properties:
+      Protocol: email
+      Endpoint: !Ref OwnerEmail
+      TopicArn: !Ref Topic
+  Intake:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-production-operations
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  DeliveryPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Intake]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Intake.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Ref Topic
+  Subscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: DeliveryPolicy
+    Properties:
+      TopicArn: !Ref Topic
+      Protocol: sqs
+      Endpoint: !GetAtt Intake.Arn
+  EdgeErrors:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: Subscription
+    Properties:
+      AlarmName: mimir-production-edge-5xx
+      Namespace: AWS/CloudFront
+      MetricName: 5xxErrorRate
+      Dimensions:
+        - Name: DistributionId
+          Value: !Ref Distribution
+        - Name: Region
+          Value: Global
+      Period: 60
+      Statistic: Average
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+  DatabaseCPU:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: Subscription
+    Properties:
+      AlarmName: mimir-production-database-cpu
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !Ref Database
+      Period: 300
+      Statistic: Average
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+  Journey:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: Subscription
+    Properties:
+      AlarmName: mimir-production-service-health
+      Namespace: Mimir/Production
+      MetricName: ServiceHealthy
+      Period: 600
+      Statistic: Minimum
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+  Heartbeat:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: Subscription
+    Properties:
+      AlarmName: mimir-production-watcher
+      Namespace: Mimir/Production
+      MetricName: WatcherHeartbeat
+      Period: 600
+      Statistic: Maximum
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+Outputs:
+  AlarmName: {Value: !Ref EdgeErrors}
+  QueueUrl: {Value: !Ref Intake}
+  TopicArn: {Value: !Ref Topic}
