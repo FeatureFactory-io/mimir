@@ -1,4 +1,4 @@
-# Heimdall · Junior Edda v108.0
+# Heimdall · Junior Edda v110.0
 
 Installed for Mimir staging from released playbook 3, workflow 173. Read the project operations index for the authorized environment and readiness scope.
 
@@ -1229,6 +1229,8 @@ Examples:
 ## Rehearse backup and disaster recovery
 
 Inventory stores and consistency groups, encryption keys, restore grants, retention and dependencies. Map approved RPO/RTO to a backup schedule and alert on age or failed jobs. Record the latest recoverable transaction or timestamp. Restore a known point to an isolated target. Compare seeded records and invariants, run a compatible application and journey, and measure lost writes and elapsed recovery time. Verify recovery from a genuinely separate access path where the threat model requires it. Document commands, ownership, drift, failure handling and redrill date.
+
+Record the source engine, backup tool and intended restore engine versions. Rehearse an unmodified artifact on an isolated target matching the recovery engine with stop-on-error enabled. For example, a newer PostgreSQL dump client can emit a session setting that the source server’s major version cannot restore. If a compatibility step is necessary, retain the original artifact, document the exact bounded transformation and re-run integrity and journey checks. Record the failed native restore independently of the recovery result. Prefer a compatible writer for future backups and requalify after toolchain upgrades.
 
 ## Trace request propagation with AWS CloudWatch
 
