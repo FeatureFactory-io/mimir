@@ -1,0 +1,51 @@
+name: Wake Heimdall
+on:
+  issues:
+    types: [opened, reopened, labeled, typed, edited]
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: [Build and Deploy Mimir, Promote to Production]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      completed_run:
+        description: Existing completed Mimir delivery run to replay for qualification
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  actions: read
+
+jobs:
+  enqueue:
+    if: >-
+      github.repository_id == '1067951860' &&
+      !github.event.issue.pull_request &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.state == 'open' &&
+        !(github.event.comment.user.login == 'petelind' && contains(github.event.comment.body, '<!-- heimdall:'))))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::411113550285:role/MimirHeimdallGitHubWake
+          aws-region: us-east-1
+      - name: Send trusted event identifiers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME" in
+            issues|issue_comment) kind=issue; number=$(jq -er '.issue.number' "$GITHUB_EVENT_PATH") ;;
+            workflow_run) kind=deployment; number=$(jq -er '.workflow_run.id' "$GITHUB_EVENT_PATH") ;;
+            workflow_dispatch)
+              kind=deployment
+              number=$(jq -er '.inputs.completed_run | select(test("^[1-9][0-9]*$"))' "$GITHUB_EVENT_PATH")
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$number" | jq -e '.status=="completed" and (.name=="Build and Deploy Mimir" or .name=="Promote to Production")' >/dev/null ;;
+          esac
+          jq -n --arg kind "$kind" --argjson number "$number" --argjson delivery "$GITHUB_RUN_ID" \
+            '{repo:1067951860,kind:$kind,number:$number,delivery:$delivery}' > "$RUNNER_TEMP/event.json"
+          aws sqs send-message --queue-url https://sqs.us-east-1.amazonaws.com/411113550285/mimir-heimdall-events \
+            --message-body "file://$RUNNER_TEMP/event.json" --query MessageId --output text

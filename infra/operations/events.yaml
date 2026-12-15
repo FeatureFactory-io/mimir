@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Durable wake signals for the local Heimdall responder.
+Resources:
+  Events:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-heimdall-events
+      MessageRetentionPeriod: 1209600
+      ReceiveMessageWaitTimeSeconds: 20
+      SqsManagedSseEnabled: true
+  AlarmDelivery:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Events]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt Events.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn:
+                  - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-staging-operations'
+                  - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations'
+  Staging:
+    Type: AWS::SNS::Subscription
+    DependsOn: AlarmDelivery
+    Properties:
+      Protocol: sqs
+      Endpoint: !GetAtt Events.Arn
+      TopicArn: !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-staging-operations'
+  Production:
+    Type: AWS::SNS::Subscription
+    DependsOn: AlarmDelivery
+    Properties:
+      Protocol: sqs
+      Endpoint: !GetAtt Events.Arn
+      TopicArn: !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations'
+  GithubWake:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MimirHeimdallGitHubWake
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io/mimir:ref:refs/heads/main
+      Policies:
+        - PolicyName: EnqueueMimirEvent
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt Events.Arn
