@@ -159,6 +159,7 @@
                                 </label>
                                 <select class="form-select form-select-sm decision-select"
                                         id="admin-decision-change-{{ ch.pk }}"
+                                        data-target="{{ ch.name|default:ch.target_name_snapshot|default:ch.entity_type }}"
                                         name="decision_{{ ch.pk }}"
                                         data-testid="admin-decision-{{ ch.order }}"
                                         {% if is_decided %}disabled{% endif %}>
@@ -267,6 +268,16 @@
                     <i class="fa-solid fa-code-branch me-1"></i>
                     {{ pip.playbook.name }} will be updated to a new major version.
                 </p>
+                {% if not is_decided %}
+                <div id="publication-note-group">
+                    <p id="accepted-targets" class="small"></p>
+                    <label for="release-note" class="form-label">Release narrative</label>
+                    <textarea id="release-note" name="release_note" form="admin-review-form" rows="6"
+                              class="form-control" data-testid="release-note" aria-describedby="release-note-help">{{ posted_note }}</textarea>
+                    <p class="form-text" id="release-note-help">Describe what the accepted changes enable, who uses them and how the workflow changes. For partial approval, cover only the accepted work.</p>
+                </div>
+                {{ pip.summary|default:pip.title|json_script:"full-publication-note" }}
+                {% endif %}
                 <p class="text-danger fw-bold mt-3">This action cannot be undone.</p>
             </div>
             <div class="modal-footer">
@@ -293,6 +304,16 @@
     const modalAcceptVerb = document.getElementById('modal-accept-verb');
     const modalVersionNote = document.getElementById('modal-version-note');
 
+    const note = document.getElementById('release-note');
+    const noteGroup = document.getElementById('publication-note-group');
+    let previousAccepted;
+
+    function validateNote() {
+        confirmFinalizeBtn.disabled = note && note.required && !note.value.trim();
+    }
+
+    if (note) note.addEventListener('input', validateNote);
+
     function updateSummary() {
         let accepted = 0;
         let rejected = 0;
@@ -309,6 +330,21 @@
             }
         });
 
+        if (note) {
+            const included = Array.from(decisionSelects).filter(select => select.value === 'ACCEPT');
+            const selection = included.map(select => select.name).join(',');
+            document.getElementById('accepted-targets').textContent = 'Accepted changes: ' +
+                included.map(select => select.dataset.target).join(', ');
+            const allAccepted = accepted > 0 && accepted === decisionSelects.length;
+            if (selection !== previousAccepted && (previousAccepted !== undefined || !note.value)) {
+                note.value = allAccepted ? JSON.parse(document.getElementById('full-publication-note').textContent) : '';
+            }
+            previousAccepted = selection;
+            noteGroup.hidden = accepted === 0;
+            note.disabled = accepted === 0;
+            note.required = accepted > 0;
+            validateNote();
+        }
         acceptedCountEl.textContent = accepted;
         rejectedCountEl.textContent = rejected;
         pendingCountEl.textContent = pending;

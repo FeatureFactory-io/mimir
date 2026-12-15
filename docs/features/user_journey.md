@@ -714,6 +714,9 @@ Maria clicks [View] on "React Frontend Development" from the list. The detail vi
 
 Maria can explore the complete playbook structure, drill into workflows, view version history, and understand the methodology comprehensively.
 
+For a published PIP, Maria can read what the release enables, how the affected activities fit together and what they produce. The reviewer can edit the narrative before finalizing. Partial approvals describe only accepted changes. The history retains paragraphs and links to the proposal decisions.
+
+
 ---
 
 #### Screen: FOB-PLAYBOOKS-EDIT_PLAYBOOK-1

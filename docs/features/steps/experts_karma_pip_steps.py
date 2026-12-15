@@ -432,7 +432,7 @@ def finalize_maria_partial_pip(context: Context) -> None:
     :raises AssertionError: Unauthorized response or unsuccessful finalization.
     """
     pip = context.s34_pip
-    fields = {"action": "finalize"}
+    fields = {"action": "finalize", "release_note": _S34_NOTE}
     for change in pip.changes.order_by("order", "pk"):
         decision = (
             PipChange.ADMIN_ACCEPT
@@ -843,7 +843,7 @@ def _s34_assert_publication(
         "accepted_change_ids": [accepted.pk],
         "category": _DESIGN,
     }
-    assert receipt.change_summary == f"ADD {accepted.name}"
+    assert receipt.change_summary == _S34_NOTE
     assert pip.playbook_versions.count() == 1
     assert context.s34_started <= receipt.created_at <= timezone.now()
     assert (

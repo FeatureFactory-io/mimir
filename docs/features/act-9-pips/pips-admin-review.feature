@@ -97,7 +97,8 @@ Feature: FOB-PIP-ACCEPT-1 Accept PIP — owner or Administrator
       React Frontend Dev will be updated to v2.0.
       This action cannot be undone.
       """
-    When Mike clicks [Confirm]
+    When Mike reviews or edits the proposed release narrative
+    And Mike clicks [Confirm]
     Then PIP-42 status becomes "Accepted"
     And the two Changes are applied to playbook id=1
     And playbook id=1 version increments from "1.0" to "2.0"
@@ -114,7 +115,8 @@ Feature: FOB-PIP-ACCEPT-1 Accept PIP — owner or Administrator
       React Frontend Dev will be updated to v2.0.
       This action cannot be undone.
       """
-    When Mike confirms
+    When Mike supplies a release narrative describing only the accepted change
+    And Mike confirms
     Then PIP-42 status becomes "Accepted" (partial)
     And only Change #1 (ADD Activity "Accessibility Audit") is applied
     And Change #2 is not applied
@@ -175,7 +177,7 @@ Feature: FOB-PIP-ACCEPT-1 Accept PIP — owner or Administrator
     And PIP has 3 accepted Changes
     When Admin finalises the PIP with all 3 Changes accepted
     Then playbook id=1 version is "2.0" (one major increment since all changes applied to v1.x → v2.0)
-    And version history shows exactly one new entry "v2.0" with description aggregating all 3 changes
+    And version history shows exactly one new entry "v2.0" with the full approved narrative describing what the accepted changes enable
     And the v2.0 history entry links back to PIP-42
 
   # ============================================================================
