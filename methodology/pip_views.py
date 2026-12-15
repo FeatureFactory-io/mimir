@@ -20,6 +20,7 @@ from methodology.services.pip_admin_service import (
     DECIDED_STATUSES,
     PIPAdminService,
     PIPAlreadyDecidedError,
+    PartialPublicationNoteRequired,
 )
 from methodology.services.pip_service import (
     PIPService,
@@ -728,7 +729,7 @@ def _submit_admin_review(
         return _already_decided_response(request, pip.pk)
     except ValidationError as exc:
         messages.error(request, _format_validation_error(exc))
-        if action == "finalize":
+        if isinstance(exc, PartialPublicationNoteRequired):
             return _render_admin_review(request, pip, decisions=decisions)
     return redirect("pip_admin_review", pk=pip.pk)
 

@@ -163,6 +163,8 @@ def _post_feedback_finalization(
         "csrfmiddlewaretoken": client.cookies["csrftoken"].value,
     }
     changes = tuple(pip.changes.order_by("pk"))
+    if PipChange.ADMIN_ACCEPT in decisions and PipChange.ADMIN_REJECT in decisions:
+        fields["release_note"] = changes[decisions.index(PipChange.ADMIN_ACCEPT)].content
     for change, decision in zip(changes, decisions, strict=True):
         fields[f"decision_{change.pk}"] = decision
         fields[f"note_{change.pk}"] = "Checked against the published baseline"
