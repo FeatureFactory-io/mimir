@@ -267,11 +267,10 @@ class TestMimirApp:
             {"LogGroupName": "/mimir/web"},
         )
 
-    def test_5xx_alarm_created(self, template):
-        template.has_resource_properties(
-            "AWS::CloudWatch::Alarm",
-            {"AlarmName": "mimir-http-5xx-rate", "Statistic": "Sum", "Threshold": 5, "Period": 300},
-        )
+    def test_app_stack_does_not_recreate_retired_production_alarms(self, template):
+        retired = {"mimir-http-5xx-rate", "mimir-rds-cpu-high", "mimir-eb-unhealthy"}
+        alarms = template.find_resources("AWS::CloudWatch::Alarm").values()
+        assert retired.isdisjoint(alarm["Properties"]["AlarmName"] for alarm in alarms)
 
     def test_5xx_filter_counts_only_structured_completion_events(self, template):
         template.has_resource_properties("AWS::Logs::MetricFilter", {
@@ -289,12 +288,6 @@ class TestMimirApp:
             template.has_resource_properties("AWS::Logs::MetricFilter", {
                 "FilterPattern": assertions.Match.string_like_regexp(f'environment = "{slot}"'),
             })
-
-    def test_rds_cpu_alarm_created(self, template):
-        template.has_resource_properties(
-            "AWS::CloudWatch::Alarm",
-            {"AlarmName": "mimir-rds-cpu-high"},
-        )
 
     def test_eb_unhealthy_alarms_for_prod_and_idle(self, template):
         for suffix in ("prod", "idle"):
