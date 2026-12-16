@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Group monitoring coverage alarms while retaining every source transition.
+Parameters:
+  Page:
+    Type: String
+    AllowedValues: ['true','false']
+    Default: 'false'
+Conditions:
+  PageOwner: !Equals [!Ref Page, 'true']
+Resources:
+  Raw:
+    Type: AWS::SNS::Topic
+    Properties: {TopicName: mimir-monitoring-receipts}
+  Retention:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-monitoring-receipts
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  RetentionPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Retention]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Retention.Arn
+            Condition:
+              ArnEquals: {aws:SourceArn: !Ref Raw}
+  RetentionSubscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: RetentionPolicy
+    Properties: {TopicArn: !Ref Raw, Protocol: sqs, Endpoint: !GetAtt Retention.Arn}
+  Receiver:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref Raw
+      Protocol: sqs
+      Endpoint: !Sub 'arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:mimir-heimdall-events'
+  Coverage:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmName: mimir-production-monitoring-coverage
+      AlarmDescription: 'Heimdall monitoring coverage degraded. Check the raw monitoring receipts, source states and independent application journeys.'
+      ActionsEnabled: !If [PageOwner, true, false]
+      AlarmRule: >-
+        ALARM("mimir-production-pos-telemetry") OR
+        ALARM("mimir-production-watcher") OR
+        ALARM("mimir-production-event-runner")
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
+      OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']

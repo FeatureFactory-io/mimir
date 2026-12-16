@@ -4,9 +4,6 @@ Parameters:
   Slot:
     Type: String
     AllowedValues: [mimir-prod, mimir-idle]
-  OwnerEmail:
-    Type: String
-    NoEcho: true
   WatchdogEnabled:
     Type: String
     AllowedValues: ['true', 'false']
@@ -29,12 +26,6 @@ Resources:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: mimir-staging-operations
-  Owner:
-    Type: AWS::SNS::Subscription
-    Properties:
-      Protocol: email
-      Endpoint: !Ref OwnerEmail
-      TopicArn: !Ref Topic
   Intake:
     Type: AWS::SQS::Queue
     Properties:
@@ -107,8 +98,8 @@ Resources:
       Threshold: 1
       ComparisonOperator: LessThanThreshold
       TreatMissingData: breaching
-      AlarmActions: [!Ref Topic]
-      OKActions: [!Ref Topic]
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-monitoring-receipts']
+      OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-monitoring-receipts']
 Outputs:
   AlarmName: {Value: !Ref Alarm}
   QueueUrl: {Value: !Ref Intake}

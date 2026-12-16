@@ -95,3 +95,87 @@ def test_chat_readback_suppresses_already_reported_update(tmp_path):
         assert events.read_report(db, "issue:4:99")["owner_update"] == "alert"
         events.acknowledge_delivery(db, "issue:4:99")
         assert events.read_report(db, "issue:4:99")["owner_update"] == ""
+
+
+def test_expired_login_records_one_local_transition_without_duplicate_owner_pages(
+    monkeypatch,
+):
+    from botocore.exceptions import LoginRefreshRequired
+    from scripts.operations import event_checks as checks
+
+    db = sqlite3.connect(":memory:")
+    db.execute(events.SCHEMA)
+
+    def expired():
+        raise LoginRefreshRequired()
+
+    monkeypatch.setattr(checks, "check_identity", expired)
+    assert checks.aws_available(db) is False
+    assert checks.aws_available(db) is False
+    monkeypatch.setattr(checks, "check_identity", lambda: None)
+    assert checks.aws_available(db) is True
+    assert checks.aws_available(db) is True
+    rows = db.execute(
+        "select state, evidence, received from monitoring_local order by id"
+    ).fetchall()
+    assert [row[0] for row in rows] == ["failure", "recovery"]
+    assert all(row[1] and row[2] for row in rows)
+    assert db.execute("select count(*) from events").fetchone() == (0,)
+
+
+def test_relay_retry_skips_a_completed_owner_receipt(monkeypatch, tmp_path):
+    queued = []
+    monkeypatch.setattr(events, "relay", queued.append)
+    with sqlite3.connect(tmp_path / "outbox.sqlite3") as db:
+        key = "issue:4:99"
+        events.record(db, key, "issue", 4)
+        db.execute(
+            "update events set completed=1,report=?",
+            ('{"evidence":"ok","owner_update":"alert"}',),
+        )
+        events.acknowledge_delivery(db, key)
+        assert events.handle_next(db)
+        assert queued == []
+
+
+@pytest.mark.parametrize(
+    "key,kind,subject",
+    [
+        ("failure:staging:123", "failure", "staging"),
+        ("recovery:staging:124", "recovery", "staging"),
+        ("binding:staging:125", "failure", "staging serving binding changed"),
+        ("mimir-staging-pos-disk/time/ALARM", "staging", "alarm"),
+    ],
+)
+def test_old_slot_event_never_dispatches_or_relays(key, kind, subject, monkeypatch):
+    import json
+
+    for saved in (None, json.dumps({"evidence": "old", "owner_update": "page"})):
+        with sqlite3.connect(":memory:") as db:
+            events.record(db, key, kind, subject)
+            db.execute("UPDATE events SET report=?", (saved,))
+            monkeypatch.setattr(
+                events, "dispatch", lambda *_: pytest.fail("dispatched")
+            )
+            monkeypatch.setattr(events, "relay", lambda *_: pytest.fail("paged"))
+            assert events.handle_next(db, urgent=True)
+            assert events.read_report(db, key)["owner_update"] == ""
+
+
+def test_idle_build_delivery_stays_quiet(monkeypatch):
+    from scripts.operations import github_bugs
+
+    monkeypatch.setattr(
+        github_bugs, "api", lambda _: {"path": ".github/workflows/build-and-deploy.yml"}
+    )
+    report = events.dispatch(("deployment:123", "deployment", "123"))
+    assert report["owner_update"] == ""
+
+
+def test_queued_staging_chat_pointer_reads_quiet():
+    with sqlite3.connect(":memory:") as db:
+        events.record(db, "failure:staging:123", "failure", "staging")
+        db.execute(
+            """UPDATE events SET report='{"evidence":"previous worker","owner_update":"page"}'"""
+        )
+        assert events.read_report(db, "failure:staging:123")["owner_update"] == ""

@@ -9,6 +9,10 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
+
+from .monitoring_group import GROUP
+from .pos.catalog import accepted
 
 from .staging_watch import ACCOUNT, REGION, AlarmLedger, drain_queue
 
@@ -17,17 +21,22 @@ DISTRIBUTION = "E327XORZJUU2N2"
 QUEUE = "mimir-production-operations"
 TOPIC = f"arn:aws:sns:{REGION}:{ACCOUNT}:{QUEUE}"
 STATE = Path.home() / ".local/state/mimir-production-operations"
-ALARMS = {
-    f"mimir-production-{name}"
-    for name in (
-        "edge-5xx",
-        "watcher",
-        "database-cpu",
-        "service-health",
-        "event-runner",
-        "event-deadletter",
-    )
-}
+ALARMS = (
+    accepted("Production")
+    | {GROUP}
+    | {
+        f"mimir-production-{name}"
+        for name in (
+            "edge-5xx",
+            "watcher",
+            "database-cpu",
+            "service-health",
+            "event-runner",
+            "event-deadletter",
+            "identity-expiry",
+        )
+    }
+)
 
 
 def serving_slot(distribution: dict, environments: list[dict]) -> dict:
@@ -125,6 +134,8 @@ def poll(ledger: AlarmLedger) -> dict:
     report = {"checked_at": datetime.now(UTC).isoformat(), "pending": ledger.pending()}
     try:
         report.update(observe(session))
+    except BotoCoreError, ClientError:
+        raise  # A provider-observation error cannot establish application impact.
     except Exception as exc:
         report["failure"] = f"{type(exc).__name__}: {exc}"
     healthy = "failure" not in report
@@ -145,6 +156,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ack")
     args = parser.parse_args()
+    if not args.ack:
+        from .install_event_watcher import use_workload_identity
+
+        use_workload_identity()
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with sqlite3.connect(STATE / "watch.sqlite3", timeout=15) as db:
         ledger = AlarmLedger(db)

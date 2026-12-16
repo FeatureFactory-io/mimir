@@ -12,8 +12,9 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError, LoginRefreshRequired
 
-from . import events
+from . import events, monitoring_group
 from . import github_bugs as github
 from . import production_watch as prod
 from . import staging_watch as stage
@@ -29,17 +30,11 @@ def changed(db: sqlite3.Connection, name: str, value: str) -> str | None:
     return row[0] if row else None
 
 
-def alarm_check(db: sqlite3.Connection, production: bool) -> None:
-    """Probe one environment and recover receipts if the immediate delivery was missed."""
-    kind = "production" if production else "staging"
-    state = prod.STATE if production else stage.STATE_DIR
-    with sqlite3.connect(state / "watch.sqlite3", timeout=30) as local:
-        ledger = stage.AlarmLedger(local)
-        report = (
-            prod.poll(ledger)
-            if production
-            else stage.poll(ledger, events.SLOT, events.REVISION)
-        )
+def alarm_check(db: sqlite3.Connection) -> None:
+    """Resolve and probe the serving deployment and recover missed production receipts."""
+    kind = "production"
+    with sqlite3.connect(prod.STATE / "watch.sqlite3", timeout=30) as local:
+        report = prod.poll(stage.AlarmLedger(local))
         for alarm in report["pending"]:
             events.record(db, alarm["key"], kind, alarm["key"])
         if "failure" in report:
@@ -73,17 +68,17 @@ def issues(db: sqlite3.Connection) -> None:
             events.record(db, f"issue:{number}:catchup:{int(stamp)}", "issue", number)
         elif github.is_bug(issue) and time.time() - newest >= 1800:
             events.record(
-                db, f"issue:{number}:followup:{int(time.time()//1800)}", "issue", number
+                db,
+                f"issue:{number}:followup:{int(time.time() // 1800)}",
+                "issue",
+                number,
             )
 
 
 def deployments(db: sqlite3.Connection) -> None:
     """Replay all completed delivery runs since the last successful reconciliation."""
     now = datetime.now(UTC)
-    for workflow, folder in (
-        ("promote.yml", prod.STATE),
-        ("build-and-deploy.yml", stage.STATE_DIR),
-    ):
+    for workflow, folder in (("promote.yml", prod.STATE),):
         baseline = json.loads((folder / "deployment.json").read_text())
         baseline_id = baseline.get("databaseId") or baseline["run_id"]
         name = "workflow:" + workflow
@@ -108,11 +103,7 @@ def deployments(db: sqlite3.Connection) -> None:
                     or run["run_attempt"] > baseline.get("attempt", 1)
                 ) and datetime.fromisoformat(
                     run["updated_at"]
-                ) >= datetime.fromisoformat(
-                    since
-                ) - timedelta(
-                    seconds=60
-                ):
+                ) >= datetime.fromisoformat(since) - timedelta(seconds=60):
                     events.record(
                         db,
                         f"deployment:{run['id']}"
@@ -189,27 +180,99 @@ def supervisor(db: sqlite3.Connection) -> None:
         )
 
 
+def check_identity() -> None:
+    """Use the same credential chain as the scheduled probes."""
+    account = boto3.client("sts", region_name=prod.REGION).get_caller_identity()[
+        "Account"
+    ]
+    if account != prod.ACCOUNT:
+        raise ValueError("Unexpected watcher account")
+
+
+def aws_available(db: sqlite3.Connection) -> bool:
+    """Coalesce confirmed credential expiry without suppressing independent service failures."""
+    try:
+        check_identity()
+    except LoginRefreshRequired:
+        expired = True
+    except ClientError as exc:
+        expired = exc.response["Error"]["Code"] in {
+            "ExpiredToken",
+            "ExpiredTokenException",
+        }
+        if not expired:
+            return True  # Let each check obtain its own evidence.
+    except BotoCoreError, ValueError:
+        return True
+    else:
+        expired = False
+    with db:
+        old = changed(db, "aws-credentials", "expired" if expired else "valid")
+        if (expired and old != "expired") or (not expired and old == "expired"):
+            kind = "failure" if expired else "recovery"
+            update = (
+                "The watcher's AWS credential expired. Verify the scheduled workload identity and credential refresh on the watcher Mac. "
+                "Production AWS checks use this credential."
+                if expired
+                else "The watcher authenticated to the Mimir AWS account again. "
+                "The scheduled checks are resuming."
+            )
+            monitoring_group.local_receipt(db, "aws-credentials", kind, update)
+    return not expired
+
+
+def record_check(db: sqlite3.Connection, name: str, state: str) -> None:
+    """Keep public service impact independent of missing observer credentials or connectivity."""
+    if name in {"production", "staging", "supervisor"}:
+        observer_failed = state == "observer-failed" or (
+            name == "supervisor" and state == "failed"
+        )
+        monitor_state = "failed" if observer_failed else "ok"
+        prior = changed(db, "monitor:" + name, monitor_state)
+        if prior != monitor_state and (observer_failed or prior == "failed"):
+            monitoring_group.local_receipt(
+                db,
+                name,
+                "failure" if observer_failed else "recovery",
+                f"{name} observation is {monitor_state}",
+            )
+        if observer_failed or name == "supervisor":
+            return
+    old = changed(db, "check:" + name, state)
+    if old != state and (state == "failed" or old == "failed"):
+        kind = "failure" if state == "failed" else "recovery"
+        events.record(db, f"{kind}:{name}:{time.time_ns()}", kind, name)
+
+
 def tick(db: sqlite3.Connection) -> None:
     """Independently reconcile sources and emit one signal for a failed or recovered check."""
     checks = {
-        "production": lambda: alarm_check(db, True),
-        "staging": lambda: alarm_check(db, False),
+        "production": lambda: alarm_check(db),
         "github": lambda: issues(db),
         "deployments": lambda: deployments(db),
         "provider": lambda: advisories(db),
         "supervisor": lambda: supervisor(db),
     }
+    authenticated = aws_available(db)
     for name, check in checks.items():
+        if not authenticated and name in {"production", "staging", "supervisor"}:
+            continue
         try:
             check()
             state = "ok"
+        except (BotoCoreError, ClientError) as exc:
+            state = (
+                "observer-failed"
+                if name in {"production", "staging", "supervisor"}
+                else "failed"
+            )
+            events.logging.error(
+                "%s AWS observation failed: %s", name, type(exc).__name__
+            )
         except Exception as exc:
             state = "failed"
             events.logging.error("%s check failed: %s", name, type(exc).__name__)
         with db:
-            old = changed(db, "check:" + name, state)
-            if state != old and (state == "failed" or old == "failed"):
-                kind = "failure" if state == "failed" else "recovery"
-                events.record(db, f"{kind}:{name}:{int(time.time())}", kind, name)
+            record_check(db, name, state)
     day = datetime.now(UTC).date().isoformat()
     events.record(db, "maintenance:" + day, "maintenance", day)

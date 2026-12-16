@@ -13,6 +13,9 @@ from urllib.request import urlopen
 
 import boto3
 
+from .monitoring_group import DRILL, DRILL_APP
+from .pos.catalog import accepted
+
 REGION = "us-east-1"
 ACCOUNT = "411113550285"
 TOPIC = f"arn:aws:sns:{REGION}:{ACCOUNT}:mimir-staging-operations"
@@ -41,7 +44,7 @@ def staging_target(environments: list[dict], slot: str) -> dict:
     return slots[slot]
 
 
-def parse_notice(body: str, slot: str) -> dict[str, str]:
+def parse_notice(body: str, slot: str | None) -> dict[str, str]:
     """Allow notifications from the bound topic for the configured staging alarm."""
     envelope = json.loads(body)
     if envelope.get("TopicArn") != TOPIC or envelope.get("Type") != "Notification":
@@ -51,8 +54,16 @@ def parse_notice(body: str, slot: str) -> dict[str, str]:
         alarm[k] for k in ("AlarmName", "NewStateValue", "StateChangeTime")
     )
     if name not in {
-        f"mimir-staging-{slot}-http-5xx",
-        f"mimir-staging-{slot}-watcher",
+        *(
+            f"mimir-staging-{target}-{suffix}"
+            for target in (SLOTS if slot is None else (slot,))
+            for suffix in ("http-5xx", "watcher")
+        ),
+        "mimir-staging-pos-qualification-disk",
+        "mimir-staging-pos-qualification-telemetry",
+        DRILL,
+        DRILL_APP,
+        *accepted("Staging"),
     } or state not in {
         "OK",
         "ALARM",
@@ -196,6 +207,10 @@ def main() -> None:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--ack", help="Previously reported local episode key")
     args = parser.parse_args()
+    if not args.ack:
+        from .install_event_watcher import use_workload_identity
+
+        use_workload_identity()
     STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     with sqlite3.connect(STATE_DIR / "watch.sqlite3", timeout=15) as connection:
         ledger = AlarmLedger(connection)

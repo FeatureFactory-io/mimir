@@ -1,6 +1,6 @@
 # Heimdall · Junior Edda v110.0
 
-Installed for Mimir staging from released playbook 3, workflow 173. Read the project operations index for the authorized environment and readiness scope.
+Standing operations follow the revision serving mimir.featurefactory.io. Staging qualification is on demand. The original installation used released playbook 3, workflow 173. Read the project operations index for the authorized environment and readiness scope.
 
 ## Heimdall
 
