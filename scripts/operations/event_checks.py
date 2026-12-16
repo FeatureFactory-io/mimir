@@ -12,6 +12,7 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError, LoginRefreshRequired
 
 from . import events
 from . import github_bugs as github
@@ -189,6 +190,59 @@ def supervisor(db: sqlite3.Connection) -> None:
         )
 
 
+def check_identity() -> None:
+    """Use the same credential chain as the scheduled probes."""
+    account = boto3.client("sts", region_name=prod.REGION).get_caller_identity()[
+        "Account"
+    ]
+    if account != prod.ACCOUNT:
+        raise ValueError("Unexpected watcher account")
+
+
+def aws_available(db: sqlite3.Connection) -> bool:
+    """Coalesce confirmed credential expiry without suppressing independent service failures."""
+    try:
+        check_identity()
+    except LoginRefreshRequired:
+        expired = True
+    except ClientError as exc:
+        expired = exc.response["Error"]["Code"] in {
+            "ExpiredToken",
+            "ExpiredTokenException",
+        }
+        if not expired:
+            return True  # Let each check obtain its own evidence.
+    except BotoCoreError, ValueError:
+        return True
+    else:
+        expired = False
+    with db:
+        old = changed(db, "aws-credentials", "expired" if expired else "valid")
+        if (expired and old != "expired") or (not expired and old == "expired"):
+            now = time.time()
+            kind = "failure" if expired else "recovery"
+            update = (
+                "The watcher's AWS login expired. Renew the default CLI profile on the watcher Mac. "
+                "Production and staging AWS checks share this credential."
+                if expired
+                else "The watcher authenticated to the Mimir AWS account again. "
+                "The scheduled checks are resuming."
+            )
+            db.execute(events.SCHEMA)
+            db.execute(
+                "INSERT INTO events(id,kind,subject,received,completed,report) VALUES (?,?,?,?,?,?)",
+                (
+                    f"{kind}:aws-credentials:{time.time_ns()}",
+                    kind,
+                    "aws-credentials",
+                    now,
+                    now,
+                    json.dumps({"evidence": update, "owner_update": update}),
+                ),
+            )
+    return not expired
+
+
 def tick(db: sqlite3.Connection) -> None:
     """Independently reconcile sources and emit one signal for a failed or recovered check."""
     checks = {
@@ -199,7 +253,10 @@ def tick(db: sqlite3.Connection) -> None:
         "provider": lambda: advisories(db),
         "supervisor": lambda: supervisor(db),
     }
+    authenticated = aws_available(db)
     for name, check in checks.items():
+        if not authenticated and name in {"production", "staging", "supervisor"}:
+            continue
         try:
             check()
             state = "ok"
