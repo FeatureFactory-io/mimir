@@ -121,3 +121,18 @@ def test_expired_login_records_one_local_transition_without_duplicate_owner_page
     assert [row[0] for row in rows] == ["failure", "recovery"]
     assert all(row[1] and row[2] for row in rows)
     assert db.execute("select count(*) from events").fetchone() == (0,)
+
+
+def test_relay_retry_skips_a_completed_owner_receipt(monkeypatch, tmp_path):
+    queued = []
+    monkeypatch.setattr(events, "relay", queued.append)
+    with sqlite3.connect(tmp_path / "outbox.sqlite3") as db:
+        key = "issue:4:99"
+        events.record(db, key, "issue", 4)
+        db.execute(
+            "update events set completed=1,report=?",
+            ('{"evidence":"ok","owner_update":"alert"}',),
+        )
+        events.acknowledge_delivery(db, key)
+        assert events.handle_next(db)
+        assert queued == []
