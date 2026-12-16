@@ -42,15 +42,15 @@ def hours_left(history: list[tuple[int, float]], available: float) -> float | No
 
 def remote(ssm, instance: str, end: int, shared: bool) -> dict:
     """Sample the selected physical host via SSM without transmitting individual requests."""
-    script = Path(__file__).with_name("host.py").read_bytes()
-    payload = base64.b64encode(gzip.compress(script)).decode()
-    command = f"printf %s '{payload}' | base64 -d | gzip -dc | python3 - --end {end} --compressed"
-    if shared:
-        command += " --shared"
+    from ..workload_identity import DOCUMENT
+
     cid = ssm.send_command(
-        DocumentName="AWS-RunShellScript",
+        DocumentName=DOCUMENT,
         InstanceIds=[instance],
-        Parameters={"commands": [command], "executionTimeout": ["90"]},
+        Parameters={
+            "WindowEnd": [str(end)],
+            "IncludeDatabase": ["yes" if shared else "no"],
+        },
     )["Command"]["CommandId"]
     ssm.get_waiter("command_executed").wait(
         CommandId=cid, InstanceId=instance, WaiterConfig={"Delay": 2, "MaxAttempts": 50}
@@ -463,6 +463,9 @@ def collect(session, db: sqlite3.Connection, end: int) -> None:
 
 
 def main() -> None:
+    from ..install_event_watcher import use_workload_identity
+
+    use_workload_identity()
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
@@ -473,8 +476,12 @@ def main() -> None:
         except BlockingIOError:
             return
         session = boto3.Session(region_name=REGION)
-        if session.client("sts").get_caller_identity()["Account"] != ACCOUNT:
+        from ..workload_identity import publish_expiry
+
+        caller = session.client("sts").get_caller_identity()
+        if caller["Account"] != ACCOUNT:
             raise ValueError("Unexpected AWS account")
+        publish_expiry(session, caller["Arn"])
         end = int(time.time() // WINDOW) * WINDOW
         with sqlite3.connect(STATE / "metrics.sqlite3") as db:
             db.execute(
