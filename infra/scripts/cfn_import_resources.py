@@ -95,28 +95,6 @@ def _run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, check=True, text=True, capture_output=True, **kwargs)
 
 
-def _patch_template_drift(template: dict) -> None:
-    """Align template strings with physical resources (get-template can mangle UTF-8)."""
-    rds_id = "RdsCpuAlarm29EF1690"
-    if rds_id not in template.get("Resources", {}):
-        return
-    out = subprocess.run(
-        [
-            "aws", "cloudwatch", "describe-alarms",
-            "--alarm-names", "mimir-rds-cpu-high",
-            "--region", REGION,
-            "--query", "MetricAlarms[0].AlarmDescription",
-            "--output", "text",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    desc = out.stdout.strip()
-    template["Resources"][rds_id]["Properties"]["AlarmDescription"] = desc
-    print(f"Patched {rds_id} AlarmDescription from live alarm ({len(desc)} chars)")
-
-
 def _get_deployed_template() -> dict:
     out = _run(
         [
@@ -155,8 +133,6 @@ def main() -> int:
     if args.eb_only:
         resources = {k: v for k, v in NEW_RESOURCES.items() if k.startswith("EbEnv")}
         to_import = [r for r in RESOURCES_TO_IMPORT if r["LogicalResourceId"].startswith("EbEnv")]
-
-    _patch_template_drift(template)
 
     for logical_id, spec in resources.items():
         if logical_id in template["Resources"]:

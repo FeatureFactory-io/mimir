@@ -12,6 +12,8 @@ Infrastructure as code for Mimir on AWS. **Goal:** `cdk deploy --all` recreates 
 | `MimirBackups` | S3 pre-migrate backup bucket |
 | `MimirDns` | Route53 CNAME → EB prod CNAME |
 
+The [production operations stack](operations/production.yaml) owns public service health, CloudFront 5xx and database CPU paging. MimirApp retains its aggregate application-error metric and slot diagnostics.
+
 Context in `cdk.json` (account, VPC, ACM cert, domain).
 
 ## Two sources of truth
@@ -79,4 +81,3 @@ Do **not** use for DR:
 | `eb_minimal_import=true` | EB envs without `option_settings` (import only) |
 | `eb_environments=false` | Omit EB env resources |
 | `ci_deploy=false` | Skip CI IAM in template |
-| `eb_unhealthy_alarms=legacy` | Single legacy unhealthy alarm |

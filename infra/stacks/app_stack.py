@@ -19,7 +19,6 @@ EB_SOLUTION_STACK = "64bit Amazon Linux 2023 v4.12.3 running Docker"
 WEB_LOG_GROUP = "/mimir/web"
 
 # Shared RDS instance endpoint (huginn-db, Postgres 16).
-RDS_INSTANCE_ID = "huginn-db"
 
 # Platform option_settings mirrored from live EB (refresh: export_eb_live_settings.py).
 _LIVE_EB_SETTINGS_PATH = Path(__file__).resolve().parent.parent / "eb_live_platform_settings.json"
@@ -250,12 +249,7 @@ class MimirApp(Stack):
         self._alarm_5xx(log_group)
         for slot in ("mimir-prod", "mimir-idle"):
             self._alarm_5xx(log_group, slot=slot)
-        self._alarm_rds_cpu()
-        if self.node.try_get_context("eb_unhealthy_alarms") != "legacy":
-            for env_name in ("mimir-prod", "mimir-idle"):
-                self._alarm_eb_unhealthy(env_name)
-        else:
-            self._alarm_eb_unhealthy_legacy()
+            self._alarm_eb_unhealthy(slot)
 
     def _alarm_5xx(self, log_group: logs.LogGroup, *, slot: str = "") -> None:
         """Alarm on > 5 HTTP 5xx log entries per 5 minutes."""
@@ -274,59 +268,17 @@ class MimirApp(Stack):
             metric_value="1",
             default_value=0,
         )
+        if not slot:
+            return  # Preserve the aggregate log metric for historical queries.
         cw.Alarm(
             self,
             f"Http5xxAlarm{suffix}",
-            alarm_name=f"{slot or 'mimir'}-http-5xx-rate",
+            alarm_name=f"{slot}-http-5xx-rate",
             alarm_description="More than 5 HTTP 5xx responses in 5 minutes",
             metric=metric_filter.metric(period=Duration.minutes(5), statistic="Sum"),
             threshold=5,
             evaluation_periods=1,
             comparison_operator=cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
-            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
-        )
-
-    def _alarm_rds_cpu(self) -> None:
-        """Alarm when huginn-db CPU stays above 80% for 10 minutes."""
-        rds_cpu = cw.Metric(
-            namespace="AWS/RDS",
-            metric_name="CPUUtilization",
-            dimensions_map={"DBInstanceIdentifier": RDS_INSTANCE_ID},
-            period=Duration.minutes(5),
-            statistic="Average",
-        )
-        cw.Alarm(
-            self,
-            "RdsCpuAlarm",
-            alarm_name="mimir-rds-cpu-high",
-            alarm_description=(
-                "huginn-db CPU > 80% for 10 minutes \u2014 consider dedicated RDS"
-            ),
-            metric=rds_cpu,
-            threshold=80,
-            evaluation_periods=2,
-            comparison_operator=cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
-            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
-        )
-
-    def _alarm_eb_unhealthy_legacy(self) -> None:
-        """Matches deployed EbUnhealthyAlarmE0ACF0D9 until stack import completes."""
-        unhealthy = cw.Metric(
-            namespace="AWS/ElasticBeanstalk",
-            metric_name="EnvironmentHealth",
-            dimensions_map={"EnvironmentName": "mimir-blue"},
-            period=Duration.minutes(5),
-            statistic="Maximum",
-        )
-        cw.Alarm(
-            self,
-            "EbUnhealthyAlarm",
-            alarm_name="mimir-eb-unhealthy",
-            alarm_description="mimir-blue EB environment health degraded",
-            metric=unhealthy,
-            threshold=15,
-            evaluation_periods=2,
-            comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
         )
 
