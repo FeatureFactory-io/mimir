@@ -3,6 +3,7 @@
 import json
 
 from ..staging_watch import ACCOUNT, REGION
+from ..monitoring_group import RAW_TOPIC
 from .catalog import APPLICATION, DATABASE, name
 from .collect import NAMESPACE
 
@@ -171,6 +172,8 @@ def template() -> dict:
                 "AlarmDescription": f"Heimdall • {environment} • {'page' if r.page else 'warning / maintenance'} • docs/operations/pos-baseline.md",
             }
             props["ActionsEnabled"] = {"Fn::If": ["Notify", True, False]}
+            if r.suffix == "telemetry":
+                topic = RAW_TOPIC
             if r.page:
                 props.update(AlarmActions=[topic], OKActions=[topic])
             resources[role + r.suffix.replace("-", "").title()] = {

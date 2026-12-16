@@ -31,6 +31,7 @@ Resources:
             Condition:
               ArnEquals:
                 aws:SourceArn:
+                  - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-monitoring-receipts'
                   - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-staging-operations'
                   - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations'
   Staging:
@@ -83,8 +84,8 @@ Resources:
       Threshold: 1
       ComparisonOperator: LessThanThreshold
       TreatMissingData: breaching
-      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
-      OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-monitoring-receipts']
+      OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-monitoring-receipts']
   DeadLetterAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:

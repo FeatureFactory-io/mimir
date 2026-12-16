@@ -13,6 +13,7 @@ from pathlib import Path
 
 import boto3
 
+from . import monitoring_group
 from . import production_watch as prod
 from . import staging_watch as stage
 
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 QUEUE = "mimir-heimdall-events"
 THREAD = "01a27b18-c9ff-7a91-ae5a-9e0324c9977f"
 SLOT = "mimir-prod"
-REVISION = "feature-operations-instrumentation-fdb2049"
+REVISION = "v0.0.88"
 REPO_ID = 1067951860
 SCHEMA = """CREATE TABLE IF NOT EXISTS events
  (id TEXT PRIMARY KEY,kind TEXT NOT NULL,subject TEXT NOT NULL,received REAL NOT NULL,
@@ -90,20 +91,56 @@ def listen(db: sqlite3.Connection) -> None:
             )
         for item in batch.get("Messages", []):
             try:
-                decoded = decode(item["Body"])
+                archived = monitoring_group.archive(db, item["Body"])
+                if not archived:
+                    record(db, *decode(item["Body"]))
             except ValueError, KeyError, TypeError:
                 logging.error(
                     "Invalid wake signal %s retained for dead-letter handling",
                     item["MessageId"],
                 )
                 continue
-            record(db, *decoded)
             sqs.delete_message(QueueUrl=url, ReceiptHandle=item["ReceiptHandle"])
+
+
+def grouped_report(kind: str, key: str, result: dict) -> dict:
+    """Keep the investigation and constrain owner delivery to actual composite transitions."""
+    if kind not in {"production", "staging"} or key.partition("/")[0] not in {
+        monitoring_group.GROUP,
+        monitoring_group.DRILL,
+    }:
+        return result
+    directory = prod.STATE if kind == "production" else stage.STATE_DIR
+    with sqlite3.connect(directory / "watch.sqlite3") as alarm_db:
+        row = alarm_db.execute(
+            "select body,acknowledged from notices where event_key=?", (key,)
+        ).fetchone()
+    if not row:
+        raise ValueError("Composite receipt has not reached its durable role ledger")
+    update = (
+        ""
+        if row[1]
+        else monitoring_group.owner_update(key, json.loads(row[0])["previous_state"])
+    )
+    return {**result, "owner_update": update}
 
 
 def dispatch(event: tuple) -> dict:
     """Launch one qualified Heimdall turn and require a structured disposition."""
     key, kind, subject = event
+    if kind == "staging" and key.partition("/")[0] == monitoring_group.DRILL_APP:
+        from .pos.collect import probe
+
+        session = boto3.Session(region_name=stage.REGION)
+        envs = session.client("elasticbeanstalk").describe_environments(
+            ApplicationName="mimir"
+        )["Environments"]
+        target = stage.staging_target(envs, SLOT)
+        checks = probe("http://" + target["CNAME"], target["VersionLabel"])
+        with sqlite3.connect(stage.STATE_DIR / "watch.sqlite3") as db:
+            return monitoring_group.fixture_report(
+                db, key, checks, target["VersionLabel"]
+            )
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "result.json"
         cmd = [
@@ -115,6 +152,14 @@ def dispatch(event: tuple) -> dict:
             "-c",
             "sandbox_workspace_write.network_access=true",
         ]
+        from .install_event_watcher import identity_environment
+
+        for name, value in identity_environment(
+            Path.home() / ".local/share/mimir-heimdall-identity"
+        ).items():
+            cmd.extend(
+                ["-c", f"shell_environment_policy.set.{name}={json.dumps(value)}"]
+            )
         for directory in (prod.STATE, stage.STATE_DIR, STATE):
             cmd.extend(["--add-dir", str(directory)])
         prompt = (
@@ -186,7 +231,11 @@ def handle_next(db: sqlite3.Connection, urgent: bool = False) -> bool:
             (time.time() + 60, key),
         )
     try:
-        result = json.loads(saved) if saved else dispatch((key, kind, subject))
+        result = (
+            json.loads(saved)
+            if saved
+            else grouped_report(kind, key, dispatch((key, kind, subject)))
+        )
         with db:
             db.execute(
                 "UPDATE events SET report=?,completed=COALESCE(completed,?) WHERE id=?",
@@ -209,6 +258,10 @@ def main() -> None:
     )
     parser.add_argument("--id")
     args = parser.parse_args()
+    if args.mode not in {"show", "receipt"}:
+        from .install_event_watcher import use_workload_identity
+
+        use_workload_identity()
     logging.basicConfig(level=logging.INFO)
     with closing(database()) as db:
         if args.mode == "listen":

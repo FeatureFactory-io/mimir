@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError, LoginRefreshRequired
 
-from . import events
+from . import events, monitoring_group
 from . import github_bugs as github
 from . import production_watch as prod
 from . import staging_watch as stage
@@ -74,7 +74,10 @@ def issues(db: sqlite3.Connection) -> None:
             events.record(db, f"issue:{number}:catchup:{int(stamp)}", "issue", number)
         elif github.is_bug(issue) and time.time() - newest >= 1800:
             events.record(
-                db, f"issue:{number}:followup:{int(time.time()//1800)}", "issue", number
+                db,
+                f"issue:{number}:followup:{int(time.time() // 1800)}",
+                "issue",
+                number,
             )
 
 
@@ -109,11 +112,7 @@ def deployments(db: sqlite3.Connection) -> None:
                     or run["run_attempt"] > baseline.get("attempt", 1)
                 ) and datetime.fromisoformat(
                     run["updated_at"]
-                ) >= datetime.fromisoformat(
-                    since
-                ) - timedelta(
-                    seconds=60
-                ):
+                ) >= datetime.fromisoformat(since) - timedelta(seconds=60):
                     events.record(
                         db,
                         f"deployment:{run['id']}"
@@ -219,28 +218,39 @@ def aws_available(db: sqlite3.Connection) -> bool:
     with db:
         old = changed(db, "aws-credentials", "expired" if expired else "valid")
         if (expired and old != "expired") or (not expired and old == "expired"):
-            now = time.time()
             kind = "failure" if expired else "recovery"
             update = (
-                "The watcher's AWS login expired. Renew the default CLI profile on the watcher Mac. "
+                "The watcher's AWS credential expired. Verify the scheduled workload identity and credential refresh on the watcher Mac. "
                 "Production and staging AWS checks share this credential."
                 if expired
                 else "The watcher authenticated to the Mimir AWS account again. "
                 "The scheduled checks are resuming."
             )
-            db.execute(events.SCHEMA)
-            db.execute(
-                "INSERT INTO events(id,kind,subject,received,completed,report) VALUES (?,?,?,?,?,?)",
-                (
-                    f"{kind}:aws-credentials:{time.time_ns()}",
-                    kind,
-                    "aws-credentials",
-                    now,
-                    now,
-                    json.dumps({"evidence": update, "owner_update": update}),
-                ),
-            )
+            monitoring_group.local_receipt(db, "aws-credentials", kind, update)
     return not expired
+
+
+def record_check(db: sqlite3.Connection, name: str, state: str) -> None:
+    """Keep public service impact independent of missing observer credentials or connectivity."""
+    if name in {"production", "staging", "supervisor"}:
+        observer_failed = state == "observer-failed" or (
+            name == "supervisor" and state == "failed"
+        )
+        monitor_state = "failed" if observer_failed else "ok"
+        prior = changed(db, "monitor:" + name, monitor_state)
+        if prior != monitor_state and (observer_failed or prior == "failed"):
+            monitoring_group.local_receipt(
+                db,
+                name,
+                "failure" if observer_failed else "recovery",
+                f"{name} observation is {monitor_state}",
+            )
+        if observer_failed or name == "supervisor":
+            return
+    old = changed(db, "check:" + name, state)
+    if old != state and (state == "failed" or old == "failed"):
+        kind = "failure" if state == "failed" else "recovery"
+        events.record(db, f"{kind}:{name}:{time.time_ns()}", kind, name)
 
 
 def tick(db: sqlite3.Connection) -> None:
@@ -260,13 +270,19 @@ def tick(db: sqlite3.Connection) -> None:
         try:
             check()
             state = "ok"
+        except (BotoCoreError, ClientError) as exc:
+            state = (
+                "observer-failed"
+                if name in {"production", "staging", "supervisor"}
+                else "failed"
+            )
+            events.logging.error(
+                "%s AWS observation failed: %s", name, type(exc).__name__
+            )
         except Exception as exc:
             state = "failed"
             events.logging.error("%s check failed: %s", name, type(exc).__name__)
         with db:
-            old = changed(db, "check:" + name, state)
-            if state != old and (state == "failed" or old == "failed"):
-                kind = "failure" if state == "failed" else "recovery"
-                events.record(db, f"{kind}:{name}:{int(time.time())}", kind, name)
+            record_check(db, name, state)
     day = datetime.now(UTC).date().isoformat()
     events.record(db, "maintenance:" + day, "maintenance", day)

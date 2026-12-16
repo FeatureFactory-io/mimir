@@ -97,7 +97,9 @@ def test_chat_readback_suppresses_already_reported_update(tmp_path):
         assert events.read_report(db, "issue:4:99")["owner_update"] == ""
 
 
-def test_expired_login_records_one_report_without_investigation(monkeypatch):
+def test_expired_login_records_one_local_transition_without_duplicate_owner_pages(
+    monkeypatch,
+):
     from botocore.exceptions import LoginRefreshRequired
     from scripts.operations import event_checks as checks
 
@@ -114,7 +116,8 @@ def test_expired_login_records_one_report_without_investigation(monkeypatch):
     assert checks.aws_available(db) is True
     assert checks.aws_available(db) is True
     rows = db.execute(
-        "select kind, report, completed from events order by received"
+        "select state, evidence, received from monitoring_local order by id"
     ).fetchall()
     assert [row[0] for row in rows] == ["failure", "recovery"]
     assert all(row[1] and row[2] for row in rows)
+    assert db.execute("select count(*) from events").fetchone() == (0,)

@@ -13,6 +13,7 @@ from urllib.request import urlopen
 
 import boto3
 
+from .monitoring_group import DRILL, DRILL_APP
 from .pos.catalog import accepted
 
 REGION = "us-east-1"
@@ -57,6 +58,8 @@ def parse_notice(body: str, slot: str) -> dict[str, str]:
         f"mimir-staging-{slot}-watcher",
         "mimir-staging-pos-qualification-disk",
         "mimir-staging-pos-qualification-telemetry",
+        DRILL,
+        DRILL_APP,
         *accepted("Staging"),
     } or state not in {
         "OK",
@@ -201,6 +204,10 @@ def main() -> None:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--ack", help="Previously reported local episode key")
     args = parser.parse_args()
+    if not args.ack:
+        from .install_event_watcher import use_workload_identity
+
+        use_workload_identity()
     STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     with sqlite3.connect(STATE_DIR / "watch.sqlite3", timeout=15) as connection:
         ledger = AlarmLedger(connection)
