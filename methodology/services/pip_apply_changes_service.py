@@ -289,13 +289,21 @@ class PipApplyChangesService:
                 m=Max("order")
             )
             next_order = int(agg["m"] or 0) + 1
-            wf = Workflow.objects.create(
+            wf, created = Workflow.objects.get_or_create(
                 playbook=playbook,
                 name=name[:100],
-                description=(change.content or "")[:500],
-                order=next_order,
-                abbreviation="",
+                defaults={
+                    "description": (change.content or "")[:500],
+                    "order": next_order,
+                    "abbreviation": "",
+                },
             )
+            if not created:
+                logger.info("PIP ADD Workflow name conflict pip=%s change=%s", pip_pk, change.pk)
+                raise ValidationError(
+                    f"Workflow '{wf.name}' already exists in this playbook. "
+                    "Choose a different name or edit the existing workflow."
+                )
             logger.info(
                 "PIP apply ADD Workflow pk=%s pip=%s order=%s",
                 wf.pk,
