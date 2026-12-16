@@ -8,6 +8,12 @@ MimirProductionOperations delivers ALARM and OK for edge 5xx rate above 5% in on
 
 Daily inspect backup freshness, failed jobs, new promotion runs, overdue investigations, provider events and notification delivery. Weekly inspect EB disk, retention/rotation and serving capacity. Monthly verify recovery and retention and review comparable costs. Record dates, evidence, impact, owner and follow-up against the production binding. Heimdall owns investigation; Delivery owns ordinary repairs through BPE-09. Standing direct production hotfix authority must match a qualified route and incident. Refer destructive operations or interventions outside the contract to Denis. Production takeover itself does not publish a release.
 
+## Production-only paging verification, 16 December 2026
+
+The production heartbeat recorded v0.0.86 on mimir-idle at 18:09 UTC. After the swap, a fresh workload-identity probe at 18:33 UTC resolved v0.0.88 on mimir-prod, matched the public revision to bundle v-v0.0.88-972b699-r332, and passed database, home and sign-in checks. Request reference `heimdall-prod-57b77b9086ba`. The scheduled collector published 80 production and eight shared database measurements in that run.
+
+The staging topic had only two SQS subscriptions. The production topic retained email and both SQS subscriptions. The deployed production composite contained only production POS telemetry, watcher heartbeat and event-runner alarms. Two synthetic transitions published through the actual staging SNS topic reached the installed worker at 18:33:44 UTC. It completed each once with an empty owner update. SNS IDs were `00d221ec-93ab-598f-a09d-42704863eb91` (ALARM) and `2ed37fb7-eecb-58e7-9bda-1c2b35032af9` (OK).
+
 ## Takeover and delivery receipts — December 15, 2026 UTC
 
 Public production served `v0.0.86` on EB `mimir-idle`, bundle `v-v0.0.86-1bc32ef-r326`. The deployed CloudFront default behavior targets `mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com`; there were no path-specific overrides. [Successful production promotion](https://github.com/FeatureFactory-io/mimir/actions/runs/49606355594) was reconciled to the public revision. The deployment cursor lives alongside the production ledger. Both environment control-plane and public data-plane checks passed. The public host and hosting slot are resolved again every poll.

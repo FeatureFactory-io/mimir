@@ -1,9 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Group monitoring coverage alarms while retaining every source transition.
 Parameters:
-  Slot:
-    Type: String
-    AllowedValues: [mimir-prod, mimir-idle]
   Page:
     Type: String
     AllowedValues: ['true','false']
@@ -49,9 +46,9 @@ Resources:
       AlarmName: mimir-production-monitoring-coverage
       AlarmDescription: 'Heimdall monitoring coverage degraded. Check the raw monitoring receipts, source states and independent application journeys.'
       ActionsEnabled: !If [PageOwner, true, false]
-      AlarmRule: !Sub >-
-        ALARM("mimir-production-pos-telemetry") OR ALARM("mimir-staging-pos-telemetry") OR
-        ALARM("mimir-production-watcher") OR ALARM("mimir-staging-${Slot}-watcher") OR
+      AlarmRule: >-
+        ALARM("mimir-production-pos-telemetry") OR
+        ALARM("mimir-production-watcher") OR
         ALARM("mimir-production-event-runner")
       AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']
       OKActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:mimir-production-operations']

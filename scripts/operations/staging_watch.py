@@ -44,7 +44,7 @@ def staging_target(environments: list[dict], slot: str) -> dict:
     return slots[slot]
 
 
-def parse_notice(body: str, slot: str) -> dict[str, str]:
+def parse_notice(body: str, slot: str | None) -> dict[str, str]:
     """Allow notifications from the bound topic for the configured staging alarm."""
     envelope = json.loads(body)
     if envelope.get("TopicArn") != TOPIC or envelope.get("Type") != "Notification":
@@ -54,8 +54,11 @@ def parse_notice(body: str, slot: str) -> dict[str, str]:
         alarm[k] for k in ("AlarmName", "NewStateValue", "StateChangeTime")
     )
     if name not in {
-        f"mimir-staging-{slot}-http-5xx",
-        f"mimir-staging-{slot}-watcher",
+        *(
+            f"mimir-staging-{target}-{suffix}"
+            for target in (SLOTS if slot is None else (slot,))
+            for suffix in ("http-5xx", "watcher")
+        ),
         "mimir-staging-pos-qualification-disk",
         "mimir-staging-pos-qualification-telemetry",
         DRILL,

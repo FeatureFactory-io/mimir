@@ -30,17 +30,11 @@ def changed(db: sqlite3.Connection, name: str, value: str) -> str | None:
     return row[0] if row else None
 
 
-def alarm_check(db: sqlite3.Connection, production: bool) -> None:
-    """Probe one environment and recover receipts if the immediate delivery was missed."""
-    kind = "production" if production else "staging"
-    state = prod.STATE if production else stage.STATE_DIR
-    with sqlite3.connect(state / "watch.sqlite3", timeout=30) as local:
-        ledger = stage.AlarmLedger(local)
-        report = (
-            prod.poll(ledger)
-            if production
-            else stage.poll(ledger, events.SLOT, events.REVISION)
-        )
+def alarm_check(db: sqlite3.Connection) -> None:
+    """Resolve and probe the serving deployment and recover missed production receipts."""
+    kind = "production"
+    with sqlite3.connect(prod.STATE / "watch.sqlite3", timeout=30) as local:
+        report = prod.poll(stage.AlarmLedger(local))
         for alarm in report["pending"]:
             events.record(db, alarm["key"], kind, alarm["key"])
         if "failure" in report:
@@ -84,10 +78,7 @@ def issues(db: sqlite3.Connection) -> None:
 def deployments(db: sqlite3.Connection) -> None:
     """Replay all completed delivery runs since the last successful reconciliation."""
     now = datetime.now(UTC)
-    for workflow, folder in (
-        ("promote.yml", prod.STATE),
-        ("build-and-deploy.yml", stage.STATE_DIR),
-    ):
+    for workflow, folder in (("promote.yml", prod.STATE),):
         baseline = json.loads((folder / "deployment.json").read_text())
         baseline_id = baseline.get("databaseId") or baseline["run_id"]
         name = "workflow:" + workflow
@@ -221,7 +212,7 @@ def aws_available(db: sqlite3.Connection) -> bool:
             kind = "failure" if expired else "recovery"
             update = (
                 "The watcher's AWS credential expired. Verify the scheduled workload identity and credential refresh on the watcher Mac. "
-                "Production and staging AWS checks share this credential."
+                "Production AWS checks use this credential."
                 if expired
                 else "The watcher authenticated to the Mimir AWS account again. "
                 "The scheduled checks are resuming."
@@ -256,8 +247,7 @@ def record_check(db: sqlite3.Connection, name: str, state: str) -> None:
 def tick(db: sqlite3.Connection) -> None:
     """Independently reconcile sources and emit one signal for a failed or recovered check."""
     checks = {
-        "production": lambda: alarm_check(db, True),
-        "staging": lambda: alarm_check(db, False),
+        "production": lambda: alarm_check(db),
         "github": lambda: issues(db),
         "deployments": lambda: deployments(db),
         "provider": lambda: advisories(db),

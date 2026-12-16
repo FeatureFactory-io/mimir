@@ -20,7 +20,7 @@ from uuid import uuid4
 import boto3
 
 from .. import production_watch as prod
-from ..staging_watch import ACCOUNT, REGION, SLOTS
+from ..staging_watch import ACCOUNT, REGION
 from .provider import native, verified_instance
 
 STATE = Path.home() / ".local/state/mimir-heimdall-events"
@@ -434,27 +434,19 @@ def collect(session, db: sqlite3.Connection, end: int) -> None:
         "DistributionConfig"
     ]
     serving = prod.serving_slot(cdn, envs)
-    if {e["EnvironmentName"] for e in envs} != SLOTS:
-        raise ValueError("Unexpected EB inventory")
+    w = Window(db, end, "Production")
     shared_db = None
-    healthy_roles = threads = 0
-    for target in envs:
-        w = Window(db, end, "Production" if target == serving else "Staging")
-        try:
-            healthy, observed, data = target_samples(session, w, target)
-            threads += observed
-            healthy_roles += int(healthy)
-            if data is not None:
-                shared_db = data
-        except Exception:
-            LOG.exception("POS role measurement failed: %s", w.role)
-            healthy = False
-        w.emit({"TelemetryHealthy": int(healthy)})
-        publish(cw, w)
+    try:
+        healthy, threads, shared_db = target_samples(session, w, serving)
+    except Exception:
+        LOG.exception("POS serving host measurement failed")
+        healthy = False
+    w.emit({"TelemetryHealthy": int(healthy)})
+    publish(cw, w)
     if shared_db:
         shared = Window(db, end, "SharedDatabase")
         values = database_metrics(shared_db, int(time.time()))
-        if healthy_roles == len(envs):
+        if healthy:
             values["GaldrWorkerThreads"] = threads
             if shared_db["depth"] and shared_db["age"] >= WINDOW:
                 values["GaldrPendingWorkerObserved"] = int(threads > 0)

@@ -136,3 +136,46 @@ def test_relay_retry_skips_a_completed_owner_receipt(monkeypatch, tmp_path):
         events.acknowledge_delivery(db, key)
         assert events.handle_next(db)
         assert queued == []
+
+
+@pytest.mark.parametrize(
+    "key,kind,subject",
+    [
+        ("failure:staging:123", "failure", "staging"),
+        ("recovery:staging:124", "recovery", "staging"),
+        ("binding:staging:125", "failure", "staging serving binding changed"),
+        ("mimir-staging-pos-disk/time/ALARM", "staging", "alarm"),
+    ],
+)
+def test_old_slot_event_never_dispatches_or_relays(key, kind, subject, monkeypatch):
+    import json
+
+    for saved in (None, json.dumps({"evidence": "old", "owner_update": "page"})):
+        with sqlite3.connect(":memory:") as db:
+            events.record(db, key, kind, subject)
+            db.execute("UPDATE events SET report=?", (saved,))
+            monkeypatch.setattr(
+                events, "dispatch", lambda *_: pytest.fail("dispatched")
+            )
+            monkeypatch.setattr(events, "relay", lambda *_: pytest.fail("paged"))
+            assert events.handle_next(db, urgent=True)
+            assert events.read_report(db, key)["owner_update"] == ""
+
+
+def test_idle_build_delivery_stays_quiet(monkeypatch):
+    from scripts.operations import github_bugs
+
+    monkeypatch.setattr(
+        github_bugs, "api", lambda _: {"path": ".github/workflows/build-and-deploy.yml"}
+    )
+    report = events.dispatch(("deployment:123", "deployment", "123"))
+    assert report["owner_update"] == ""
+
+
+def test_queued_staging_chat_pointer_reads_quiet():
+    with sqlite3.connect(":memory:") as db:
+        events.record(db, "failure:staging:123", "failure", "staging")
+        db.execute(
+            """UPDATE events SET report='{"evidence":"previous worker","owner_update":"page"}'"""
+        )
+        assert events.read_report(db, "failure:staging:123")["owner_update"] == ""

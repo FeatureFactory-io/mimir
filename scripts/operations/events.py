@@ -21,8 +21,6 @@ STATE = Path.home() / ".local/state/mimir-heimdall-events"
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = "mimir-heimdall-events"
 THREAD = "01a27b18-c9ff-7a91-ae5a-9e0324c9977f"
-SLOT = "mimir-prod"
-REVISION = "v0.0.88"
 REPO_ID = 1067951860
 SCHEMA = """CREATE TABLE IF NOT EXISTS events
  (id TEXT PRIMARY KEY,kind TEXT NOT NULL,subject TEXT NOT NULL,received REAL NOT NULL,
@@ -54,7 +52,7 @@ def decode(body: str) -> tuple[str, str, str | int]:
         if obj["TopicArn"] == prod.TOPIC:
             kind, notice = "production", prod.notice(body)
         else:
-            kind, notice = "staging", stage.parse_notice(body, SLOT)
+            kind, notice = "staging", stage.parse_notice(body, None)
         return notice["key"], kind, notice["key"]
     kind = obj.get("kind")
     if obj.get("repo") != REPO_ID or kind not in {"issue", "deployment"}:
@@ -128,19 +126,15 @@ def grouped_report(kind: str, key: str, result: dict) -> dict:
 def dispatch(event: tuple) -> dict:
     """Launch one qualified Heimdall turn and require a structured disposition."""
     key, kind, subject = event
-    if kind == "staging" and key.partition("/")[0] == monitoring_group.DRILL_APP:
-        from .pos.collect import probe
+    if kind == "deployment":
+        from . import github_bugs as github
 
-        session = boto3.Session(region_name=stage.REGION)
-        envs = session.client("elasticbeanstalk").describe_environments(
-            ApplicationName="mimir"
-        )["Environments"]
-        target = stage.staging_target(envs, SLOT)
-        checks = probe("http://" + target["CNAME"], target["VersionLabel"])
-        with sqlite3.connect(stage.STATE_DIR / "watch.sqlite3") as db:
-            return monitoring_group.fixture_report(
-                db, key, checks, target["VersionLabel"]
-            )
+        run = github.api(f"{github.REPO}/actions/runs/{int(subject)}")
+        if run["path"] == ".github/workflows/build-and-deploy.yml":
+            return {
+                "evidence": f"Build or idle-slot workflow {subject}.",
+                "owner_update": "",
+            }
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "result.json"
         cmd = [
@@ -216,6 +210,13 @@ def relay(key: str) -> None:
     )
 
 
+def staging_event(kind: str, key: str) -> bool:
+    """Identify non-serving alerts, including already queued legacy probe transitions."""
+    return kind == "staging" or key.startswith(
+        ("failure:staging:", "recovery:staging:", "binding:staging:")
+    )
+
+
 def handle_next(db: sqlite3.Connection, urgent: bool = False) -> bool:
     """Process the oldest due event. A failed chat handoff retries without rerunning its investigation."""
     row = db.execute(
@@ -232,11 +233,19 @@ def handle_next(db: sqlite3.Connection, urgent: bool = False) -> bool:
             (time.time() + 60, key),
         )
     try:
-        result = (
-            json.loads(saved)
-            if saved
-            else grouped_report(kind, key, dispatch((key, kind, subject)))
-        )
+        if staging_event(kind, key):
+            result = (
+                json.loads(saved)
+                if saved
+                else {"evidence": f"Retained staging event {key}."}
+            )
+            result["owner_update"] = ""
+        else:
+            result = (
+                json.loads(saved)
+                if saved
+                else grouped_report(kind, key, dispatch((key, kind, subject)))
+            )
         with db:
             db.execute(
                 "UPDATE events SET report=?,completed=COALESCE(completed,?) WHERE id=?",
@@ -285,10 +294,12 @@ def main() -> None:
 
 def read_report(db: sqlite3.Connection, key: str) -> dict:
     """Return the report with an empty owner update if this chat already delivered it."""
-    row = db.execute("SELECT report FROM events WHERE id=?", (key,)).fetchone()
+    row = db.execute("SELECT report,kind FROM events WHERE id=?", (key,)).fetchone()
     if not row or not row[0]:
         raise ValueError("Unknown or unfinished Heimdall event")
     result = json.loads(row[0])
+    if staging_event(row[1], key):
+        result["owner_update"] = ""
     db.execute(
         "CREATE TABLE IF NOT EXISTS owner_receipts(id TEXT PRIMARY KEY,seen REAL)"
     )
