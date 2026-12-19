@@ -1,0 +1,70 @@
+name: Renew Heimdall cloud GitHub identity
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,27,47 * * * *'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: heimdall-cloud-github-identity
+  cancel-in-progress: false
+
+jobs:
+  renew:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c
+        with:
+          role-to-assume: arn:aws:iam::411113550285:role/MimirHeimdallGitHubIssuer
+          aws-region: us-east-1
+      - name: Publish a verified short-lived Mimir installation token
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import urllib.parse
+          import urllib.request
+          from datetime import datetime, timezone
+
+          def request(url, bearer, payload=None):
+              headers = {"Authorization": "Bearer " + bearer, "Accept": "application/json"}
+              body = None if payload is None else json.dumps(payload).encode()
+              if body is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=body, headers=headers)
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  return json.load(response)
+
+          audience = urllib.parse.urlencode({"audience": "https://github.com/login/oauth"})
+          identity = request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&" + audience,
+                             os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+          installation = "194942136"
+          client = "Iv23libq6l7xa8mnyu4E"
+          endpoint = f"https://api.github.com/app/installations/{installation}/access_tokens?client_id={client}"
+          permissions = {"actions": "read", "checks": "read", "contents": "write",
+                         "issues": "write", "pull_requests": "write"}
+          receipt = request(endpoint, identity, {"repository_ids": [1067951860], "permissions": permissions})
+          token = receipt["token"]
+          repos = request("https://api.github.com/installation/repositories", token)
+          if repos["total_count"] != 1 or repos["repositories"][0]["id"] != 1067951860:
+              raise RuntimeError("Installation repository differs from the Operations Contract")
+          expires = datetime.fromisoformat(receipt["expires_at"].replace("Z", "+00:00"))
+          if (expires - datetime.now(timezone.utc)).total_seconds() < 1800:
+              raise RuntimeError("Installation token has insufficient remaining lifetime")
+          grant = {"installation_id": installation, "repository": "FeatureFactory-io/mimir",
+                   "expires_at": receipt["expires_at"], "token": token}
+          subprocess.run(["aws", "secretsmanager", "put-secret-value", "--secret-id",
+                          "/mimir/heimdall/github-installation", "--secret-string", "file:///dev/stdin",
+                          "--query", "VersionId", "--output", "text"], input=json.dumps(grant),
+                         text=True, check=True)
+          print("Published repository 1067951860 installation", installation, "expires", receipt["expires_at"])
+          PY

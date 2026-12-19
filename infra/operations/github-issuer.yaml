@@ -1,0 +1,34 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Renew the repository-scoped Heimdall installation grant from GitHub Actions
+Resources:
+  Grant:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    Properties:
+      Name: /mimir/heimdall/github-installation
+      Description: Expiring installation grant for the Mimir cloud worker
+  Publisher:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MimirHeimdallGitHubIssuer
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/heads/main
+      Policies:
+        - PolicyName: PublishInstallationGrant
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:PutSecretValue
+                Resource: !Ref Grant
+Outputs:
+  GrantArn: {Value: !Ref Grant}
