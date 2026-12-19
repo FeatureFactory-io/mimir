@@ -119,3 +119,15 @@ def test_dispatch_with_actual_alarm_and_running_original_execution_is_admitted()
     for change in ({"status":"FAILED"},{"name":"another"},{"input":"{}"}):
         with unittest.TestCase().assertRaises(ValueError):
             incident.confirm_dispatch(result | change, event, "ALARM")
+
+
+def test_briefing_with_released_worker_includes_private_stage_contract():
+    from pathlib import Path
+    from scripts.operations import cloud_stage_incident as incident
+
+    contract = "docs/operations/private-stage-contract.md"
+    assert contract in incident.BRIEFING_PATHS
+    contents = (Path(__file__).resolve().parents[2] / contract).read_text()
+    for binding in (incident.ENVIRONMENT, incident.INSTANCE, incident.ALARM,
+                    incident.DOCUMENT, incident.DOCUMENT_HASH):
+        assert binding in contents

@@ -1,5 +1,7 @@
 # Mimir operations contract and evidence
 
+[Isolated staging Operations Contract](private-stage-contract.md)
+
 [Current Edda alignment and runtime evidence](edda-alignment.md)
 
 [Production takeover, active responder and receipts](production-handover.md)
