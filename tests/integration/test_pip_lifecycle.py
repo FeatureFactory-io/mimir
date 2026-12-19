@@ -168,3 +168,40 @@ def test_finalize_accepts_changes_major_bumps_version_and_emails_owner(
     assert "released guidance ✓" in act.guidance
     assert mail.outbox, "Decision email must be queued"
     assert mail.outbox[0].to == ["alice@example.test"]
+
+
+@pytest.mark.django_db
+def test_submit_with_duplicate_workflow_rolls_back_and_accepts_corrected_draft(
+    alice, playbook_bundle
+) -> None:
+    """Exercise the submit API against real playbook and proposal rows."""
+    from rest_framework.test import APIClient
+
+    playbook, existing, _ = playbook_bundle
+    proposal = PIPService.create_draft_for_playbook(
+        actor=alice, playbook_id=playbook.pk, title="Extend workflow catalog", summary=""
+    )
+    for name in ("First addition", existing.name):
+        change = PIPService.add_change(
+            actor=alice, pip=proposal, change_type=PipChange.CHANGE_ADD,
+            entity_type=PipChange.ENTITY_WORKFLOW, name=name, content="Workflow guidance",
+        )
+    client = APIClient()
+    client.force_authenticate(alice)
+    url = f"/api/pips/{proposal.pk}/submit/"
+
+    response = client.post(url)
+    assert response.status_code == 400
+    assert existing.name in response.json()["error"]
+    assert "already exists" in response.json()["error"]
+    proposal.refresh_from_db()
+    assert proposal.status == proposal.STATUS_DRAFT and proposal.submitted_at is None
+    assert list(playbook.workflows.values_list("pk", flat=True)) == [existing.pk]
+
+    change.name = "Corrected addition"
+    change.save(update_fields=["name"])
+    response = client.post(url)
+    assert response.status_code == 200
+    proposal.refresh_from_db()
+    assert proposal.status == proposal.STATUS_REVIEWED
+    assert list(playbook.workflows.values_list("pk", flat=True)) == [existing.pk]
