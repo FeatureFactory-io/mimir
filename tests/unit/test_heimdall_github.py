@@ -98,3 +98,22 @@ def test_verified_update_with_restart_reuses_receipt_and_reopen_starts_new_episo
         finally:
             db.close()
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("login", ["petelind", "featurefactory-mimir-heimdall[bot]"])
+def test_validate_responder_with_cloud_mode_requires_installation_actor(login, monkeypatch):
+    monkeypatch.setattr(intake, "api", lambda path, *args: {"data": {"viewer": {"login": login}}}
+                        if path == "graphql" else {"node_id": intake.REPO_ID})
+    if login == "petelind":
+        with pytest.raises(RuntimeError, match="identity"):
+            intake.validate_responder(cloud=True)
+    else:
+        intake.validate_responder(cloud=True)
+
+
+def test_respond_with_cloud_authored_receipt_recovers_after_ledger_loss(issue):
+    with sqlite3.connect(":memory:") as db:
+        comments = [{"html_url": "remote", "user": {"login": "featurefactory-mimir-heimdall[bot]"},
+                     "body": intake.marker(issue, "opened", "ack")}]
+        assert intake.respond(db, issue, "opened", "ack", "Checking", comments,
+                              lambda *_: pytest.fail("Duplicate acknowledgement")) == "remote"
