@@ -29,6 +29,9 @@ Resources:
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt WorkerLog.Arn
               - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????
+              - Effect: Allow
                 Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
                 Resource:
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
@@ -60,6 +63,12 @@ Resources:
               runtime-versions:
                 nodejs: 22
               commands:
+                - |
+                  set -eu
+                  curl --fail --silent --show-error --location https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz -o /tmp/gh.tgz
+                  echo '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e  /tmp/gh.tgz' | sha256sum --check
+                  tar -xzf /tmp/gh.tgz -C /tmp gh_2.108.0_linux_amd64/bin/gh
+                  install -m 0755 /tmp/gh_2.108.0_linux_amd64/bin/gh /usr/local/bin/gh
                 - npm install --global @openai/codex@0.174.0
             build:
               commands:
@@ -68,6 +77,17 @@ Resources:
                   export CODEX_HOME="$(mktemp -d)"
                   trap 'rm -rf "$CODEX_HOME"' EXIT
                   aws sts get-caller-identity --query Arn --output text
+                  grant=$(aws secretsmanager get-secret-value --secret-id /mimir/heimdall/github-installation --query SecretString --output text)
+                  GH_TOKEN=$(printf '%s' "$grant" | jq -er 'select(.repository == "FeatureFactory-io/mimir" and .installation_id == "194942136" and (.expires_at | fromdateiso8601) > (now + 60)) | .token')
+                  unset grant
+                  export GH_TOKEN GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
+                  actor=$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login')
+                  test "$actor" = 'featurefactory-mimir-heimdall[bot]'
+                  test "$(gh api repos/FeatureFactory-io/mimir --jq .id)" = '1067951860'
+                  git -c 'credential.helper=!gh auth git-credential' clone --branch main --single-branch --depth 1 https://github.com/FeatureFactory-io/mimir.git /tmp/mimir
+                  cd /tmp/mimir
+                  test -r .agents/skills/prepare-heimdall-cloud/SKILL.md
+                  printf 'GitHub actor %s, Mimir revision %s\n' "$actor" "$(git rev-parse HEAD)"
                   codex --version
                   codex exec --skip-git-repo-check --ephemeral --sandbox read-only \
                     -c 'model_provider="amazon-bedrock-runtime"' -m us.openai.gpt-6.2-sol \
