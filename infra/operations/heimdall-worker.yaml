@@ -75,6 +75,15 @@ Resources:
                 Action: cloudwatch:DescribeAlarms
                 Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts
               - Effect: Allow
+                Action: ssm:DescribeDocument
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirRecoverQualificationWeb
+              - Effect: Allow
+                Action: iam:SimulatePrincipalPolicy
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/MimirHeimdallQualificationRecovery
+              - Effect: Allow
+                Action: states:DescribeExecution
+                Resource: !Sub arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:MimirHeimdallStageIncident:*
+              - Effect: Allow
                 Action: ssm:SendCommand
                 Resource:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirRecoverQualificationWeb

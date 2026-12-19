@@ -94,3 +94,28 @@ def test_read_decision_with_incomplete_or_mismatched_briefing_refuses():
     for change in ({"context_status": "INCOMPLETE"}, {"briefing_id": "b" * 64}):
         with unittest.TestCase().assertRaises(ValueError):
             incident.read_decision(result | change, expected)
+
+
+def test_authority_with_both_allowed_resources_returns_only_verified_bindings():
+    from scripts.operations import cloud_stage_incident as incident
+
+    resources = incident.RECOVERY_RESOURCES
+    result = {"EvalActionName":"ssm:SendCommand","EvalDecision":"allowed","ResourceSpecificResults":[
+        {"EvalResourceName":r,"EvalResourceDecision":"allowed"} for r in resources]}
+    assert incident.confirm_simulation(result) == sorted(resources)
+    for change in ({"EvalDecision":"implicitDeny"}, {"ResourceSpecificResults":result["ResourceSpecificResults"][:1]},
+                   {"MissingContextValues":["resourceTag"]}):
+        with unittest.TestCase().assertRaises(ValueError):
+            incident.confirm_simulation(result | change)
+
+
+def test_dispatch_with_actual_alarm_and_running_original_execution_is_admitted():
+    from scripts.operations import cloud_stage_incident as incident
+
+    event = "3b42b22f-5180-a830-a2d8-dda8fcde6fbb"
+    path = f"arn:aws:states:us-east-1:411113550285:execution:MimirHeimdallStageIncident:{event}"
+    result = {"name":event,"executionArn":path,"status":"RUNNING","input":'{"event":"'+event+'","state":"ALARM"}'}
+    assert incident.confirm_dispatch(result, event, "ALARM") == path
+    for change in ({"status":"FAILED"},{"name":"another"},{"input":"{}"}):
+        with unittest.TestCase().assertRaises(ValueError):
+            incident.confirm_dispatch(result | change, event, "ALARM")

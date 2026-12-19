@@ -25,6 +25,9 @@ DOCUMENT_HASH = "07faa765e4f99ae590c87eaeb1f1e38804fad8a076d104c0298ca18fcaae817
 SOURCE = {"S3Bucket": "elasticbeanstalk-us-east-1-411113550285",
           "S3Key": "qualification/qual-5669da69-58884eff.zip"}
 
+RECOVERY_RESOURCES = (f"arn:aws:ssm:{REGION}:{ACCOUNT}:document/{DOCUMENT}",
+                      f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/{INSTANCE}")
+EXECUTION_PREFIX = f"arn:aws:states:{REGION}:{ACCOUNT}:execution:MimirHeimdallStageIncident:"
 BRIEFING_PATHS = (".edda/Heimdall.md", ".edda/POS/POS-05-Run_a_test_incident_and_hand_over.md",
                   ".edda/OAN/OAN-02-Respond_to_an_incident.md", "docs/operations/isolated-qualification.md")
 
@@ -185,13 +188,69 @@ def read_decision(result: dict, briefing_id: str) -> str:
     return result["decision"]
 
 
-def _disposition(state: str, label: str, receipt: str, mode: str) -> str:
+def confirm_simulation(result: dict, /) -> list[str]:
+    """Check the action and both resource-level IAM policy decisions.
+
+    :param result: Actual IAM simulation on the effective recovery role.
+    :return: Exact approved IAM resources.
+    :raises ValueError: If a resource is denied, missing or requires further context.
+    """
+    resources = result.get("ResourceSpecificResults", [])
+    allowed = sorted(r["EvalResourceName"] for r in resources
+                     if r.get("EvalResourceDecision") == "allowed" and not r.get("MissingContextValues"))
+    if (result.get("EvalActionName") != "ssm:SendCommand" or result.get("EvalDecision") != "allowed"
+        or result.get("MissingContextValues") or len(resources) != 2 or allowed != sorted(RECOVERY_RESOURCES)):
+        raise ValueError("IAM did not confirm the exact private document and instance")
+    return allowed
+
+
+def confirm_dispatch(execution: dict, event: str, signal: str) -> str:
+    """Bind the transition to its original active state-machine execution.
+
+    :param execution: Provider response for the execution named by the event.
+    :param event: Validated EventBridge event UUID.
+    :param signal: Current alarm state matched to the received transition.
+    :return: Qualified dispatcher ARN.
+    :raises ValueError: If the execution is stale, stopped, unrelated or mismatched.
+    """
+    arn = EXECUTION_PREFIX + event
+    if (execution.get("executionArn") != arn or execution.get("name") != event
+        or execution.get("status") != "RUNNING" or json.loads(execution["input"]) != {"event": event, "state": signal}):
+        raise ValueError("No matching active cloud dispatch for this alarm")
+    return arn
+
+
+def _authority(session: boto3.Session, event: str, mode: str, state: str) -> dict:
+    """Read nonsecret provider evidence for the model immediately before a decision."""
+    actor = session.client("sts").get_caller_identity()["Arn"]
+    role_prefix = f"arn:aws:sts::{ACCOUNT}:assumed-role/MimirHeimdallQualificationRecovery/"
+    if not actor.startswith(role_prefix):
+        raise ValueError("Current recovery principal differs from the approved actor")
+    description = session.client("ssm").describe_document(Name=DOCUMENT, DocumentVersion="1")["Document"]
+    required = {"Status": "Active", "Owner": ACCOUNT, "Hash": DOCUMENT_HASH, "DocumentVersion": "1",
+                "Name": DOCUMENT, "DocumentType": "Command"}
+    if any(description.get(k) != v for k, v in required.items()):
+        raise ValueError("The live private recovery document differs")
+    result, = session.client("iam").simulate_principal_policy(
+        PolicySourceArn=ROLE, ActionNames=["ssm:SendCommand"], ResourceArns=list(RECOVERY_RESOURCES))["EvaluationResults"]
+    evidence = {"actor": actor, "policy_allows": confirm_simulation(result), "document": required,
+                "alarm": ALARM, "state": state, "private_environment": ENVIRONMENT, "event": event}
+    if mode == "staging-health":
+        execution = session.client("stepfunctions").describe_execution(executionArn=EXECUTION_PREFIX + event)
+        evidence["dispatch"] = confirm_dispatch(execution, event, state)
+    return evidence
+
+
+def _disposition(state: str, label: str, receipt: str, mode: str, evidence: dict) -> str:
     briefing, briefing_id = verified_briefing(Path.cwd())
     prompt = (f"Act as Heimdall (75). This is {mode} for isolated Mimir staging. "
               f"The trusted installer verified the released packet. Your complete role, applicable activities "
               f"and project runbook are supplied below. Use these inputs directly. No tools are required. "
               f"Return briefing_id {briefing_id}. Report INCOMPLETE for any missing prerequisite. "
-              f"Serving slot, private target, instance, release bundle and alarm dimensions were verified by the controller. "
+              f"Provider readbacks for this decision: {json.dumps(evidence, sort_keys=True)}. "
+              f"The controller verified the serving origin, release, target and current alarm twice before this turn. "
+              f"It will check again before any action. In staging-health the dispatch ARN identifies the native "
+              f"alarm transition accepted through EventBridge, SQS and the validated state machine. "
               f"Protected GitHub delivery of {label} passed. AWS receipt {receipt} matched that job and both authenticated "
               f"journeys on the same digest, revision and database. The current availability alarm is {state}. "
               f"Report the appropriate disposition for this observation or incident. OBSERVE records a healthy "
@@ -242,7 +301,11 @@ def respond() -> None:
         return
     receipt = _release_receipt(session, label)
     print("Verified original CI journey", receipt, flush=True)
-    decision = _disposition(state, label, receipt, mode)
+    evidence = _authority(session, event, mode, state)
+    if _live_binding(session) != (label, state):
+        raise RuntimeError("Incident binding changed before decision")
+    print("Verified recovery authority", json.dumps(evidence, sort_keys=True), flush=True)
+    decision = _disposition(state, label, receipt, mode, evidence)
     print(json.dumps({"event": event, "version": label, "alarm": state, "decision": decision}), flush=True)
     if state == "OK" and decision == "OBSERVE":
         return
