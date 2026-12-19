@@ -38,7 +38,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/mimir-qualification/qual-ci-*
                   - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/mimir-qualification/qual-5669da69-58884eff
               - Effect: Allow
-                Action: [cloudformation:UpdateStack, cloudformation:DescribeStacks, cloudformation:DescribeStackEvents]
+                Action: cloudformation:DescribeStacks
                 Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/MimirQualificationEnvironment/*
               - Effect: Allow
                 Action: [ec2:DescribeSecurityGroups, ec2:DescribeVpcs, ec2:DescribeSubnets, ec2:DescribeAvailabilityZones, ec2:DescribeAccountAttributes, ec2:DescribeImages, ec2:DescribeInstances, ec2:DescribeLaunchTemplates, ec2:DescribeLaunchTemplateVersions, autoscaling:DescribeAutoScalingGroups, autoscaling:DescribeScalingActivities, elasticloadbalancing:DescribeLoadBalancers]
@@ -57,22 +57,29 @@ Resources:
                 Condition:
                   Bool: {'aws:ViaAWSService': 'true'}
               - Effect: Allow
-                Action: [s3:GetBucketLocation, s3:GetBucketPolicy, s3:CreateBucket]
+                Action: [s3:GetBucketLocation, s3:GetBucketPolicy, s3:GetBucketAcl, s3:GetBucketOwnershipControls, s3:GetBucketVersioning, s3:CreateBucket]
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
                 Condition:
                   Bool: {'aws:ViaAWSService': 'true'}
               - Effect: Allow
-                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Action: [s3:GetObject, s3:GetObjectAcl, s3:PutObject, s3:PutObjectAcl, s3:DeleteObject]
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-nqpq6zmmpb/_runtime/*
                 Condition:
                   Bool: {'aws:ViaAWSService': 'true'}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectAcl]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/mimir-qualification/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-nqpq6zmmpb/_runtime/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-env-resources-${AWS::Region}/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-platform-assets-${AWS::Region}/*
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
                 Condition:
                   Bool: {'aws:ViaAWSService': 'true'}
               - Effect: Allow
-                Action: s3:GetObject
+                Action: [s3:GetObject, s3:GetObjectAcl]
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/qualification/qual-5669da69-58884eff.zip
               - Effect: Allow
                 Action: ssm:SendCommand
