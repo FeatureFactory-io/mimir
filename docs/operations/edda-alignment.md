@@ -27,3 +27,9 @@ Keep production online. Record the separately authorized isolated staging target
 ## Candidate application proof
 
 The candidate-images artifact from delivery run 50504111698 identified web image digest `sha256:4063407a69cbd5e7af91e763e840294832972ebcb8ad6ff1b24ebfd33c01c9d6` and source revision `5669da699547f4ab50fd91c5f6c8fb523c5ff42a`. Private-runner SSM command `7ae5cb16-9442-453c-8ab1-242f733e388c` used the checked-out release revision to snapshot the serving source, restore an isolated stage database, invalidate copied credentials, check the database and role, and run the candidate migrations. The deployed container passed private sign-in and dashboard checks before and after restart. The command removed the container and closed the clone to new connections. This proves the application image on a sanitized copy on the private runner. The protected EB staging deployment still requires its own passing job and journey.
+
+## Cloud worker and playbook revision
+
+AWS CloudFormation stack `MimirHeimdallCloudRuntime` provisions the CodeBuild project, execution role and log group. The first run authenticated as the worker and failed to invoke the model. The corrected role grants invocation on the Bedrock project as well as the selected inference profile and model. Build `f308bafb-fc05-4131-9e12-93549889aae9` ran a fresh Codex CLI session and verified the expected model response. This receipt covers dispatch and inference. GitHub actions, recovery and laptop independence have separate qualification gates.
+
+[PIP 121](https://mimir.featurefactory.io/pips/121/) was accepted and released in Junior Edda 124.0. The POS skill now describes provisioning both managed Codex environments and project-managed Codex CLI workers. Each requires a real model turn under its workload identity before incident dispatch can be qualified.
