@@ -75,10 +75,10 @@ jobs:
           else
             jq -e --arg bucket "$BUCKET" --arg key "$BUNDLE" '.ApplicationVersions[0].SourceBundle=={S3Bucket:$bucket,S3Key:$key}' <<<"$registered" >/dev/null
           fi
-          if ! jq -e --arg label "$label" '.[] | select(.ParameterKey=="VersionLabel" and .ParameterValue==$label)' <<<"$metadata" >/dev/null; then
-            params=$(jq -c --arg label "$label" 'map(if .ParameterKey=="VersionLabel" then {ParameterKey,ParameterValue:$label} else {ParameterKey,UsePreviousValue:true} end)' <<<"$metadata")
-            aws cloudformation update-stack --stack-name "$STACK" --use-previous-template --parameters "$params" --query StackId
-            aws cloudformation wait stack-update-complete --stack-name "$STACK"
+          jq -e '.[] | select(.ParameterKey=="BootstrapVersion" and .ParameterValue=="false")' <<<"$metadata" >/dev/null
+          if ! jq -e --arg label "$label" '.Environments[0].VersionLabel==$label' <<<"$stage" >/dev/null; then
+            aws elasticbeanstalk update-environment --environment-id "$TARGET" --version-label "$label" --query EnvironmentId
+            aws elasticbeanstalk wait environment-updated --environment-ids "$TARGET"
           fi
           actual=$(aws elasticbeanstalk describe-environments --application-name "$APP" --environment-ids "$TARGET" --query 'Environments[0].VersionLabel' --output text)
           test "$actual" = "$label"

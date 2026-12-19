@@ -2,6 +2,11 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: Isolated private Mimir EB qualification environment with no production route
 Parameters:
   VersionLabel: {Type: String}
+  BootstrapVersion:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Select the initial version on creation; hand version ownership to delivery after qualification.
   Revision: {Type: String, AllowedPattern: '[0-9a-f]{40}'}
   StageDatabase: {Type: String, AllowedPattern: 'mimir_stage_[0-9a-f]{20}'}
   PlatformArn: {Type: String}
@@ -11,6 +16,8 @@ Parameters:
   LoadBalancerGroup: {Type: AWS::EC2::SecurityGroup::Id}
   LoadBalancerSubnets: {Type: 'List<AWS::EC2::Subnet::Id>'}
   InstanceProfile: {Type: String}
+Conditions:
+  Bootstrap: !Equals [!Ref BootstrapVersion, 'true']
 Resources:
   Stage:
     Type: AWS::ElasticBeanstalk::Environment
@@ -18,7 +25,7 @@ Resources:
       ApplicationName: mimir-qualification
       EnvironmentName: mimir-stage-qual
       PlatformArn: !Ref PlatformArn
-      VersionLabel: !Ref VersionLabel
+      VersionLabel: !If [Bootstrap, !Ref VersionLabel, !Ref AWS::NoValue]
       OptionSettings:
         - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: EnvironmentType, Value: LoadBalanced}
         - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: LoadBalancerType, Value: application}
