@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "decision": {"type": "string", "enum": ["OBSERVE", "RECOVER", "ESCALATE"]},
+    "reason": {"type": "string", "description": "Brief operational basis or missing prerequisite. Include only nonsecret release or incident facts."}
+  },
+  "required": ["decision", "reason"],
+  "additionalProperties": false
+}
