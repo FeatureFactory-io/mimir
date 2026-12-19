@@ -51,3 +51,19 @@ class TestReceiptId(unittest.TestCase):
         for log in (line.replace("i-06d1513b2028ffa48", "other"), line * 2, ""):
             with self.assertRaises(ValueError):
                 receipt_id(log)
+
+
+def test_job_receipt_with_colored_log_captures_only_the_private_uuid(monkeypatch, capsys):
+    from scripts.operations import cloud_stage_incident as incident
+
+    command = "9a784f14-7081-4127-818b-f4cbd680d62f"
+
+    def fetch(argv, *, text, timeout):
+        assert argv == ["gh", "api", "--allow-escape-sequences",
+                        "repos/FeatureFactory-io/mimir/actions/jobs/155877419155/logs"]
+        assert text and timeout > 0
+        return f"\x1b[32mRunner started\x1b[0m\nPrivate stage SSM receipt {command} for {incident.INSTANCE}\n"
+
+    monkeypatch.setattr(incident.subprocess, "check_output", fetch)
+    assert incident.job_receipt(155877419155) == command
+    assert capsys.readouterr().out == ""

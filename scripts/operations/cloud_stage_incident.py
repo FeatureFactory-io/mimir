@@ -102,6 +102,25 @@ def receipt_id(log: str) -> str:
     return str(UUID(matches[0]))
 
 
+def job_receipt(job_id: int) -> str:
+    """Capture the GitHub job log into a pipe and return its private SSM receipt.
+
+    :param job_id: Numeric ID from the verified staging run.
+    :return: Validated command UUID.
+    :raises ValueError: If the job or its receipt is invalid.
+    :raises subprocess.SubprocessError: If GitHub fails or times out.
+
+    Example: job_receipt(155877419155)
+    """
+    if type(job_id) is not int or job_id <= 0:
+        raise ValueError("Expected a positive GitHub job ID")
+    path = f"repos/FeatureFactory-io/mimir/actions/jobs/{job_id}/logs"
+    # Runner logs contain color codes. Keep the entire log off the terminal.
+    log = subprocess.check_output(["gh", "api", "--allow-escape-sequences", path],
+                                  text=True, timeout=90)
+    return receipt_id(log)
+
+
 def _release_receipt(session: boto3.Session, label: str) -> str:
     """Cross-check provider job evidence against the actual SSM invocation."""
     if not re.fullmatch(r"qual-ci-[1-9][0-9]*", label):
@@ -116,8 +135,7 @@ def _release_receipt(session: boto3.Session, label: str) -> str:
     job, = json.loads(subprocess.check_output(["gh", "api", f"{base}/runs/{run_id}/jobs"]))["jobs"]
     if job["name"] != "deploy" or job["runner_group_id"] != 3 or job["conclusion"] != "success":
         raise ValueError("Wrong delivery job or runner pool")
-    log = subprocess.check_output(["gh", "api", f"{base}/jobs/{job['id']}/logs"], text=True)
-    command = receipt_id(log)
+    command = job_receipt(job["id"])
     result = session.client("ssm").get_command_invocation(CommandId=command, InstanceId=INSTANCE)
     from .stage_web_recovery import EXPECTED_IMAGE, EXPECTED_DATABASE, EXPECTED_REVISION
     lines = result["StandardOutputContent"].splitlines()
