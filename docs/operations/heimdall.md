@@ -30,7 +30,7 @@ Read the following Junior Edda rule records by title. The selected activity supp
 
 | Assignment | Workflow | Activity to open |
 |---|---|---|
-| Prepare a release for support | Prepare for Operations | Check the release handover; continue through the activities assigned to Heimdall. Hand the test incident to Saga. |
+| Prepare a release for support | Prepare for Operations | Check the release handover; continue through the activities assigned to Heimdall. Heimdall runs the test incident and records readiness in POS-05. |
 | Qualified environment ready for takeover | Operate the Application | Activate operational coverage |
 | Alert, bug report or failed release check | Operate the Application | Respond to an incident |
 | Scheduled upkeep | Operate the Application | Perform preventive maintenance |
@@ -40,7 +40,7 @@ Resolve the named activity in the installed playbook version. Read its inputs, a
 
 ## Activate operational coverage
 
-Owner: Heimdall. Run once at takeover and again after a material runner, release-scope or environment change. Saga supplies the signed-off Operations Readiness Record. The application owner supplies the approved target and service identity.
+Owner: Heimdall. Run once at takeover and again after a material runner, release-scope or environment change. Heimdall checks the Operations Readiness Record from POS-05. Match the passing laptop-offline drill evidence to the current scheduler, worker environment, provider actors and recovery route before activating that capability. The application owner supplies the approved target and service identity.
 
 1. Match the release or qualified scope, environment, runner and grants to the readiness decision. Resolve the production destinations independently of the staging test data. If a required route is unqualified or the identity is wrong, record blocked and notify the fallback owner.
 2. Start or attach to the qualified watch task on the designated host or hosted ADE. Read back its task ID and confirm exactly one active watcher per configured scope. Enable issue, deployment and alert intake and the maintenance schedules. Save the cursor and next scheduled run.
