@@ -3,6 +3,7 @@
 import argparse
 import fcntl
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -16,6 +17,7 @@ from typing import Any
 REPO = "repos/FeatureFactory-io/mimir"
 REPO_ID = "R_kgDOP6em9A"
 ACTOR = "petelind"
+CLOUD_ACTOR = "featurefactory-mimir-heimdall[bot]"
 STATE = Path.home() / ".local/state/mimir-staging-operations"
 RETRY_DELAY = 600
 Record = dict[str, Any]
@@ -25,6 +27,20 @@ def api(path: str, *args: str) -> Any:
     """Read provider JSON, failing before state advances on provider errors."""
     raw = subprocess.check_output(["gh", "api", path, *args], timeout=90)
     return json.loads(raw)
+
+
+def validate_responder(*, cloud: bool) -> None:
+    """Verify the repository and provider-reported actor before polling.
+
+    :param cloud: Require the installation actor in the managed cloud worker.
+    :return: None after both identities match.
+    :raises RuntimeError: If the actor or repository differs from the assignment.
+
+    Example: validate_responder(cloud=True)
+    """
+    login = api("graphql", "-f", "query={viewer{login}}")["data"]["viewer"]["login"]
+    if api(REPO)["node_id"] != REPO_ID or login != (CLOUD_ACTOR if cloud else ACTOR):
+        raise RuntimeError("Unexpected GitHub project or responder identity")
 
 
 def pages(path: str) -> list[Record]:
@@ -80,7 +96,7 @@ def respond(
         (
             c["html_url"]
             for c in comments
-            if c["user"]["login"] == ACTOR and c["body"].rstrip().endswith(key)
+            if c["user"]["login"] in {ACTOR, CLOUD_ACTOR} and c["body"].rstrip().endswith(key)
         ),
         None,
     )
@@ -161,8 +177,7 @@ def arguments() -> argparse.Namespace:
 def main() -> None:
     """Reconcile every open issue so late classifications and missed polls are recoverable."""
     args = arguments()
-    if api(REPO)["node_id"] != REPO_ID or api("user")["login"] != ACTOR:
-        raise RuntimeError("Unexpected GitHub project or responder identity")
+    validate_responder(cloud=bool(os.environ.get("CODEBUILD_BUILD_ID")))
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (
         (STATE / "github.lock").open("a") as lock,
