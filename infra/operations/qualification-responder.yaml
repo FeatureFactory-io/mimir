@@ -1,0 +1,113 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Dispatch normal private staging alarm transitions to the pinned cloud Heimdall worker
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+  IntakeEnabled: {Type: String, AllowedValues: ['true', 'false'], Default: 'false'}
+Conditions:
+  Receive: !Equals [!Ref IntakeEnabled, 'true']
+Resources:
+  FlowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: states.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}
+              ArnEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:MimirHeimdallStageIncident
+      Policies:
+        - PolicyName: DispatchAndRecord
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [codebuild:StartBuild, codebuild:StopBuild, codebuild:BatchGetBuilds]
+                Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker
+              - Effect: Allow
+                Action: [events:PutRule, events:DescribeRule, events:PutTargets]
+                Resource: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/StepFunctionsGetEventForCodeBuildStartBuildRule
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:mimir-qualification-dead-letters
+  Incident:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: MimirHeimdallStageIncident
+      RoleArn: !GetAtt FlowRole.Arn
+      Definition:
+        StartAt: Dispatch
+        States:
+          Dispatch:
+            Type: Task
+            Resource: !Sub arn:${AWS::Partition}:states:::codebuild:startBuild.sync
+            Parameters:
+              ProjectName: mimir-heimdall-worker
+              EnvironmentVariablesOverride:
+                - {Name: HEIMDALL_TASK, Value: staging-health, Type: PLAINTEXT}
+                - {Name: HEIMDALL_EVENT_ID, 'Value.$': '$.event', Type: PLAINTEXT}
+                - {Name: HEIMDALL_SIGNAL, 'Value.$': '$.state', Type: PLAINTEXT}
+            Retry: [{ErrorEquals: [States.TaskFailed], IntervalSeconds: 60, MaxAttempts: 1}]
+            Catch: [{ErrorEquals: [States.ALL], ResultPath: '$.failure', Next: RetainFailure}]
+            End: true
+          RetainFailure:
+            Type: Task
+            Resource: !Sub arn:${AWS::Partition}:states:::sqs:sendMessage
+            Parameters:
+              QueueUrl: !Sub https://sqs.${AWS::Region}.${AWS::URLSuffix}/${AWS::AccountId}/mimir-qualification-dead-letters
+              MessageBody:
+                'event.$': '$.event'
+                'execution.$': '$$.Execution.Id'
+                'state.$': '$.state'
+                'error.$': '$.failure.Error'
+            Next: RequireFallback
+          RequireFallback: {Type: Fail, Error: HeimdallStageIncidentRequiresFallback}
+  IntakeLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-qualification-alarm, RetentionInDays: 30}
+  IntakeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: AcceptCloudAlarms
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt IntakeLog.Arn
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:mimir-qualification-incidents
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref Incident
+              - Effect: Allow
+                Action: states:DescribeExecution
+                Resource: !Sub arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:MimirHeimdallStageIncident:*
+  Intake:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-qualification-alarm
+      Runtime: python3.13
+      Handler: qualification_alarm.handler
+      Timeout: 20
+      Role: !GetAtt IntakeRole.Arn
+      Environment:
+        Variables: {STATE_MACHINE: !Ref Incident}
+      Code:
+        S3Bucket: !Sub elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+        S3Key: !Sub qualification/heimdall/${PackageDigest}.zip
+  Subscription:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:mimir-qualification-incidents
+      FunctionName: !Ref Intake
+      BatchSize: 1
+      Enabled: !If [Receive, true, false]
