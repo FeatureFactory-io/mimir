@@ -1,0 +1,39 @@
+name: Verify Mimir private runner pool
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+permissions: {}
+concurrency:
+  group: private-runner-inventory-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  schedule:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the protected provisioning revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run private-runner-inventory.yml --repo FeatureFactory-io/mimir --ref heimdall-provisioning-v1
+  inventory:
+    if: github.event_name == 'workflow_dispatch' && github.ref_protected && github.ref == 'refs/heads/heimdall-provisioning-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c
+        with:
+          role-to-assume: arn:aws:iam::411113550285:role/MimirPrivateRunnerInventory
+          allowed-account-ids: '411113550285'
+          aws-region: us-east-1
+      - name: Verify the actual organization pool and publish a fresh receipt
+        run: python3 -m scripts.operations.private_pool
