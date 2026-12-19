@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Mimir protected qualification delivery identity
+Parameters:
+  DeliveryTag: {Type: String, AllowedPattern: 'mimir-cutover-qual-[0-9]+'}
+Resources:
+  Delivery:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MimirQualificationDelivery
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub 'repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/tags/${DeliveryTag}'
+      Policies:
+        - PolicyName: RedeployQualifiedApplication
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [elasticbeanstalk:DescribeEnvironments, elasticbeanstalk:DescribeApplicationVersions, elasticbeanstalk:DescribeEnvironmentResources, elasticbeanstalk:DescribeEvents, ssm:GetCommandInvocation]
+                Resource: '*'
+              - Effect: Allow
+                Action: elasticbeanstalk:CreateApplicationVersion
+                Resource:
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/mimir-qualification
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/mimir-qualification/qual-ci-*
+              - Effect: Allow
+                Action: elasticbeanstalk:UpdateEnvironment
+                Resource:
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/mimir-qualification/mimir-stage-qual
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/mimir-qualification/qual-ci-*
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/mimir-qualification/qual-5669da69-58884eff
+              - Effect: Allow
+                Action: [cloudformation:UpdateStack, cloudformation:DescribeStacks, cloudformation:DescribeStackEvents]
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/MimirQualificationEnvironment/*
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/qualification/qual-5669da69-58884eff.zip
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirQualificationJourney
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    'ssm:resourceTag/elasticbeanstalk:environment-name': mimir-stage-qual
