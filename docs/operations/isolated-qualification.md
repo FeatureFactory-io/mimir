@@ -1,0 +1,13 @@
+# Private EB staging qualification
+
+During first adoption the serving EB slot can still use the legacy database writer. The ordinary staging controller stops on that binding. Use a separate EB application for hosted qualification while the serving site stays online. Promotion continues to require the normal protected release, writer fence and role checks.
+
+## Target
+
+Deploy the [host stack](../../infra/operations/qualification-host.yaml) in the Mimir VPC. This creates the `mimir-qualification` application, an instance profile and a host security group with no inbound rules. The host reaches PostgreSQL on the database security group and AWS services over HTTPS. Keep the host on the private subnet and verify its actual security groups after launch.
+
+Prepare a distinct stage database using the cutover controller's snapshot and private restore functions. Verify invalidated account passwords, sessions, API tokens and email verification records. Migrate with the exact CI image digest. Put the stage-only DSN, disposable Django signing key and stage tester key in SecureString parameters below `/mimir/qualification/runtime/`. Keep the serving writer and controller credentials outside this application.
+
+Register a release bundle under the qualification application. Substitute the web image by digest in the standard Compose template, include its collector configuration, EB extensions and platform hooks. Identify both the application source revision and bundle revision when they differ. Upload the bundle beneath the EB bucket's `qualification/` prefix.
+
+Deploy the [environment stack](../../infra/operations/qualification-environment.yaml) with the registered version label, image's source revision, migrated stage DB name, approved platform and private network bindings. Verify the app has no public route, the stage settings refer to the exact clone and the serving distribution still resolves its prior origin. Through SSM, inspect each deployed web container's image, effective database, principal and revision. Run the private sign-in/dashboard journey and repeat after a container restart. Preserve the run, receipts and results in the readiness record. A successful private stage qualifies that revision and target. The protected two-slot promotion path has its own acceptance evidence.
