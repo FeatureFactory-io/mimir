@@ -1,0 +1,42 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Isolated private Mimir EB qualification environment with no production route
+Parameters:
+  VersionLabel: {Type: String}
+  Revision: {Type: String, AllowedPattern: '[0-9a-f]{40}'}
+  StageDatabase: {Type: String, AllowedPattern: 'mimir_stage_[0-9a-f]{20}'}
+  PlatformArn: {Type: String}
+  Vpc: {Type: AWS::EC2::VPC::Id}
+  PrivateSubnet: {Type: AWS::EC2::Subnet::Id}
+  HostSecurityGroup: {Type: AWS::EC2::SecurityGroup::Id}
+  InstanceProfile: {Type: String}
+Resources:
+  Stage:
+    Type: AWS::ElasticBeanstalk::Environment
+    Properties:
+      ApplicationName: mimir-qualification
+      EnvironmentName: mimir-stage-qual
+      PlatformArn: !Ref PlatformArn
+      VersionLabel: !Ref VersionLabel
+      OptionSettings:
+        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: EnvironmentType, Value: SingleInstance}
+        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: ServiceRole, Value: aws-elasticbeanstalk-service-role}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: IamInstanceProfile, Value: !Ref InstanceProfile}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: SecurityGroups, Value: !Ref HostSecurityGroup}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: DisableDefaultEC2SecurityGroup, Value: 'true'}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: DisableIMDSv1, Value: 'true'}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: RootVolumeType, Value: gp3}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: RootVolumeSize, Value: '20'}
+        - {Namespace: 'aws:ec2:instances', OptionName: InstanceTypes, Value: t3.small}
+        - {Namespace: 'aws:ec2:vpc', OptionName: VPCId, Value: !Ref Vpc}
+        - {Namespace: 'aws:ec2:vpc', OptionName: Subnets, Value: !Ref PrivateSubnet}
+        - {Namespace: 'aws:ec2:vpc', OptionName: AssociatePublicIpAddress, Value: 'false'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environmentsecrets', OptionName: DATABASE_URL, Value: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mimir/qualification/runtime/DATABASE_URL'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environmentsecrets', OptionName: DJANGO_SECRET_KEY, Value: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mimir/qualification/runtime/DJANGO_SECRET_KEY'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environmentsecrets', OptionName: MIMIR_STAGE_KEY, Value: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mimir/qualification/runtime/MIMIR_STAGE_KEY'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_RELEASE_MODE, Value: staging}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_EXPECT_DB, Value: !Ref StageDatabase}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_EXPECT_ROLE, Value: mimir_stage}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_DEPLOYMENT_ENV, Value: mimir-stage-qual}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_GIT_REVISION, Value: !Ref Revision}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DJANGO_ALLOWED_HOSTS, Value: 'localhost,127.0.0.1,.elasticbeanstalk.com'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: BUG_REPORT_DRY_RUN, Value: 'true'}
