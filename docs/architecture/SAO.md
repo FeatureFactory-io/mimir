@@ -2327,6 +2327,12 @@ Before a platform-touching deploy: `infra/scripts/diff_eb_live_vs_cdk.py` should
 
 **Disaster recovery (new region/account):** prepare and review the platform configuration, restore the named recovery point, configure release-owned secrets and bootstrap the isolated slots and edge gate. Re-export or edit the platform snapshot if VPC/subnet IDs change. Qualify the new routing identity, restore, freeze budget and recovery on the replacement target before stage and promotion. See the [cutover runbook](../operations/fresh-copy-cutover.md).
 
+### Heimdall operations runtime
+
+Mimir uses Codex for Heimdall. The target deployment keeps event intake, checkpoints, worker dispatch, incident response, scheduled maintenance and owner notification available when the operator workstation is offline. The cloud worker runs as an AWS workload identity. Its model requests use Amazon Bedrock, and each additional provider capability requires a grant and a staging qualification receipt. Resource definitions for the CodeBuild worker and its IAM role are in [the operations stack](../../infra/operations/heimdall-worker.yaml).
+
+Heimdall owns the POS-05 staging incident and records the scheduler, worker, provider identities, credential renewal, staging revision and recovered user journey. OAN activation requires that evidence to match the running environment. The [operations alignment record](../operations/edda-alignment.md) tracks the current deployment and qualification status, including first adoption of the fresh-copy release design.
+
 ### Idle power scripts
 
 For the fresh-copy release implementation, use the controller and its dedicated control database. It resolves both physical EB slots against the CloudFront default origin, acquires the advisory lock, verifies the expected idle ID and rejects a shared or legacy idle binding before waking it. The rollout and first-adoption gates are documented in the [fresh-copy cutover runbook](../operations/fresh-copy-cutover.md).

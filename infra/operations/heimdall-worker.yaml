@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Mimir Heimdall cloud worker and its workload identity
+Resources:
+  WorkerLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /mimir/operations/heimdall-worker
+      RetentionInDays: 30
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: codebuild.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker
+      Policies:
+        - PolicyName: WorkerQualification
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt WorkerLog.Arn
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
+  Worker:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: mimir-heimdall-worker
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 15
+      ServiceRole: !GetAtt WorkerRole.Arn
+      Artifacts: {Type: NO_ARTIFACTS}
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/standard:7.0
+        PrivilegedMode: false
+      LogsConfig:
+        CloudWatchLogs:
+          Status: ENABLED
+          GroupName: !Ref WorkerLog
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 22
+              commands:
+                - npm install --global @openai/codex@0.174.0
+            build:
+              commands:
+                - |
+                  set -eu
+                  export CODEX_HOME="$(mktemp -d)"
+                  trap 'rm -rf "$CODEX_HOME"' EXIT
+                  aws sts get-caller-identity --query Arn --output text
+                  codex --version
+                  codex exec --skip-git-repo-check --ephemeral --sandbox read-only \
+                    -c 'model_provider="amazon-bedrock-runtime"' -m us.openai.gpt-6.2-sol \
+                    -o /tmp/heimdall-result 'Reply with exactly HEIMDALL_READY. Do not use tools.'
+                  grep -Fx HEIMDALL_READY /tmp/heimdall-result

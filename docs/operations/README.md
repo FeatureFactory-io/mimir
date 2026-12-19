@@ -1,5 +1,7 @@
 # Mimir operations contract and evidence
 
+[Current Edda alignment and runtime evidence](edda-alignment.md)
+
 [Production takeover, active responder and receipts](production-handover.md)
 
 See the [staging operations handover](staging-handover.md) for the staging binding, activation status, measured recovery evidence and delivery-owned work.
@@ -50,7 +52,7 @@ The authenticated Feedback form and MCP report tool share the GitHub writer. The
 | Hosted telemetry and recovery | The staging handover records the deployed revision, request log and X-Ray readbacks, alert delivery and recovery exercise. |
 | Tracker replay safety | The writer has no durable submission key. A successful remote create followed by a lost response can duplicate an issue on retry. Delivery owns persistence and reconciliation. Verify a single staging issue after timeout and replay. |
 | Tracker classification and attribution | A 422 from GitHub retries without labels. A label-filtered watcher can miss the resulting issue. The MCP report supports a contact-email override. Verify the tracker binding and distinguish the authenticated submitting principal from the supplied contact. |
-| Operations takeover | The owner supplies release window, fallback contact, Sev 1 criteria, recovery target and any standing authority. See the staging handover for Saga’s decision on the exercised routes. Activation, direct production hotfix authority and production promotion require their recorded decisions. |
+| Operations takeover | The owner supplies release window, fallback contact, Sev 1 criteria, recovery target and any standing authority. The staging handover retains the historical exercise receipts. Heimdall owns the current POS-05 qualification and OAN activation decision under PIP 120. Activation, direct production hotfix authority and production promotion require their recorded decisions. |
 
 ## Edda proposals
 
