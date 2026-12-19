@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Run gh or git with a fresh, repository-scoped installation token."""
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+import boto3
+
+
+def main() -> int:
+    """Check the broker receipt and pass its token only to the requested process."""
+    if len(sys.argv) < 2 or sys.argv[1] not in ("git", "gh"):
+        raise SystemExit("Use with-github-app gh ... or with-github-app git ...")
+    repository = os.environ["HEIMDALL_GH_REPOSITORY"]
+    installation = os.environ["HEIMDALL_GH_INSTALLATION_ID"]
+    client = boto3.client("lambda")
+    response = client.invoke(FunctionName=os.environ["HEIMDALL_GH_BROKER_ARN"],
+                             Payload=json.dumps({"repository": repository}).encode())
+    if response.get("FunctionError") or response["StatusCode"] != 200:
+        raise SystemExit("GitHub App broker failed; consult the provisioning owner")
+    receipt = json.loads(response["Payload"].read())
+    expires = datetime.fromisoformat(receipt["expires_at"].replace("Z", "+00:00"))
+    if (receipt["repository"] != repository or str(receipt["installation_id"]) != installation
+            or expires <= datetime.now(timezone.utc) or not receipt.get("token")):
+        raise SystemExit("GitHub App grant does not match the task binding")
+    env = {**os.environ, "GH_HOST": "github.com", "GH_TOKEN": receipt["token"],
+           "GH_PROMPT_DISABLED": "1", "GIT_TERMINAL_PROMPT": "0"}
+    return subprocess.run(sys.argv[1:], env=env).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
