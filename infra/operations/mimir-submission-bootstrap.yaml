@@ -1,0 +1,20 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Temporary application-host read grant during non-staff submitter provisioning
+Parameters:
+  SecretArn: {Type: String}
+  HostRole: {Type: String}
+  Instance: {Type: 'AWS::EC2::Instance::Id'}
+Resources:
+  Bootstrap:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: MimirBindHeimdallSubmitterOnce
+      Roles: [!Ref HostRole]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Ref SecretArn
+            Condition:
+              ArnEquals: {'ec2:SourceInstanceARN': !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Instance}'}
