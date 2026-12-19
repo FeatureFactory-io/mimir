@@ -8,6 +8,8 @@ Parameters:
   Vpc: {Type: AWS::EC2::VPC::Id}
   PrivateSubnet: {Type: AWS::EC2::Subnet::Id}
   HostSecurityGroup: {Type: AWS::EC2::SecurityGroup::Id}
+  LoadBalancerGroup: {Type: AWS::EC2::SecurityGroup::Id}
+  LoadBalancerSubnets: {Type: 'List<AWS::EC2::Subnet::Id>'}
   InstanceProfile: {Type: String}
 Resources:
   Stage:
@@ -18,7 +20,15 @@ Resources:
       PlatformArn: !Ref PlatformArn
       VersionLabel: !Ref VersionLabel
       OptionSettings:
-        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: EnvironmentType, Value: SingleInstance}
+        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: EnvironmentType, Value: LoadBalanced}
+        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: LoadBalancerType, Value: application}
+        - {Namespace: 'aws:autoscaling:asg', OptionName: MinSize, Value: '1'}
+        - {Namespace: 'aws:autoscaling:asg', OptionName: MaxSize, Value: '1'}
+        - {Namespace: 'aws:ec2:vpc', OptionName: ELBScheme, Value: internal}
+        - {Namespace: 'aws:ec2:vpc', OptionName: ELBSubnets, Value: !Join [',', !Ref LoadBalancerSubnets]}
+        - {Namespace: 'aws:elbv2:loadbalancer', OptionName: SecurityGroups, Value: !Ref LoadBalancerGroup}
+        - {Namespace: 'aws:elbv2:loadbalancer', OptionName: ManagedSecurityGroup, Value: !Ref LoadBalancerGroup}
+        - {Namespace: 'aws:elasticbeanstalk:environment:process:default', OptionName: HealthCheckPath, Value: /health/}
         - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: ServiceRole, Value: aws-elasticbeanstalk-service-role}
         - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: IamInstanceProfile, Value: !Ref InstanceProfile}
         - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: SecurityGroups, Value: !Ref HostSecurityGroup}

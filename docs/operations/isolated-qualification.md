@@ -4,7 +4,7 @@ During first adoption the serving EB slot can still use the legacy database writ
 
 ## Target
 
-Deploy the [host stack](../../infra/operations/qualification-host.yaml) in the Mimir VPC. This creates the `mimir-qualification` application, an instance profile and a host security group with no inbound rules. The host reaches PostgreSQL on the database security group and AWS services over HTTPS. Keep the host on the private subnet and verify its actual security groups after launch.
+Deploy the [host stack](../../infra/operations/qualification-host.yaml) in the Mimir VPC. This creates the `mimir-qualification` application, an instance profile and an internal load balancer security group with no inbound clients and a host security group that accepts HTTP only from that balancer. The host reaches PostgreSQL on the database security group and AWS services over HTTPS. Keep the host on the private subnet and verify its actual security groups after launch.
 
 Prepare a distinct stage database using the cutover controller's snapshot and private restore functions. Verify invalidated account passwords, sessions, API tokens and email verification records. Migrate with the exact CI image digest. Put the stage-only DSN, disposable Django signing key and stage tester key in SecureString parameters below `/mimir/qualification/runtime/`. Keep the serving writer and controller credentials outside this application.
 

@@ -13,7 +13,7 @@ Resources:
   PrivateHostGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: No inbound connections to the qualification host
+      GroupDescription: Only private load balancer health checks may reach the qualification host
       VpcId: !Ref Vpc
       SecurityGroupEgress:
         - IpProtocol: tcp
@@ -24,6 +24,24 @@ Resources:
           FromPort: 5432
           ToPort: 5432
           DestinationSecurityGroupId: !Ref DatabaseSecurityGroup
+  InternalBalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Internal qualification load balancer with no inbound clients
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          DestinationSecurityGroupId: !GetAtt PrivateHostGroup.GroupId
+  HostHealthCheck:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !GetAtt PrivateHostGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      SourceSecurityGroupId: !GetAtt InternalBalancerGroup.GroupId
   DatabaseConnection:
     Type: AWS::EC2::SecurityGroupIngress
     Properties:
@@ -76,5 +94,7 @@ Resources:
 Outputs:
   SecurityGroup:
     Value: !GetAtt PrivateHostGroup.GroupId
+  LoadBalancerGroup:
+    Value: !GetAtt InternalBalancerGroup.GroupId
   InstanceProfile:
     Value: !Ref HostProfile
