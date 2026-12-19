@@ -49,4 +49,5 @@ Resources:
         - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_DEPLOYMENT_ENV, Value: mimir-stage-qual}
         - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MIMIR_GIT_REVISION, Value: !Ref Revision}
         - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DJANGO_ALLOWED_HOSTS, Value: 'localhost,127.0.0.1,.elasticbeanstalk.com'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: CSRF_TRUSTED_ORIGINS, Value: 'http://localhost:8000'}
         - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: BUG_REPORT_DRY_RUN, Value: 'true'}
