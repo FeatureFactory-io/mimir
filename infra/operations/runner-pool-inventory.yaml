@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Publish private runner inventory from the protected Mimir provisioning branch
+Resources:
+  Publisher:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MimirPrivateRunnerInventory
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/heads/heimdall-provisioning-v1
+      Policies:
+        - PolicyName: RecordValidatedPool
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/runner-groups/3/current.json

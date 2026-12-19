@@ -1,0 +1,7 @@
+# Private delivery pool inventory
+
+GitHub ruleset 29995287 restricts updates, deletions and force pushes on the exact branch `heimdall-provisioning-v1`. Create that branch at the reviewed provisioning workflow and code revision. Before assigning its provider trust, read back its SHA, rules, bypass configuration and job permissions. A different revision requires a new protected name and repeat qualification.
+
+The Mimir Runner Provisioner GitHub App is installation 194952686, selected repository 1067951860. Inventory requests only organization runner read access. Use a federation policy for the protected branch, the top-level inventory workflow and the workflow_dispatch event. The scheduled main workflow only dispatches that branch. AWS role MimirPrivateRunnerInventory accepts the protected branch identity and can put only the pool inventory object. The cloud incident worker does not receive an organization token.
+
+Each successful run checks group 3, its selected repository, the exact three protected workflow references and membership. The object at `provider/runner-groups/3/current.json` records the original run, provider observation time and online, offline or absent worker. Preserve the S3 object version in incident evidence. An expired or missing observation, a restriction mismatch or unknown worker requires reconciliation before a recovery action. Read-only inventory alone grants no enrollment authority and does not qualify private delivery recovery.
