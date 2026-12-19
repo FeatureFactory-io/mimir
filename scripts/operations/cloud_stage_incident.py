@@ -29,7 +29,8 @@ RECOVERY_RESOURCES = (f"arn:aws:ssm:{REGION}:{ACCOUNT}:document/{DOCUMENT}",
                       f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/{INSTANCE}")
 EXECUTION_PREFIX = f"arn:aws:states:{REGION}:{ACCOUNT}:execution:MimirHeimdallStageIncident:"
 BRIEFING_PATHS = (".edda/agents/Heimdall.md", ".edda/Prepare_for_Operations/Prepare_for_Operations-05-Run_a_test_incident_and_hand_over.md",
-                  ".edda/Operate_the_Application/Operate_the_Application-02-Respond_to_an_incident.md", "docs/operations/isolated-qualification.md")
+                  ".edda/Operate_the_Application/Operate_the_Application-02-Respond_to_an_incident.md", "docs/operations/isolated-qualification.md",
+                  "docs/operations/private-stage-contract.md")
 
 
 def admit_target(stage: dict, distribution: dict, slots: list[dict], instances: list[dict]) -> str:
