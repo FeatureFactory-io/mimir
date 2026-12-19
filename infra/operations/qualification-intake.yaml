@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Durable CloudWatch health transitions for Mimir's isolated staging environment
+Parameters:
+  Balancer:
+    Type: String
+    AllowedPattern: 'app/[A-Za-z0-9-]+/[0-9a-f]{16}'
+  TargetGroup:
+    Type: String
+    AllowedPattern: 'targetgroup/[A-Za-z0-9-]+/[0-9a-f]{16}'
+Resources:
+  Unavailable:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: ForwardHealth
+    Properties:
+      AlarmName: mimir-qualification-healthy-hosts
+      AlarmDescription: No healthy private staging host in two consecutive one-minute windows
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+        - {Name: LoadBalancer, Value: !Ref Balancer}
+        - {Name: TargetGroup, Value: !Ref TargetGroup}
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-qualification-dead-letters
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  Inbox:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mimir-qualification-incidents
+      MessageRetentionPeriod: 1209600
+      VisibilityTimeout: 300
+      SqsManagedSseEnabled: true
+      RedrivePolicy: {deadLetterTargetArn: !GetAtt DeadLetters.Arn, maxReceiveCount: 5}
+  PermitEvents:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Inbox, !Ref DeadLetters]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: events.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: [!GetAtt Inbox.Arn, !GetAtt DeadLetters.Arn]
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/mimir-qualification-health
+  ForwardHealth:
+    Type: AWS::Events::Rule
+    DependsOn: PermitEvents
+    Properties:
+      Name: mimir-qualification-health
+      EventPattern:
+        source: [aws.cloudwatch]
+        detail-type: [CloudWatch Alarm State Change]
+        account: [!Ref AWS::AccountId]
+        region: [!Ref AWS::Region]
+        detail:
+          alarmName: [mimir-qualification-healthy-hosts]
+          state: {value: [ALARM, OK, INSUFFICIENT_DATA]}
+      Targets:
+        - Id: StagingIncidents
+          Arn: !GetAtt Inbox.Arn
+          DeadLetterConfig: {Arn: !GetAtt DeadLetters.Arn}
