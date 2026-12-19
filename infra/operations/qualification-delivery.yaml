@@ -41,6 +41,38 @@ Resources:
                 Action: [cloudformation:UpdateStack, cloudformation:DescribeStacks, cloudformation:DescribeStackEvents]
                 Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/MimirQualificationEnvironment/*
               - Effect: Allow
+                Action: [ec2:DescribeSecurityGroups, ec2:DescribeVpcs, ec2:DescribeSubnets, ec2:DescribeAvailabilityZones, ec2:DescribeAccountAttributes, ec2:DescribeImages, ec2:DescribeInstances, ec2:DescribeLaunchTemplates, ec2:DescribeLaunchTemplateVersions, autoscaling:DescribeAutoScalingGroups, autoscaling:DescribeScalingActivities, elasticloadbalancing:DescribeLoadBalancers]
+                Resource: '*'
+              - Effect: Allow
+                Action: elasticbeanstalk:ListTagsForResource
+                Resource: !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/mimir-qualification/mimir-stage-qual
+              - Effect: Allow
+                Action: [cloudformation:DescribeStackResource, cloudformation:DescribeStackResources, cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:GetTemplate, cloudformation:ListStackResources, cloudformation:UpdateStack]
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-nqpq6zmmpb-stack/*
+                Condition:
+                  Bool: {'aws:ViaAWSService': 'true'}
+              - Effect: Allow
+                Action: [autoscaling:SuspendProcesses, autoscaling:ResumeProcesses]
+                Resource: !Sub arn:${AWS::Partition}:autoscaling:${AWS::Region}:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/awseb-e-nqpq6zmmpb-stack-AWSEBAutoScalingGroup-*
+                Condition:
+                  Bool: {'aws:ViaAWSService': 'true'}
+              - Effect: Allow
+                Action: [s3:GetBucketLocation, s3:GetBucketPolicy, s3:CreateBucket]
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+                Condition:
+                  Bool: {'aws:ViaAWSService': 'true'}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/e-nqpq6zmmpb/_runtime/*
+                Condition:
+                  Bool: {'aws:ViaAWSService': 'true'}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+                Condition:
+                  StringLike: {'s3:prefix': 'resources/environments/e-nqpq6zmmpb/_runtime/*'}
+                  Bool: {'aws:ViaAWSService': 'true'}
+              - Effect: Allow
                 Action: s3:GetObject
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/qualification/qual-5669da69-58884eff.zip
               - Effect: Allow
