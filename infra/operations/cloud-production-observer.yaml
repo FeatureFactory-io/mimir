@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Independently observe the serving Mimir production release from AWS
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-cloud-production-observer, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: ObserveProduction
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: cloudfront:GetDistribution
+                Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/E327XORZJUU2N2
+              - {Effect: Allow, Action: elasticbeanstalk:DescribeEnvironments, Resource: '*'}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/observations/production/*
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: '*'
+                Condition: {StringEquals: {'cloudwatch:namespace': Mimir/CloudOperations}}
+  Observer:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-cloud-production-observer
+      Runtime: python3.14
+      Handler: scripts.operations.cloud_production_observer.handler
+      Timeout: 90
+      MemorySize: 256
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/production-observer/${PackageDigest}.zip
+  Schedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: mimir-cloud-production-observer
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets:
+        - Id: PublicProduction
+          Arn: !GetAtt Observer.Arn
+          RetryPolicy: {MaximumEventAgeInSeconds: 300, MaximumRetryAttempts: 2}
+  Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Observer
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Schedule.Arn
+  Heartbeat:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: mimir-cloud-production-observer-heartbeat
+      AlarmDescription: Cloud production observer missed two consecutive five-minute reporting intervals
+      Namespace: Mimir/CloudOperations
+      MetricName: ProductionObserverHeartbeat
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      TreatMissingData: breaching
