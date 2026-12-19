@@ -1,0 +1,36 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Exercise Mimir's private EB staging journey on its actual worker
+Resources:
+  Journey:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: MimirQualificationJourney
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        description: Verify the private Mimir EB application and its journey across a web-container restart
+        mainSteps:
+          - action: aws:runShellScript
+            name: verifyStage
+            inputs:
+              timeoutSeconds: '300'
+              runCommand:
+                - |
+                  set -eu
+                  set -- $(docker ps -q --filter label=com.docker.compose.service=web)
+                  test "$#" -eq 1
+                  web="$1"
+                  docker exec "$web" python -c 'import os; assert os.environ["MIMIR_DEPLOYMENT_ENV"]=="mimir-stage-qual" and os.environ["MIMIR_RELEASE_MODE"]=="staging" and os.environ["MIMIR_EXPECT_ROLE"]=="mimir_stage"'
+                  docker exec "$web" python -m scripts.cutover.stage_smoke
+                  docker inspect "$web" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["Config"]["Image"])'
+                  docker exec "$web" python -c 'import os; print(os.environ["MIMIR_GIT_REVISION"], os.environ["MIMIR_EXPECT_DB"])'
+                  started_at() { docker inspect "$web" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["State"]["StartedAt"])'; }
+                  before=$(started_at)
+                  docker restart "$web" >/dev/null
+                  test "$before" != "$(started_at)"
+                  for attempt in $(seq 1 60); do
+                    if docker exec "$web" python -c 'import urllib.request; urllib.request.urlopen("http://localhost:8000/health/",timeout=2).read()' >/dev/null 2>&1; then break; fi
+                    sleep 2
+                  done
+                  docker exec "$web" python -m scripts.cutover.stage_smoke
