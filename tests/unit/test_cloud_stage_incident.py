@@ -37,3 +37,17 @@ class TestAdmitTarget(unittest.TestCase):
     def test_admit_target_with_replaced_instance_refuses(self) -> None:
         with self.assertRaises(ValueError):
             admit_target(self.stage, self.origin, self.serving, [{"Id": "different"}])
+
+
+class TestReceiptId(unittest.TestCase):
+    def test_receipt_id_with_matching_runner_output_returns_id(self) -> None:
+        from scripts.operations.cloud_stage_incident import receipt_id
+        command = "9a784f14-7081-4127-818b-f4cbd680d62f"
+        self.assertEqual(receipt_id(f"timestamp Private stage SSM receipt {command} for i-06d1513b2028ffa48\r\n"), command)
+
+    def test_receipt_id_with_different_target_or_duplicate_refuses(self) -> None:
+        from scripts.operations.cloud_stage_incident import receipt_id
+        line = "Private stage SSM receipt 9a784f14-7081-4127-818b-f4cbd680d62f for i-06d1513b2028ffa48\n"
+        for log in (line.replace("i-06d1513b2028ffa48", "other"), line * 2, ""):
+            with self.assertRaises(ValueError):
+                receipt_id(log)

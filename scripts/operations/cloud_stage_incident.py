@@ -88,18 +88,65 @@ def _live_binding(session: boto3.Session) -> tuple[str, str]:
     return stage["VersionLabel"], alarm["StateValue"]
 
 
-def _disposition(state: str, label: str) -> str:
-    prompt = (f"Act as Heimdall for private Mimir staging. Read your roster entry in AGENTS.md and "
-              f"the recovery binding in docs/operations/isolated-qualification.md. The control plane "
-              f"verified the serving route, stage instance and release {label}. The stage health alarm "
-              f"is {state}. Choose RECOVER if the bound service requires the fixed recovery document, "
-              "OBSERVE if healthy, or ESCALATE for insufficient evidence. Output only your choice.")
+def receipt_id(log: str) -> str:
+    """Read the unique SSM invocation printed by the protected staging job.
+
+    :param log: GitHub-served job output, including the private command receipt.
+    :return: Validated UUID for the bound instance.
+    :raises ValueError: If the receipt is missing, repeated or malformed.
+    """
+    matches = re.findall(r"Private stage SSM receipt ([a-f0-9-]{36}) for " + INSTANCE + r"$",
+                         log.replace("\r", ""), flags=re.MULTILINE)
+    if len(matches) != 1:
+        raise ValueError("Expected one protected staging journey receipt")
+    return str(UUID(matches[0]))
+
+
+def _release_receipt(session: boto3.Session, label: str) -> str:
+    """Cross-check provider job evidence against the actual SSM invocation."""
+    if not re.fullmatch(r"qual-ci-[1-9][0-9]*", label):
+        raise ValueError("Private staging has no protected CI receipt")
+    run_id = label.removeprefix("qual-ci-")
+    base = "repos/FeatureFactory-io/mimir/actions"
+    run = json.loads(subprocess.check_output(["gh", "api", f"{base}/runs/{run_id}"]))
+    if (run["repository"]["id"] != 1067951860 or run["path"] != ".github/workflows/qualify-staging.yml"
+        or run["head_branch"] != "mimir-cutover-qual-2" or run["conclusion"] != "success"
+        or run["head_sha"] != "e599536c2dfc03b4c3b01fe1b2c39d51fccb821a"):
+        raise ValueError("Release has no successful run at the approved protected workflow revision")
+    job, = json.loads(subprocess.check_output(["gh", "api", f"{base}/runs/{run_id}/jobs"]))["jobs"]
+    if job["name"] != "deploy" or job["runner_group_id"] != 3 or job["conclusion"] != "success":
+        raise ValueError("Wrong delivery job or runner pool")
+    log = subprocess.check_output(["gh", "api", f"{base}/jobs/{job['id']}/logs"], text=True)
+    command = receipt_id(log)
+    result = session.client("ssm").get_command_invocation(CommandId=command, InstanceId=INSTANCE)
+    from .stage_web_recovery import EXPECTED_IMAGE, EXPECTED_DATABASE, EXPECTED_REVISION
+    lines = result["StandardOutputContent"].splitlines()
+    if (result["DocumentName"] != "MimirQualificationJourney" or result["Status"] != "Success"
+        or result["Comment"] != f"Mimir CI {run_id}" or lines.count("private staged sign-in and dashboard passed") != 2
+        or EXPECTED_IMAGE not in lines or f"{EXPECTED_REVISION} {EXPECTED_DATABASE}" not in lines):
+        raise ValueError("Private rollout and authenticated journey evidence differs")
+    return command
+
+
+def _disposition(state: str, label: str, receipt: str, mode: str) -> str:
+    prompt = (f"Act as Heimdall (75) for the authorized private-stage qualification exercise. "
+              f"Mode {mode}. Read AGENTS.md, docs/operations/isolated-qualification.md and "
+              f"the installed released packet .edda/Heimdall.md and .edda/POS/POS-05-Run_a_test_incident_and_hand_over.md. "
+              f"Serving slot, private target, instance, release bundle and alarm dimensions were verified by the controller. "
+              f"Protected GitHub delivery of {label} passed. AWS receipt {receipt} matched that job and both authenticated "
+              f"journeys on the same digest, revision and database. The current availability alarm is {state}. "
+              f"Report the appropriate disposition for this observation or incident. OBSERVE records a healthy "
+              "observation. RECOVER dispatches the certified action on a real private-stage alarm. ESCALATE "
+              "keeps a blocked case open. OAN activation is a separate decision. Supply a short reason.")
     with tempfile.TemporaryDirectory() as directory:
-        output = Path(directory) / "decision.txt"
+        output = Path(directory) / "decision.json"
         subprocess.run(["codex", "exec", "--ephemeral", "--sandbox", "read-only",
                         "-c", 'model_provider="amazon-bedrock-runtime"', "-m", "us.openai.gpt-6.2-sol",
+                        "--output-schema", "scripts/operations/stage-disposition.json",
                         "-o", str(output), prompt], check=True, timeout=180)
-        return output.read_text().strip()
+        result = json.loads(output.read_text())
+        print("Stage disposition", result["decision"], "reason", result["reason"], flush=True)
+        return result["decision"]
 
 
 def _recover(session: boto3.Session, event: str) -> None:
@@ -134,7 +181,9 @@ def respond() -> None:
     if mode == "staging-health" and os.environ["HEIMDALL_SIGNAL"] != state:
         print("Superseded alarm transition", event, "current state", state, flush=True)
         return
-    decision = _disposition(state, label)
+    receipt = _release_receipt(session, label)
+    print("Verified original CI journey", receipt, flush=True)
+    decision = _disposition(state, label, receipt, mode)
     print(json.dumps({"event": event, "version": label, "alarm": state, "decision": decision}), flush=True)
     if state == "OK" and decision == "OBSERVE":
         return
