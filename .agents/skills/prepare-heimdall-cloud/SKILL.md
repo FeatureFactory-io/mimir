@@ -5,7 +5,9 @@ description: Provision and qualify a Codex Cloud environment for Heimdall-delega
 
 # Prepare a Codex cloud worker for Heimdall
 
-Start with the Operations Contract and a representative bug. Record its repository, permitted Git refs, test database, AWS account, region, role, GitHub App installation, and approved read and write operations. Give the child a task ID, environment revision, qualified identity references, issue and acceptance check. A checkout, parent login or healthy watcher does not establish the child’s permissions.
+Heimdall owns preparation, qualification, repair and takeover. Start by asking “What do I need to be successful in ops for this application?” Walk a real bug from report to verified recovery. Include the commands needed to inspect the serving revision and logs, acknowledge the original issue, reproduce and fix the defect, test against PostgreSQL, submit the patch, follow its authorized rollout and verify the affected journey. For each step identify the executor (parent or cloud child), the tools, service identity, target and observable success. Fill missing tools or bindings and rerun failed steps. When another administrator must grant a permission, Heimdall owns obtaining it and verifying the result.
+
+Open the Operations Contract and choose a representative bug. Record its repository, permitted Git refs, test database, AWS account, region, role, GitHub App installation, and approved read and write operations. Give the child a task ID, environment revision, qualified identity references, issue and acceptance check. A checkout, parent login or healthy watcher does not establish the child’s permissions.
 
 ## Install the project toolchain
 
@@ -113,6 +115,6 @@ app gh pr create --repo "$HEIMDALL_GH_REPOSITORY" --head "$FIXTURE_BRANCH" --bas
 app gh pr checks "$FIXTURE_BRANCH" --repo "$HEIMDALL_GH_REPOSITORY" --watch
 ```
 
-Saga records the child run, environment revision, tool versions, database identity, red/green results, GitHub actor and URLs, AWS principal and action receipts, cleanup and renewal. Qualify each capability separately. Heimdall selects this named environment on subsequent dispatches, passes nonsecret references, checks the child’s actual principals before action and suspends affected grants on drift.
+Heimdall inspects the provider and test receipts himself and records the child run, environment revision, tool versions, database identity, red/green results, GitHub actor and URLs, AWS principal and action receipts, cleanup and renewal. Qualify each capability separately. Keep failed routes open with an owner and repair step. After correction, repeat the failed operation in a fresh child before taking over that route in OAN. Heimdall selects this named environment on subsequent dispatches, passes nonsecret references, checks the child’s actual principals before action and suspends affected grants on drift.
 
 [Codex Cloud environments](https://learn.chatgpt.com/docs/environments/cloud-environments) · [GitHub App installation credentials](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) · [AWS workload roles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html)
