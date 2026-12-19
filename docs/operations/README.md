@@ -1,5 +1,7 @@
 # Mimir operations contract and evidence
 
+[Current Edda alignment and runtime evidence](edda-alignment.md)
+
 [Production takeover, active responder and receipts](production-handover.md)
 
 See the [staging operations handover](staging-handover.md) for the staging binding, activation status, measured recovery evidence and delivery-owned work.
