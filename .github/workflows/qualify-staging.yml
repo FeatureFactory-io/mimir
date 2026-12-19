@@ -1,0 +1,98 @@
+name: Redeploy and certify isolated staging
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+concurrency:
+  group: mimir-isolated-stage-delivery
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref_protected && startsWith(github.ref, 'refs/tags/mimir-cutover-qual-')
+    runs-on:
+      group: mimir-cutover
+      labels: mimir-cutover
+    timeout-minutes: 35
+    env:
+      AWS_REGION: us-east-1
+      AWS_DEFAULT_REGION: us-east-1
+      APP: mimir-qualification
+      STAGE: mimir-stage-qual
+      TARGET: e-nqpq6zmmpb
+      STACK: MimirQualificationEnvironment
+      BUCKET: elasticbeanstalk-us-east-1-411113550285
+      BUNDLE: qualification/qual-5669da69-58884eff.zip
+      SOURCE_RUN: '50504111698'
+      SOURCE_SHA: 5669da699547f4ab50fd91c5f6c8fb523c5ff42a
+      EXPECTED_DB: mimir_stage_5010211be5c98b2afe09
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          name: candidate-image-identities-${{ env.SOURCE_RUN }}
+          path: candidate
+      - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c
+        with:
+          role-to-assume: arn:aws:iam::411113550285:role/MimirQualificationDelivery
+          role-session-name: qualification-${{ github.run_id }}
+          allowed-account-ids: '411113550285'
+          aws-region: us-east-1
+      - name: Match the approved application bundle to the CI image
+        run: |
+          set -euo pipefail
+          aws s3api get-object --bucket "$BUCKET" --key "$BUNDLE" "$RUNNER_TEMP/stage.zip" >/dev/null
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from scripts.operations.qualification_release import verify_bundle
+          sys.path.insert(0, 'scripts/experts-staging')
+          from contract import validate_receipt
+          candidate = json.loads(Path('candidate/candidate-image-identities.json').read_bytes())
+          image = validate_receipt(candidate, os.environ['SOURCE_SHA'], os.environ['SOURCE_RUN'], '411113550285')
+          verify_bundle((Path(os.environ['RUNNER_TEMP'])/'stage.zip').read_bytes(),
+                        'e8550ffd84794ae47e9cbc7be5e216af7caa462aceab691dfb8801b3f0a05d82', image)
+          with open(os.environ['GITHUB_ENV'], 'a') as out:
+              print('IMAGE=' + image, file=out)
+          PY
+      - name: Deploy the certified source to the private EB environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          label="qual-ci-$GITHUB_RUN_ID"
+          stage=$(aws elasticbeanstalk describe-environments --application-name "$APP" --environment-ids "$TARGET")
+          jq -e --arg env "$STAGE" '.Environments | length==1 and .[0].EnvironmentName==$env and .[0].Status=="Ready"' <<<"$stage" >/dev/null
+          metadata=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Parameters')
+          jq -e --arg sha "$SOURCE_SHA" --arg db "$EXPECTED_DB" 'map({key:.ParameterKey,value:.ParameterValue})|from_entries|.StageDatabase==$db and .Revision==$sha' <<<"$metadata" >/dev/null
+          registered=$(aws elasticbeanstalk describe-application-versions --application-name "$APP" --version-labels "$label")
+          if jq -e '.ApplicationVersions|length==0' <<<"$registered" >/dev/null; then
+            aws elasticbeanstalk create-application-version --application-name "$APP" --version-label "$label" \
+              --source-bundle "S3Bucket=$BUCKET,S3Key=$BUNDLE" --query 'ApplicationVersion.VersionLabel'
+          else
+            jq -e --arg bucket "$BUCKET" --arg key "$BUNDLE" '.ApplicationVersions[0].SourceBundle=={S3Bucket:$bucket,S3Key:$key}' <<<"$registered" >/dev/null
+          fi
+          if ! jq -e --arg label "$label" '.[] | select(.ParameterKey=="VersionLabel" and .ParameterValue==$label)' <<<"$metadata" >/dev/null; then
+            params=$(jq -c --arg label "$label" 'map(if .ParameterKey=="VersionLabel" then {ParameterKey,ParameterValue:$label} else {ParameterKey,UsePreviousValue:true} end)' <<<"$metadata")
+            aws cloudformation update-stack --stack-name "$STACK" --use-previous-template --parameters "$params" --query StackId
+            aws cloudformation wait stack-update-complete --stack-name "$STACK"
+          fi
+          actual=$(aws elasticbeanstalk describe-environments --application-name "$APP" --environment-ids "$TARGET" --query 'Environments[0].VersionLabel' --output text)
+          test "$actual" = "$label"
+      - name: Exercise private sign-in and dashboard across a restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          instance=$(aws elasticbeanstalk describe-environment-resources --environment-id "$TARGET" --query 'EnvironmentResources.Instances[].Id' --output text)
+          [[ "$instance" =~ ^i-[a-f0-9]+$ ]]
+          receipt=$(aws ssm send-command --document-name MimirQualificationJourney --instance-ids "$instance" --comment "Mimir CI $GITHUB_RUN_ID" --query Command.CommandId --output text)
+          echo "Private stage SSM receipt $receipt for $instance"
+          aws ssm wait command-executed --command-id "$receipt" --instance-id "$instance"
+          result=$(aws ssm get-command-invocation --command-id "$receipt" --instance-id "$instance" --query StandardOutputContent --output text)
+          grep -Fx "$IMAGE" <<<"$result"
+          grep -Fx "$SOURCE_SHA $EXPECTED_DB" <<<"$result"
+          test "$(grep -Fxc 'private staged sign-in and dashboard passed' <<<"$result")" = 2
+          printf 'Environment %s, EB release qual-ci-%s, worker %s, SSM receipt %s\n' "$TARGET" "$GITHUB_RUN_ID" "$instance" "$receipt" >> "$GITHUB_STEP_SUMMARY"
