@@ -1,5 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Mimir Heimdall cloud worker and its workload identity
+Parameters:
+  SourceRevision:
+    Type: String
+    AllowedPattern: '[0-9a-f]{40}'
 Resources:
   WorkerLog:
     Type: AWS::Logs::LogGroup
@@ -32,11 +36,43 @@ Resources:
                 Action: secretsmanager:GetSecretValue
                 Resource: !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????
               - Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/MimirHeimdallQualificationRecovery
+              - Effect: Allow
                 Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
                 Resource:
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
+  StageSession:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MimirHeimdallQualificationRecovery
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !GetAtt WorkerRole.Arn}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: VerifyAndRecoverPrivateStage
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [elasticbeanstalk:DescribeEnvironments, elasticbeanstalk:DescribeEnvironmentResources, elasticbeanstalk:DescribeApplicationVersions, ssm:GetCommandInvocation]
+                Resource: '*'
+              - Effect: Allow
+                Action: cloudfront:GetDistributionConfig
+                Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/E327XORZJUU2N2
+              - Effect: Allow
+                Action: cloudwatch:DescribeAlarms
+                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirRecoverQualificationWeb
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/i-06d1513b2028ffa48
   Worker:
     Type: AWS::CodeBuild::Project
     Properties:
@@ -50,6 +86,9 @@ Resources:
         ComputeType: BUILD_GENERAL1_SMALL
         Image: aws/codebuild/standard:7.0
         PrivilegedMode: false
+        EnvironmentVariables:
+          - {Name: HEIMDALL_REVISION, Value: !Ref SourceRevision}
+          - {Name: HEIMDALL_TASK, Value: identity}
       LogsConfig:
         CloudWatchLogs:
           Status: ENABLED
@@ -79,17 +118,29 @@ Resources:
                   aws sts get-caller-identity --query Arn --output text
                   grant=$(aws secretsmanager get-secret-value --secret-id /mimir/heimdall/github-installation --query SecretString --output text)
                   GH_TOKEN=$(printf '%s' "$grant" | jq -er 'select(.repository == "FeatureFactory-io/mimir" and .installation_id == "194942136" and (.expires_at | fromdateiso8601) > (now + 60)) | .token')
+                  printf 'GitHub installation grant expires %s\n' "$(printf '%s' "$grant" | jq -er .expires_at)"
                   unset grant
                   export GH_TOKEN GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
                   actor=$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login')
                   test "$actor" = 'featurefactory-mimir-heimdall[bot]'
                   test "$(gh api repos/FeatureFactory-io/mimir --jq .id)" = '1067951860'
-                  git -c 'credential.helper=!gh auth git-credential' clone --branch main --single-branch --depth 1 https://github.com/FeatureFactory-io/mimir.git /tmp/mimir
+                  git init -q /tmp/mimir
                   cd /tmp/mimir
+                  git remote add origin https://github.com/FeatureFactory-io/mimir.git
+                  git -c 'credential.helper=!gh auth git-credential' fetch --depth 1 origin "$HEIMDALL_REVISION"
+                  git checkout --quiet --detach FETCH_HEAD
+                  test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
+                  test -r AGENTS.md
                   test -r .agents/skills/prepare-heimdall-cloud/SKILL.md
                   printf 'GitHub actor %s, Mimir revision %s\n' "$actor" "$(git rev-parse HEAD)"
                   codex --version
-                  codex exec --skip-git-repo-check --ephemeral --sandbox read-only \
-                    -c 'model_provider="amazon-bedrock-runtime"' -m us.openai.gpt-6.2-sol \
-                    -o /tmp/heimdall-result 'Reply with exactly HEIMDALL_READY. Do not use tools.'
-                  grep -Fx HEIMDALL_READY /tmp/heimdall-result
+                  case "$HEIMDALL_TASK" in
+                    identity)
+                      codex exec --skip-git-repo-check --ephemeral --sandbox read-only \
+                        -c 'model_provider="amazon-bedrock-runtime"' -m us.openai.gpt-6.2-sol \
+                        -o /tmp/heimdall-result 'Reply with exactly HEIMDALL_READY. Do not use tools.'
+                      grep -Fx HEIMDALL_READY /tmp/heimdall-result ;;
+                    staging-preflight|staging-health)
+                      python3 -m scripts.operations.cloud_stage_incident ;;
+                    *) echo "Unknown cloud operations task" >&2; exit 2 ;;
+                  esac
