@@ -1,0 +1,39 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Submit typed Mimir improvements using the dedicated nonstaff cloud service login
+Parameters:
+  Login: {Type: String}
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-heimdall-improvements, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SubmitReviewedProposal
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref Login}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/improvements/requests/*
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-heimdall-improvements
+      Runtime: python3.14
+      Handler: cloud_pip.handler
+      Timeout: 150
+      MemorySize: 256
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Role.Arn
+      Environment: {Variables: {LOGIN: !Ref Login}}
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/improvements/${PackageDigest}.zip

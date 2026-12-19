@@ -1,0 +1,16 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Managed Mimir PIP submitter login for the cloud Heimdall runtime
+Resources:
+  ServiceLogin:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: /mimir/heimdall/mimir-submitter
+      Description: Dedicated non-staff Mimir identity for operations PIPs
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"heimdall-cloud-operations"}'
+        GenerateStringKey: password
+        PasswordLength: 64
+Outputs:
+  SecretArn: {Value: !Ref ServiceLogin}
