@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,9 @@ DOCUMENT = "MimirRecoverQualificationWeb"
 DOCUMENT_HASH = "07faa765e4f99ae590c87eaeb1f1e38804fad8a076d104c0298ca18fcaae817b"
 SOURCE = {"S3Bucket": "elasticbeanstalk-us-east-1-411113550285",
           "S3Key": "qualification/qual-5669da69-58884eff.zip"}
+
+BRIEFING_PATHS = (".edda/Heimdall.md", ".edda/POS/POS-05-Run_a_test_incident_and_hand_over.md",
+                  ".edda/OAN/OAN-02-Respond_to_an_incident.md", "docs/operations/isolated-qualification.md")
 
 
 def admit_target(stage: dict, distribution: dict, slots: list[dict], instances: list[dict]) -> str:
@@ -146,16 +150,53 @@ def _release_receipt(session: boto3.Session, label: str) -> str:
     return command
 
 
+def verified_briefing(root: Path) -> tuple[str, str]:
+    """Assemble the applicable release documents already verified by the installer.
+
+    :param root: Checkout of the pinned worker revision with its verified Edda packet.
+    :return: Each complete named document and the combined content digest.
+    :raises ValueError: If any required document is empty.
+    :raises OSError: If a required document is unavailable.
+
+    Example: verified_briefing(Path.cwd())
+    """
+    sections = []
+    for path in BRIEFING_PATHS:
+        contents = (root / path).read_text(encoding="utf-8")
+        if not contents.strip():
+            raise ValueError(f"Empty incident guidance: {path}")
+        sections.append(f"Document {path}\n{contents}")
+    briefing = "\n\n".join(sections)
+    return briefing, hashlib.sha256(briefing.encode()).hexdigest()
+
+
+def read_decision(result: dict, briefing_id: str) -> str:
+    """Admit a decision only for the complete supplied briefing.
+
+    :param result: Structured model decision.
+    :param briefing_id: Expected briefing digest.
+    :return: Disposition after verifying receipt and completeness.
+    :raises ValueError: If the model lacks context or references a different briefing.
+
+    Example: read_decision(result, briefing_id)
+    """
+    if result.get("briefing_id") != briefing_id or result.get("context_status") != "COMPLETE":
+        raise ValueError("Model reported incomplete or mismatched incident context")
+    return result["decision"]
+
+
 def _disposition(state: str, label: str, receipt: str, mode: str) -> str:
-    prompt = (f"Act as Heimdall (75) for the authorized private-stage qualification exercise. "
-              f"Mode {mode}. Read AGENTS.md, docs/operations/isolated-qualification.md and "
-              f"the installed released packet .edda/Heimdall.md and .edda/POS/POS-05-Run_a_test_incident_and_hand_over.md. "
+    briefing, briefing_id = verified_briefing(Path.cwd())
+    prompt = (f"Act as Heimdall (75). This is {mode} for isolated Mimir staging. "
+              f"The trusted installer verified the released packet. Your complete role, applicable activities "
+              f"and project runbook are supplied below. Use these inputs directly. No tools are required. "
+              f"Return briefing_id {briefing_id}. Report INCOMPLETE for any missing prerequisite. "
               f"Serving slot, private target, instance, release bundle and alarm dimensions were verified by the controller. "
               f"Protected GitHub delivery of {label} passed. AWS receipt {receipt} matched that job and both authenticated "
               f"journeys on the same digest, revision and database. The current availability alarm is {state}. "
               f"Report the appropriate disposition for this observation or incident. OBSERVE records a healthy "
               "observation. RECOVER dispatches the certified action on a real private-stage alarm. ESCALATE "
-              "keeps a blocked case open. OAN activation is a separate decision. Supply a short reason.")
+              "keeps a blocked case open. OAN activation is a separate decision. Supply a short reason.\n\n" + briefing)
     with tempfile.TemporaryDirectory() as directory:
         output = Path(directory) / "decision.json"
         subprocess.run(["codex", "exec", "--ephemeral", "--sandbox", "read-only",
@@ -164,7 +205,7 @@ def _disposition(state: str, label: str, receipt: str, mode: str) -> str:
                         "-o", str(output), prompt], check=True, timeout=180)
         result = json.loads(output.read_text())
         print("Stage disposition", result["decision"], "reason", result["reason"], flush=True)
-        return result["decision"]
+        return read_decision(result, briefing_id)
 
 
 def _recover(session: boto3.Session, event: str) -> None:

@@ -67,3 +67,30 @@ def test_job_receipt_with_colored_log_captures_only_the_private_uuid(monkeypatch
     monkeypatch.setattr(incident.subprocess, "check_output", fetch)
     assert incident.job_receipt(155877419155) == command
     assert capsys.readouterr().out == ""
+
+
+def test_verified_briefing_with_approved_documents_binds_contents_to_receipt(tmp_path):
+    from scripts.operations import cloud_stage_incident as incident
+
+    for path in incident.BRIEFING_PATHS:
+        file = tmp_path / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("Approved " + path)
+    context, checksum = incident.verified_briefing(tmp_path)
+    assert all("Approved " + path in context for path in incident.BRIEFING_PATHS)
+    assert len(checksum) == 64
+    first = tmp_path / incident.BRIEFING_PATHS[0]
+    first.write_text("")
+    with unittest.TestCase().assertRaises(ValueError):
+        incident.verified_briefing(tmp_path)
+
+
+def test_read_decision_with_incomplete_or_mismatched_briefing_refuses():
+    from scripts.operations import cloud_stage_incident as incident
+
+    expected = "a" * 64
+    result = {"decision": "OBSERVE", "reason": "Healthy", "context_status": "COMPLETE", "briefing_id": expected}
+    assert incident.read_decision(result, expected) == "OBSERVE"
+    for change in ({"context_status": "INCOMPLETE"}, {"briefing_id": "b" * 64}):
+        with unittest.TestCase().assertRaises(ValueError):
+            incident.read_decision(result | change, expected)
