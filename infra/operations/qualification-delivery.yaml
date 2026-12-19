@@ -70,7 +70,6 @@ Resources:
                 Action: s3:ListBucket
                 Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
                 Condition:
-                  StringLike: {'s3:prefix': 'resources/environments/e-nqpq6zmmpb/_runtime/*'}
                   Bool: {'aws:ViaAWSService': 'true'}
               - Effect: Allow
                 Action: s3:GetObject
