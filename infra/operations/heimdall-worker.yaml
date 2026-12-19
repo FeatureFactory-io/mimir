@@ -60,8 +60,11 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: [elasticbeanstalk:DescribeEnvironments, elasticbeanstalk:DescribeEnvironmentResources, elasticbeanstalk:DescribeApplicationVersions, ssm:GetCommandInvocation]
+                Action: [elasticbeanstalk:DescribeEnvironments, elasticbeanstalk:DescribeEnvironmentResources, elasticbeanstalk:DescribeApplicationVersions, autoscaling:DescribeAutoScalingGroups, ec2:DescribeInstances, elasticloadbalancing:DescribeLoadBalancers, ssm:GetCommandInvocation]
                 Resource: '*'
+              - Effect: Allow
+                Action: [cloudformation:DescribeStackResources, cloudformation:DescribeStackResource, cloudformation:ListStackResources]
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-nqpq6zmmpb-stack/*
               - Effect: Allow
                 Action: cloudfront:GetDistributionConfig
                 Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/E327XORZJUU2N2
