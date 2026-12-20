@@ -62,6 +62,36 @@ class TestCopyPromptService:
         assert "Scaffold the component folder structure." in prompt
         assert "<" not in prompt
 
+    def test_activity_prompt_includes_absolute_relationship_links(
+        self, playbook, workflow
+    ):
+        producer = Activity.objects.create(
+            workflow=workflow, name="Draft record", guidance="Write it.", order=1
+        )
+        activity = Activity.objects.create(
+            workflow=workflow,
+            name="Review record",
+            guidance="Check the record.",
+            order=2,
+            predecessor=producer,
+        )
+        artifact = Artifact.objects.create(
+            name="Incident Investigation Record",
+            type="Document",
+            produced_by=producer,
+            playbook=playbook,
+            is_required=True,
+        )
+        from methodology.models import ArtifactInput
+
+        ArtifactInput.objects.create(
+            artifact=artifact, activity=activity, is_required=True
+        )
+        prompt = CopyPromptService.build_activity_prompt(activity, BASE_URL)
+        assert f"{BASE_URL.rstrip('/')}/artifacts/{artifact.pk}/" in prompt
+        assert "Incident Investigation Record" in prompt
+        assert "Check the record." in prompt
+
     def test_skill_prompt_includes_metadata_and_content(self, playbook):
         skill = Skill.objects.create(
             playbook=playbook,

@@ -15,13 +15,18 @@ def highlight_search_term(text: str, query: str) -> SafeString:
     """
     if text is None:
         return mark_safe("")
-    escaped = escape(str(text))
+    raw = str(text)
     needle = (query or "").strip()
     if not needle:
-        return mark_safe(escaped)
+        return mark_safe(escape(raw))
     pattern = re.compile(re.escape(needle), re.IGNORECASE)
-    highlighted = pattern.sub(
-        r'<mark class="mm-search-highlight">\g<0></mark>',
-        escaped,
-    )
-    return mark_safe(highlighted)
+    parts: list[str] = []
+    cursor = 0
+    for match in pattern.finditer(raw):
+        parts.append(escape(raw[cursor:match.start()]))
+        parts.append(
+            f'<mark class="mm-search-highlight">{escape(match.group(0))}</mark>'
+        )
+        cursor = match.end()
+    parts.append(escape(raw[cursor:]))
+    return mark_safe("".join(parts))

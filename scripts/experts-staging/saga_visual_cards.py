@@ -1,7 +1,7 @@
 """Credential-free S04 geometry assertions from the pinned candidate source.
 
-Checked source test blob 3929b5a7d457bb1361876b23d902ba2ca5d5bc41, SHA256
-fba1e92650584800d5c26f7367ed1f80e2565adefa79a1ed773428aad6c6ae71.
+Checked source test blob bddb405f317cf8057a623451d3d2c0457eb4efd1, SHA256
+adffefc0cad4b3229908fcb5674d4e5045142695cf28009eb24a613cbe039ed7.
 Only browser assertions/literal constants are copied: no ORM imports or mutation.
 The caller separately verifies source bytes and independently derives expected rows.
 """

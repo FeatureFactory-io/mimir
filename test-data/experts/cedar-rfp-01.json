@@ -678,11 +678,13 @@
     "nberg"
   ],
   "expected_development_order": [
+    "sreed",
     "mchen",
+    "mrodriguez",
     "jlee"
   ],
   "expected_other_order": [],
-  "ranking_rule": "Select users with total_karma > 0 whose primary_category equals the tab. Sort by total_karma across all categories descending. Return at most five. Primary-category ties use released-playbook count in the tied categories, then alphabetical category; proposed replay addition for equal total Karma: username ascending, documented before PIN.",
+  "ranking_rule": "Select users with positive Karma in the selected category. Sort by total_karma across all categories descending. Return at most five. Primary-category ties use released-playbook count in the tied categories, then alphabetical category; proposed replay addition for equal total Karma: username ascending, documented before PIN.",
   "events": [
     {
       "id": "EV01",

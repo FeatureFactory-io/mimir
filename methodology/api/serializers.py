@@ -106,15 +106,57 @@ class ActivitySerializer(serializers.ModelSerializer):
     predecessor_name = serializers.CharField(source='predecessor.name', read_only=True)
     agent_name = serializers.CharField(source='agent.name', read_only=True)
     skills = ActivitySkillSerializer(many=True, read_only=True)
+    successor_id = serializers.IntegerField(read_only=True, allow_null=True)
+    successor_name = serializers.CharField(source='successor.name', read_only=True)
+    rules = serializers.SerializerMethodField()
+    input_artifacts = serializers.SerializerMethodField()
+    output_artifacts = serializers.SerializerMethodField()
 
     class Meta:
         model = Activity
         fields = [
             'id', 'workflow_id', 'name', 'guidance', 'phase_id', 'order',
-            'predecessor_id', 'predecessor_name', 'agent_id', 'agent_name',
-            'skills',
+            'predecessor_id', 'predecessor_name', 'successor_id', 'successor_name',
+            'agent_id', 'agent_name', 'skills', 'rules',
+            'input_artifacts', 'output_artifacts',
         ]
-        read_only_fields = ['id', 'predecessor_name', 'agent_name', 'skills']
+        read_only_fields = [
+            'id', 'predecessor_name', 'successor_id', 'successor_name',
+            'agent_name', 'skills', 'rules', 'input_artifacts', 'output_artifacts',
+        ]
+
+    def get_rules(self, obj):
+        return [
+            {
+                'id': rule.id,
+                'title': rule.title,
+                'slug': rule.slug,
+                'always_apply': rule.always_apply,
+            }
+            for rule in obj.rules.all()
+        ]
+
+    def get_input_artifacts(self, obj):
+        return [
+            {
+                'id': binding.artifact.id,
+                'name': binding.artifact.name,
+                'type': binding.artifact.type,
+                'is_required': binding.is_required,
+            }
+            for binding in obj.input_artifacts.all()
+        ]
+
+    def get_output_artifacts(self, obj):
+        return [
+            {
+                'id': artifact.id,
+                'name': artifact.name,
+                'type': artifact.type,
+                'is_required': artifact.is_required,
+            }
+            for artifact in obj.output_artifacts.all()
+        ]
 
 
 class SkillSerializer(serializers.ModelSerializer):

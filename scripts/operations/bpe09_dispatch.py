@@ -35,6 +35,15 @@ def reconcile(aws: Any, table: Any, tracker: Any, row: dict) -> None:
     if handoff.get("state") == "awaiting-integration-review":
         reconcile_review(aws, table, tracker, row, handoff)
         return
+    if handoff.get("state") == "deferred-proof-case-replaced":
+        resume_deferred(table, tracker, row)
+        return
+    if handoff.get("state") in {
+        "prior-evidence-review",
+        "awaiting-serving-verification",
+    }:
+        reconcile_serving(aws, table, tracker, row)
+        return
     if not row.get("bpe09_comment") or handoff.get("state") not in {
         "awaiting-receiver",
         "engineering",
@@ -145,6 +154,24 @@ def returned(aws: Any, table: Any, tracker: Any, row: dict, build: dict) -> None
         note(tracker, row, "result-" + build["id"].split(":")[-1], msg),
         build["id"],
     )
+
+def resume_deferred(table: Any, tracker: Any, row: dict) -> None:
+    """Return a parked drill-replaced assignment to the original BPE-09 receiver."""
+    if not row.get("bpe09_comment"):
+        return
+    msg = (
+        "Heimdall restored ordinary custody for this original episode. "
+        "The BPE-09 assignment remains on this issue."
+    )
+    set_state(table, row, "awaiting-receiver", note(tracker, row, "resume-deferred", msg))
+
+
+def reconcile_serving(aws: Any, table: Any, tracker: Any, row: dict) -> None:
+    """Reconcile a merged or previously qualified fix against the serving journey."""
+    from .bpe09_serving import observe_serving, reconcile_row
+
+    reconcile_row(table, tracker, row, observe_serving())
+
 
 def reconcile_discovery(aws: Any, table: Any, row: dict, handoff: dict) -> None:
     """Retry a qualified discovery failure once per newly commissioned controller revision."""

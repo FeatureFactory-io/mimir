@@ -906,8 +906,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
         accessible = _accessible_playbook_ids(self.request.user)
         queryset = (
             Activity.objects.filter(workflow__playbook_id__in=accessible)
-            .select_related("predecessor", "agent", "workflow", "workflow__playbook")
-            .prefetch_related("skills")
+            .select_related(
+                "predecessor", "successor", "agent", "workflow", "workflow__playbook"
+            )
+            .prefetch_related("skills", "rules", "input_artifacts__artifact", "output_artifacts")
         )
 
         workflow_id = self.request.query_params.get("workflow_id")
