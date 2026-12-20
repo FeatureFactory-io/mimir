@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -205,7 +206,7 @@ def confirm_simulation(result: dict, /) -> list[str]:
     return allowed
 
 
-def confirm_dispatch(execution: dict, event: str, signal: str) -> str:
+def confirm_dispatch(execution: dict, event: str, signal: str, transition: datetime | None = None) -> str:
     """Bind the transition to its original active state-machine execution.
 
     :param execution: Provider response for the execution named by the event.
@@ -214,9 +215,15 @@ def confirm_dispatch(execution: dict, event: str, signal: str) -> str:
     :return: Qualified dispatcher ARN.
     :raises ValueError: If the execution is stale, stopped, unrelated or mismatched.
     """
+    original = json.loads(execution["input"])
+    expected = {"event": event, "state": signal}
+    if "transition" in original:
+        if transition is None or datetime.fromisoformat(original["transition"]) != transition:
+            raise ValueError("Alarm observation belongs to a different transition")
+        expected["transition"] = original["transition"]
     arn = EXECUTION_PREFIX + event
     if (execution.get("executionArn") != arn or execution.get("name") != event
-        or execution.get("status") != "RUNNING" or json.loads(execution["input"]) != {"event": event, "state": signal}):
+        or execution.get("status") != "RUNNING" or original != expected):
         raise ValueError("No matching active cloud dispatch for this alarm")
     return arn
 
@@ -238,7 +245,9 @@ def _authority(session: boto3.Session, event: str, mode: str, state: str) -> dic
                 "alarm": ALARM, "state": state, "private_environment": ENVIRONMENT, "event": event}
     if mode == "staging-health":
         execution = session.client("stepfunctions").describe_execution(executionArn=EXECUTION_PREFIX + event)
-        evidence["dispatch"] = confirm_dispatch(execution, event, state)
+        alarm, = session.client("cloudwatch").describe_alarms(AlarmNames=[ALARM])["MetricAlarms"]
+        evidence["dispatch"] = confirm_dispatch(execution, event, state, alarm["StateTransitionedTimestamp"])
+        evidence["alarm_transition"] = alarm["StateTransitionedTimestamp"].isoformat()
     return evidence
 
 
@@ -314,6 +323,7 @@ def respond() -> None:
         raise RuntimeError("Evidence requires escalation")
     if _live_binding(session) != (label, state):
         raise RuntimeError("Incident binding changed before action")
+    _authority(session, event, mode, state)
     _recover(session, event)
 
 

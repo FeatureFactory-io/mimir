@@ -50,7 +50,6 @@ Resources:
                 - {Name: HEIMDALL_TASK, Value: staging-health, Type: PLAINTEXT}
                 - {Name: HEIMDALL_EVENT_ID, 'Value.$': '$.event', Type: PLAINTEXT}
                 - {Name: HEIMDALL_SIGNAL, 'Value.$': '$.state', Type: PLAINTEXT}
-            Retry: [{ErrorEquals: [States.TaskFailed], IntervalSeconds: 60, MaxAttempts: 1}]
             Catch: [{ErrorEquals: [States.ALL], ResultPath: '$.failure', Next: RetainFailure}]
             End: true
           RetainFailure:
@@ -63,8 +62,22 @@ Resources:
                 'execution.$': '$$.Execution.Id'
                 'state.$': '$.state'
                 'error.$': '$.failure.Error'
-            Next: RequireFallback
-          RequireFallback: {Type: Fail, Error: HeimdallStageIncidentRequiresFallback}
+            ResultPath: '$.fallbackReceipt'
+            Next: AwaitRetry
+          AwaitRetry:
+            Type: Wait
+            Seconds: 60
+            Next: ResumeDispatch
+          ResumeDispatch:
+            Type: Task
+            Resource: !Sub arn:${AWS::Partition}:states:::codebuild:startBuild.sync
+            Parameters:
+              ProjectName: mimir-heimdall-worker
+              EnvironmentVariablesOverride:
+                - {Name: HEIMDALL_TASK, Value: staging-health, Type: PLAINTEXT}
+                - {Name: HEIMDALL_EVENT_ID, 'Value.$': '$.event', Type: PLAINTEXT}
+                - {Name: HEIMDALL_SIGNAL, 'Value.$': '$.state', Type: PLAINTEXT}
+            End: true
   IntakeLog:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: /aws/lambda/mimir-qualification-alarm, RetentionInDays: 30}
@@ -111,3 +124,52 @@ Resources:
       FunctionName: !Ref Intake
       BatchSize: 1
       Enabled: !If [Receive, true, false]
+  ResumeLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-resume-stage-incident, RetentionInDays: 30}
+  ResumeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      Policies:
+        - PolicyName: RevisitInterruptedStage
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt ResumeLog.Arn}
+              - Effect: Allow
+                Action: cloudwatch:DescribeAlarms
+                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts
+              - Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/MimirHeimdallCloudRuntime/*
+              - Effect: Allow
+                Action: secretsmanager:ListSecretVersionIds
+                Resource: !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????
+              - {Effect: Allow, Action: states:ListExecutions, Resource: !Ref Incident}
+              - Effect: Allow
+                Action: [states:DescribeExecution, states:RedriveExecution]
+                Resource: !Sub arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:MimirHeimdallStageIncident:*
+  Resume:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-resume-stage-incident
+      Runtime: python3.14
+      Handler: qualification_resume.handler
+      Timeout: 45
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt ResumeRole.Arn
+      Code:
+        S3Bucket: !Sub elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+        S3Key: !Sub qualification/heimdall/${PackageDigest}.zip
+  Recheck:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      State: !If [Receive, ENABLED, DISABLED]
+      Targets: [{Id: ResumeStage, Arn: !GetAtt Resume.Arn}]
+  PermitRecheck:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Resume, Action: 'lambda:InvokeFunction', Principal: events.amazonaws.com, SourceArn: !GetAtt Recheck.Arn}

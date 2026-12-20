@@ -131,3 +131,17 @@ def test_briefing_with_released_worker_includes_private_stage_contract():
     for binding in (incident.ENVIRONMENT, incident.INSTANCE, incident.ALARM,
                     incident.DOCUMENT, incident.DOCUMENT_HASH):
         assert binding in contents
+
+
+def test_dispatch_with_superseded_alarm_period_refuses_same_state():
+    import json
+    from datetime import UTC, datetime, timedelta
+    import pytest
+    from scripts.operations import cloud_stage_incident as incident
+    event = "3b42b22f-5180-a830-a2d8-dda8fcde6fbb"
+    stamp = datetime(2026, 12, 19, 18, 3, tzinfo=UTC)
+    result = {"name": event, "executionArn": incident.EXECUTION_PREFIX + event, "status": "RUNNING",
+              "input": json.dumps({"event": event, "state": "ALARM", "transition": stamp.isoformat()})}
+    assert incident.confirm_dispatch(result, event, "ALARM", stamp) == result["executionArn"]
+    with pytest.raises(ValueError):
+        incident.confirm_dispatch(result, event, "ALARM", stamp + timedelta(seconds=1))
