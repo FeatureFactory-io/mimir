@@ -23,3 +23,11 @@ class TestHighlightSearchTerm:
     def test_none_text_returns_empty(self):
         result = highlight_search_term(None, "React")
         assert result == ""
+
+    def test_highlights_ampersand_and_apostrophe_after_escaping(self):
+        amp = highlight_search_term("R&D planning", "R&D")
+        apostrophe = highlight_search_term("O'Brien handbook", "o'brien")
+        literal = highlight_search_term("R&D AMP", "amp")
+        assert amp == '<mark class="mm-search-highlight">R&amp;D</mark> planning'
+        assert apostrophe == '<mark class="mm-search-highlight">O&#x27;Brien</mark> handbook'
+        assert literal == 'R&amp;D <mark class="mm-search-highlight">AMP</mark>'

@@ -71,6 +71,37 @@ def _activity_url(base_url: str, activity: Activity) -> str:
     return f"{base_url}{path}"
 
 
+def _artifact_url(base_url: str, artifact: Artifact) -> str:
+    """Absolute web URL of an artifact page."""
+    return f"{base_url}{reverse('artifact_detail', kwargs={'pk': artifact.pk})}"
+
+
+def _activity_relationship_lines(activity: Activity, base_url: str) -> list[str]:
+    """Build absolute relationship links for an activity prompt."""
+    lines: list[str] = []
+    for binding in activity.input_artifacts.select_related("artifact"):
+        required = "required" if binding.is_required else "optional"
+        lines.append(
+            f"Input ({required}): {binding.artifact.name} - "
+            f"{_artifact_url(base_url, binding.artifact)}"
+        )
+    for artifact in activity.output_artifacts.all():
+        lines.append(
+            f"Output: {artifact.name} - {_artifact_url(base_url, artifact)}"
+        )
+    if activity.predecessor_id:
+        lines.append(
+            f"Predecessor: {activity.predecessor.name} - "
+            f"{_activity_url(base_url, activity.predecessor)}"
+        )
+    if activity.successor_id:
+        lines.append(
+            f"Successor: {activity.successor.name} - "
+            f"{_activity_url(base_url, activity.successor)}"
+        )
+    return lines
+
+
 class CopyPromptService:
     """Assemble clipboard-ready prompts for playbook entities."""
 
@@ -92,6 +123,9 @@ class CopyPromptService:
             f"{_activity_url(root, activity)}. "
             f"Follow its guidance when assisting me."
         )
+        relationships = _activity_relationship_lines(activity, root)
+        if relationships:
+            instruction = instruction + "\n" + "\n".join(relationships)
         logger.info(
             "CopyPromptService.build_activity_prompt activity=%s playbook=%s",
             activity.pk,
