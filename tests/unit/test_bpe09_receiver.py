@@ -36,3 +36,20 @@ def test_validate_edit_with_duplicate_context_fails_closed():
             {"tests/unit/test_fmt.py": "xx"},
             tests_only=True,
         )
+
+
+def test_red_confirmed_with_unrelated_ui_failure_rejects_it():
+    from xml.etree.ElementTree import fromstring
+    from scripts.operations.bpe09_receiver import red_confirmed
+
+    assert not red_confirmed(
+        1, [fromstring("<testcase><failure>clipboard toast</failure></testcase>")]
+    )
+    assert red_confirmed(
+        1,
+        [
+            fromstring(
+                "<testcase><failure>AssertionError: BPE09_REGRESSION: missing output ID</failure></testcase>"
+            )
+        ],
+    )

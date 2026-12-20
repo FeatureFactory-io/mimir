@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from hashlib import sha256
+import re
 import json
 from typing import Any
 
@@ -36,7 +37,11 @@ def reconcile(aws: Any, table: Any, tracker: Any, row: dict) -> None:
         msg = "Prior engineering evidence exists. Heimdall is reconciling the integrated revision and serving journey."
         set_state(table, row, "prior-evidence-review", note(tracker, row, "prior", msg))
         return
-    token = sha256(row["id"].encode()).hexdigest()
+    generation = handoff.get("retry_revision", "")
+    if generation and not re.fullmatch(r"[0-9a-f]{40}", generation):
+        raise ValueError("Invalid commissioned retry revision")
+    identity = row["id"] + ("/" + generation if generation else "")
+    token = sha256(identity.encode()).hexdigest()
     states = aws.client("stepfunctions")
     data = json.dumps(dict(episode=row["id"], token=token), sort_keys=True)
     try:
@@ -72,7 +77,13 @@ def reconcile(aws: Any, table: Any, tracker: Any, row: dict) -> None:
         raise ValueError("Receiver does not match this issue episode")
     if handoff["state"] == "awaiting-receiver":
         msg = f"Dr. Dobbs v2 accepted BPE-09 in CodeBuild task `{build}` at {b['startTime'].isoformat()}."
-        set_state(table, row, "engineering", note(tracker, row, "accepted", msg), build)
+        set_state(
+            table,
+            row,
+            "engineering",
+            note(tracker, row, "accepted-" + build.split(":")[-1], msg),
+            build,
+        )
     if b["buildComplete"]:
         returned(aws, table, tracker, row, b)
 
@@ -118,4 +129,10 @@ def returned(aws: Any, table: Any, tracker: Any, row: dict, build: dict) -> None
         msg += f" Red: {record.get('red','unverified')}. Green: {record.get('green','unverified')}. "
         msg += f"Full regression exit: {record.get('full_exit','unverified')}. E2E exit: {record.get('e2e_exit','unverified')}. "
         msg += f"Disposition: {state}. Evidence version `{obj['VersionId']}`."
-    set_state(table, row, state, note(tracker, row, "result", msg), build["id"])
+    set_state(
+        table,
+        row,
+        state,
+        note(tracker, row, "result-" + build["id"].split(":")[-1], msg),
+        build["id"],
+    )
