@@ -66,13 +66,37 @@ def _tab_past_assistant_link(page: Page, profile: Locator) -> None:
     :return: None after Tab advances from Configure your AI Assistant.
     :raises AssertionError: If the link is absent from the expected Tab order.
     """
-    assistant_link = profile.get_by_role("link", name="Configure your AI Assistant")
-    for _ in range(page.locator(_TAB_CANDIDATES).count()):
+    assistant_link = profile.get_by_role("link", name="Configure your AI Assistant", exact=True)
+    toggle = profile.get_by_test_id("profile-summary-toggle")
+    expect(assistant_link).to_be_visible()
+    tab_limit = page.locator(_TAB_CANDIDATES).count() + 1
+
+    for _ in range(tab_limit):
         page.keyboard.press("Tab")
         if assistant_link.evaluate("link => document.activeElement === link"):
-            page.keyboard.press("Tab")
+            break
+    else:
+        pytest.fail("Could not reach Configure your AI Assistant with Tab")
+
+    if not toggle.is_visible():
+        page.keyboard.press("Tab")
+        assert profile.evaluate(
+            """profile => {
+                const focused = document.activeElement;
+                return focused && focused !== profile && profile.contains(focused) &&
+                    !focused.matches('[data-testid="profile-summary-toggle"]');
+            }"""
+        ), "The next Tab stop must be another profile control when the summary toggle is hidden"
+        assert not assistant_link.evaluate("link => document.activeElement === link")
+        return
+
+    for _ in range(tab_limit):
+        page.keyboard.press("Tab")
+        if toggle.evaluate("button => document.activeElement === button"):
             return
-    pytest.fail("Could not reach Configure your AI Assistant with Tab")
+        if assistant_link.evaluate("link => document.activeElement === link"):
+            break
+    pytest.fail("Could not reach the contribution summary toggle after the assistant link with Tab")
 
 
 def _measure_summary(summary: Locator) -> SummaryGeometry:

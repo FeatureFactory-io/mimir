@@ -111,9 +111,15 @@ def _assert_account_controls(profile: Locator) -> None:
         "profile-token-regenerate-submit",
     ):
         profile.get_by_test_id(test_id).click(trial=True)
-    for test_id in (
-        "profile-pips-table",
-        "profile-playbooks-table",
-        "profile-teams-section",
-    ):
-        expect(profile.get_by_test_id(test_id)).to_be_visible()
+
+    at_least_medium = profile.evaluate("() => matchMedia('(min-width: 768px)').matches")
+    for section in ("pips", "playbooks"):
+        table = profile.get_by_test_id(f"profile-{section}-table")
+        stacked_list = profile.get_by_test_id(f"profile-{section}-list")
+        if at_least_medium:
+            expect(table).to_be_visible()
+            expect(stacked_list).to_be_hidden()
+        else:
+            expect(stacked_list).to_be_visible()
+            expect(table).to_be_hidden()
+    expect(profile.get_by_test_id("profile-teams-section")).to_be_visible()

@@ -358,7 +358,8 @@ def _card_actions(
             f"Start an email discussion with {person.name}"
         )
         expect(contact).to_have_attribute("href", f"mailto:{person.email}")
-        expect(contact).to_have_css("color", "rgb(31, 58, 95)")
+        expect(contact).to_have_css("color", "rgb(255, 255, 255)")
+        expect(contact).to_have_css("background-color", "rgb(31, 58, 95)")
     else:
         button = card.get_by_test_id(f"experts-reach-out-disabled-{person.username}")
         expect(button).to_be_disabled()
