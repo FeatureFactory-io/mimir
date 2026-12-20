@@ -71,9 +71,10 @@ def qualify(aws: Any, result: dict, root: Path, out: Path, run: Callable, is_red
     if (old["case"],old["build"],old.get("failure")) != (case,build,"Regression or E2E gate is open") or not old.get("green"):
         raise ValueError("Missing previous candidate evidence")
     changed = subprocess.check_output(["git","diff","--name-only",old["source"],"HEAD"],cwd=root,text=True).splitlines()
-    if any(not f.startswith(("scripts/operations/","infra/operations/","docs/operations/","tests/unit/test_bpe09_")) for f in changed):
-        return False
     candidate = retained(aws,case,build,"candidate.patch",out)
+    paths_in_candidate={x.decode() for x in re.findall(rb"^diff --git a/([\w./-]+) b/",candidate,re.M)}
+    if not paths_in_candidate or set(changed).intersection(paths_in_candidate):
+        return False
     frozen = retained(aws,case,build,"regression.patch",out)
     patch = product_patch(candidate,root,frozen)
     nodes=old["nodes"]

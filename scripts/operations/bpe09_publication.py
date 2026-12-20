@@ -12,6 +12,7 @@ from xml.etree import ElementTree
 import boto3
 
 from .bug_integration import git,original
+from .bpe09_release import publish_release
 from .bug_investigation import BUCKET,ask
 from .github_bugs import CLOUD_ACTOR,REPO,api,marker,publish,validate_responder
 
@@ -147,6 +148,14 @@ def main() -> None:
     if "bpe09-merged" not in snap["owner_actions"]:
         publish(f"{REPO}/issues/{issue['number']}/comments",
                 f"Integrated {result['pull']} at `{result['commit']}`. {body}\n\n"+marker(issue,row["cycle"],"bpe09-merged"))
+    grant=row.get("bpe09_release_authority")
+    if grant:
+        result["release"]=publish_release(grant,int(issue["number"]),result["commit"],result["pull"])
+        if "bpe09-release" not in snap["owner_actions"]:
+            release=result["release"]
+            publish(f"{REPO}/issues/{issue['number']}/comments",
+                    f"Published {release['url']} at `{result['commit']}` for standard delivery. Serving verification pending.\n\n"
+                    +marker(issue,row["cycle"],"bpe09-release"))
     result.update(tested_source=record["source"],patch_sha256=sha256(patch).hexdigest(),suites=suites,
                   review=review["reason"],at=datetime.now(UTC).isoformat())
     table.update_item(Key={"id":case},ConditionExpression="bpe09_handoff.build_id=:b",
