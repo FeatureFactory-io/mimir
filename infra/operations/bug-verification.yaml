@@ -35,6 +35,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
               - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger', Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue-episode:*']}}}
               - {Effect: Allow, Action: s3:GetObjectVersion, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/qualification/*'}
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/*'}
               - {Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: '*'}
               - Effect: Allow
                 Action: [ecr:BatchGetImage, ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer]
@@ -94,6 +95,11 @@ Resources:
                   git -c 'credential.helper=!gh auth git-credential' fetch --depth=1 origin "$HEIMDALL_REVISION"
                   git checkout --quiet --detach FETCH_HEAD
                   test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
+                  if [ "${HEIMDALL_TASK:-}" = bpe09-integration ]; then
+                    python3 -m venv /tmp/review-env
+                    /tmp/review-env/bin/pip install --quiet boto3
+                    exec /tmp/review-env/bin/python -m scripts.operations.bpe09_publication
+                  fi
                   registry=${DRILL_APP_IMAGE%%/*}
                   aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
                   docker pull "$DRILL_APP_IMAGE"
@@ -101,3 +107,33 @@ Resources:
                   python3 -m venv /tmp/bug-verifier
                   /tmp/bug-verifier/bin/pip install --quiet boto3
                   /tmp/bug-verifier/bin/python -m scripts.operations.bug_integration
+  DispatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: StartFixedReceiver
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement: [{Effect: Allow, Action: codebuild:StartBuild, Resource: !GetAtt Publisher.Arn}]
+  Dispatch:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: MimirBpe09Integration
+      RoleArn: !GetAtt DispatchRole.Arn
+      Definition:
+        StartAt: StartEngineering
+        States:
+          StartEngineering:
+            Type: Task
+            Resource: arn:aws:states:::aws-sdk:codebuild:startBuild
+            Parameters:
+              ProjectName: !Ref Publisher
+              IdempotencyToken.$: $.token
+              EnvironmentVariablesOverride:
+                - {Name: HEIMDALL_TASK, Value: bpe09-integration, Type: PLAINTEXT}
+                - {Name: HEIMDALL_CASE, Value.$: $.episode, Type: PLAINTEXT}
+            ResultSelector: {build.$: $.Build.Id}
+            End: true

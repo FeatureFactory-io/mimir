@@ -2,6 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: Transfer original Mimir tracker wakes to their cloud investigation episodes
 Parameters:
   GrantArn: {Type: String}
+  ReceiverRevision: {Type: String, Default: '', AllowedPattern: '([a-f0-9]{40})?'}
   PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
 Resources:
   Log:
@@ -49,7 +50,9 @@ Resources:
                   - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/bug/verified.json
                 Condition: {StringEquals: {'s3:if-none-match': '*'}}
               - {Effect: Allow, Action: states:StartExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:MimirBpe09Dispatch'}
+              - {Effect: Allow, Action: states:StartExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:MimirBpe09Integration'}
               - {Effect: Allow, Action: states:DescribeExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:MimirBpe09Dispatch:*'}
+              - {Effect: Allow, Action: states:DescribeExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:MimirBpe09Integration:*'}
               - {Effect: Allow, Action: codebuild:BatchGetBuilds, Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-bpe09-receiver'}
               - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/*/result.json'}
               - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
@@ -71,6 +74,8 @@ Resources:
       MemorySize: 256
       Timeout: 180
       ReservedConcurrentExecutions: 1
+      Environment:
+        Variables: {RECEIVER_REVISION: !Ref ReceiverRevision}
       Role: !GetAtt Role.Arn
       Code:
         S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}

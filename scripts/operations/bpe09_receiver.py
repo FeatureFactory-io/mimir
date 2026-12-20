@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 
 import boto3
-from .bpe09_sources import excerpt, restore_red
+from .bpe09_sources import excerpt, restore_red, select_reads
 
 APP = (
     "methodology/",
@@ -203,7 +203,7 @@ def choose(report: dict, activity: str) -> tuple[dict, dict]:
         "User-visible rendering counts as UI.",
         dict(report=report, files=allowed, activity=activity),
     )
-    paths = plan["files"]
+    paths = list(dict.fromkeys(p for p in plan["files"] if isinstance(p, str) and p in allowed))[:12]
     if not 1 <= len(paths) <= 12 or any(p not in allowed for p in paths):
         raise ValueError("No bounded selection")
     sources = {p: (ROOT / p).read_text() for p in paths}
@@ -355,13 +355,12 @@ def prove_green(context: dict, sources: dict, nodes: list[str], regression: str)
         "Do not propose a patch in this step.",
         {"report": context["report"], "regression": regression, "files": inventory},
     )
-    reads = read_plan["reads"]
-    if not isinstance(reads, list) or len(reads) > 16:
-        raise ValueError("Invalid source requests")
     evidence = {}
-    for item in reads:
-        path = item["path"]
-        evidence[path] = excerpt(ROOT, path, item.get("symbols", []))
+    for path, symbols in select_reads(read_plan.get("reads", []), inventory).items():
+        content = (ROOT / path).read_text()
+        evidence[path] = excerpt(ROOT, path, symbols) if symbols else ""
+        if not evidence[path]:
+            evidence[path] = context_excerpt(path, content, context["report"])
         if path.startswith(APP):
             sources[path] = (ROOT / path).read_text()
     context = dict(context, sources=context["sources"] | evidence)
@@ -396,7 +395,7 @@ def prove_green(context: dict, sources: dict, nodes: list[str], regression: str)
         for path, original in sources.items():
             if path.startswith(APP):
                 (ROOT / path).write_text(original)
-    raise ValueError("Implementation did not satisfy the frozen regressions")
+    raise ValueError("Implementation did not satisfy the frozen regressions: " + feedback[-450:])
 
 
 def engineer(number: int, result: dict) -> None:

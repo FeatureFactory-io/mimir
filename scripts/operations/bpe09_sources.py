@@ -96,3 +96,19 @@ def restore_red(aws: Any, case: str, root: Path, out: Path) -> dict | None:
     subprocess.run(["git", "apply", "-"], cwd=root, input=patch, check=True)
     (out / "regression.patch").write_bytes(patch)
     return old
+
+
+def select_reads(requests: list, inventory: list[str]) -> dict[str, list[str]]:
+    """Select a bounded set of tracked files from an advisory source discovery response."""
+    if not isinstance(requests, list):
+        raise ValueError("Source discovery requires a list")
+    selected = {}
+    for request in requests:
+        path = request.get("path") if isinstance(request, dict) else request
+        if not isinstance(path, str) or path not in inventory or path in selected:
+            continue
+        symbols = request.get("symbols", []) if isinstance(request, dict) else []
+        selected[path] = [s for s in symbols if isinstance(s, str)] if isinstance(symbols, list) else []
+        if len(selected) == 16:
+            break
+    return selected
