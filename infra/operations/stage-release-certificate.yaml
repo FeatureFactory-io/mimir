@@ -1,0 +1,51 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Preserve original staging delivery provenance before provider logs expire
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-stage-release-certificate, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SealOriginalDelivery
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: logs:GetLogEvents, Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/mimir/operations/heimdall-worker:log-stream:*'}
+              - {Effect: Allow, Action: [codebuild:BatchGetBuilds, codebuild:BatchGetProjects], Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker'}
+              - {Effect: Allow, Action: ssm:GetCommandInvocation, Resource: '*'}
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/delivery/verified/e-nqpq6zmmpb/qual-ci-*.json'}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/delivery/verified/e-nqpq6zmmpb/qual-ci-*.json
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+  Archive:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-stage-release-certificate
+      Runtime: python3.14
+      Handler: scripts.operations.stage_release_certificate.handler
+      MemorySize: 256
+      Timeout: 90
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/stage-release-certificate/${PackageDigest}.zip
+  Success:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.codebuild]
+        detail-type: [CodeBuild Build State Change]
+        detail: {project-name: [mimir-heimdall-worker], build-status: [SUCCEEDED]}
+      Targets: [{Id: SealDelivery, Arn: !GetAtt Archive.Arn}]
+  Permit:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref Archive, Principal: events.amazonaws.com, SourceArn: !GetAtt Success.Arn}
