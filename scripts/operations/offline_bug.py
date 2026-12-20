@@ -141,6 +141,14 @@ def check_trial(aws, tracker, table, now: datetime) -> str:
             "Body"
         ]
     )
+    if (
+        evidence.get("build") != row["verification_dispatch"]["build"]
+        or ref["build"] != evidence["build"]
+        or row["cloud_investigation"]["build"] != row["engineering_dispatch"]["build"]
+    ):
+        raise ValueError(
+            "Candidate or verification receipt belongs to a different build"
+        )
     qualifies(evidence, n, row["cloud_investigation"]["version"])
     builds = verify_builds(aws, row, created, now)
     if not builds:

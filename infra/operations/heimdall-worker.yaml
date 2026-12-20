@@ -45,7 +45,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/127.0/e94f81b275da3841e49aca4707c870dac37466aae2ad07a65c4c366622976157.zip
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/128.0/0503c1c95258c2ff45bf15621336a2cc125022790bc36a7c65ee87825b2d5722.zip
               - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/delivery/verified/e-nqpq6zmmpb/qual-ci-*.json'}
               - Effect: Allow
                 Action: s3:ListBucket
@@ -155,7 +155,7 @@ Resources:
                     jq -c '{trial,active,mode,deadline,cloud_status,checked,version}' /tmp/trial.json
                     if jq -e --arg key "drills/$trial/cloud-verdict.json" '.active==false and .verdict==$key' /tmp/trial.json >/dev/null; then
                       aws s3api get-object --bucket "$bucket" --key "drills/$trial/cloud-verdict.json" --version-id "$(jq -er .version /tmp/trial.json)" /tmp/verdict.json >/dev/null
-                      jq -ec --arg trial "$trial" 'select(.trial==$trial and .cloud_status=="verified") | {trial,cloud_status,last_seen,checked,original_grants,replacement_grants,version_ids}' /tmp/verdict.json
+                      jq -ec --arg trial "$trial" 'select(.trial==$trial and .cloud_status=="verified") | {trial,cloud_status,last_seen,checked,original_grants,replacement_grants,version_ids} + (if has("github_bug") then {github_bug} else {} end)' /tmp/verdict.json
                     fi
                     exit 0
                   fi
@@ -174,8 +174,8 @@ Resources:
                   git checkout --quiet --detach FETCH_HEAD
                   test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
                   test -r AGENTS.md
-                  packet=e94f81b275da3841e49aca4707c870dac37466aae2ad07a65c4c366622976157
-                  aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/127.0/$packet.zip" /tmp/edda.zip >/dev/null
+                  packet=0503c1c95258c2ff45bf15621336a2cc125022790bc36a7c65ee87825b2d5722
+                  aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/128.0/$packet.zip" /tmp/edda.zip >/dev/null
                   echo "$packet  /tmp/edda.zip" | sha256sum --check
                   unzip -q /tmp/edda.zip -d .edda
                   test -r .edda/agents/Heimdall.md
