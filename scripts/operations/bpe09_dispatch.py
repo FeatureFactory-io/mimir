@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from hashlib import sha256
 import re
+import os
 import json
 from typing import Any
 
@@ -28,6 +29,12 @@ def note(tracker: Any, row: dict, phase: str, message: str) -> int:
 def reconcile(aws: Any, table: Any, tracker: Any, row: dict) -> None:
     """Dispatch once and recover the authoritative child build identity on later ticks."""
     handoff = row.get("bpe09_handoff", {})
+    if handoff.get("state") == "blocked":
+        reconcile_discovery(aws, table, row, handoff)
+        return
+    if handoff.get("state") == "awaiting-integration-review":
+        reconcile_review(aws, table, tracker, row, handoff)
+        return
     if not row.get("bpe09_comment") or handoff.get("state") not in {
         "awaiting-receiver",
         "engineering",
@@ -136,3 +143,45 @@ def returned(aws: Any, table: Any, tracker: Any, row: dict, build: dict) -> None
         note(tracker, row, "result-" + build["id"].split(":")[-1], msg),
         build["id"],
     )
+
+def reconcile_discovery(aws: Any, table: Any, row: dict, handoff: dict) -> None:
+    """Retry a qualified discovery failure once per newly commissioned controller revision."""
+    revision = os.environ.get("RECEIVER_REVISION", "")
+    build = handoff.get("build_id", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", revision) or handoff.get("retry_revision") == revision:
+        return
+    if not re.fullmatch(r"mimir-bpe09-receiver:[a-f0-9-]{36}", build):
+        return
+    key = f"engineering/bpe09/{row['id']}/{build.split(':')[-1]}/result.json"
+    record = json.loads(aws.client("s3").get_object(Bucket=BUCKET, Key=key)["Body"].read())
+    if (record.get("case"), record.get("build"), record.get("failure")) != (row["id"], build, "Invalid source requests"):
+        return
+    table.update_item(Key={"id": row["id"]},
+        ConditionExpression="bpe09_handoff.#s=:blocked AND bpe09_handoff.build_id=:b",
+        UpdateExpression="SET bpe09_handoff.#s=:pending,bpe09_handoff.retry_revision=:r",
+        ExpressionAttributeNames={"#s":"state"},
+        ExpressionAttributeValues={":blocked":"blocked",":pending":"awaiting-receiver",":b":build,":r":revision})
+
+
+def reconcile_review(aws: Any, table: Any, tracker: Any, row: dict, handoff: dict) -> None:
+    """Start one trusted review for a completed engineering build and retain failed reviews."""
+    machine=MACHINE.replace("MimirBpe09Dispatch","MimirBpe09Integration")
+    token=sha256((row["id"]+"/"+handoff["build_id"]).encode()).hexdigest()
+    service=aws.client("stepfunctions")
+    data=json.dumps(dict(episode=row["id"],token=token),sort_keys=True)
+    try:
+        service.start_execution(stateMachineArn=machine,name=token,input=data)
+    except service.exceptions.ExecutionAlreadyExists:
+        pass
+    run=service.describe_execution(executionArn=machine.replace(":stateMachine:",":execution:")+":"+token)
+    if run["status"]=="RUNNING":
+        return
+    status=run["status"]
+    if status=="SUCCEEDED":
+        job=json.loads(run["output"])["build"]
+        build,=aws.client("codebuild").batch_get_builds(ids=[job])["builds"]
+        if not build["buildComplete"] or build["buildStatus"]=="SUCCEEDED":
+            return
+        status=job+" "+build["buildStatus"]
+    receipt=note(tracker,row,"review-blocked-"+token,"Independent integration review blocked: "+status)
+    set_state(table,row,"integration-blocked",receipt)

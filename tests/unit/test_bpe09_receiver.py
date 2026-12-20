@@ -53,3 +53,13 @@ def test_red_confirmed_with_unrelated_ui_failure_rejects_it():
             )
         ],
     )
+
+
+def test_select_reads_with_excess_requests_keeps_valid_unique_inventory_paths():
+    from scripts.operations.bpe09_sources import select_reads
+
+    paths = [f"factory/module{i}.py" for i in range(32)]
+    requests = [{"path": "../private"}, *({"path": path} for path in paths), {"path": paths[0]}]
+    selected = select_reads(requests, paths)
+    assert list(selected) == paths[:16]
+    assert selected[paths[0]] == []
