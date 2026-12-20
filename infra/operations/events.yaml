@@ -76,6 +76,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: mimir-production-event-runner
+      AlarmDescription: The minimum EventRunnerHealthy value fell below one in two five-minute periods, or samples are missing. Ops events may be delayed. Inspect listener heartbeat, queue age and original receipt before replay.
       Namespace: Mimir/Production
       MetricName: EventRunnerHealthy
       Period: 300
@@ -90,6 +91,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: mimir-production-event-deadletter
+      AlarmDescription: Messages remain in the ops dead-letter queue for two five-minute periods. An event may have missed its owner. Inspect the original event ID and failed delivery before redrive.
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
       Dimensions:

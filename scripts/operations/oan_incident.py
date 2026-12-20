@@ -205,16 +205,57 @@ def stage_receipt(ssm: Any, since: datetime, end: datetime) -> str | None:
     return None
 
 
+def complete_points(points: list[dict], now: datetime, period: int) -> list[dict]:
+    """Exclude partial metric buckets before counting a recovery window."""
+    return [
+        point
+        for point in points
+        if point["Timestamp"] + timedelta(seconds=period) <= now
+    ]
+
+
+def production_journey(
+    aws: Any, name: str, cleared: datetime, now: datetime
+) -> str | None:
+    """Accept independent public verification only for the journeys that observer actually exercises."""
+    supported = {"mimir-production-service-health", "mimir-production-pos-readiness"}
+    if name not in supported:
+        return None
+    from .urgent_alarm_history import journey
+
+    observation = journey(
+        aws.client("logs"), max(cleared, now - timedelta(minutes=7)), now
+    )
+    if not observation or observation.get("state") != "healthy":
+        return None
+    proof = observation.get("journey", {})
+    if not (
+        proof.get("slot") in {"mimir-prod", "mimir-idle"}
+        and proof.get("database") == "ok"
+        and proof.get("home") == proof.get("login") == 200
+        and proof.get("revision")
+    ):
+        return None
+    return (
+        f"The independent observer verified the serving route on {proof['slot']}, revision "
+        f"{proof['revision']}, database readiness, home and sign-in at {observation['observed']}. "
+        f"Provider observation {observation['event']}."
+    )
+
+
 def verified(aws: Any, row: dict, alarm: dict, now: datetime) -> str | None:
     """Corroborate this native transition, recovery window and affected workload before closure."""
-    if alarm["StateValue"] != "OK" or row["alarm"] != STAGE:
+    if alarm["StateValue"] != "OK" or "MetricName" not in alarm:
         return None
     start = datetime.fromisoformat(row["opening"])
     cw = aws.client("cloudwatch")
     history = [
         r
         for p in cw.get_paginator("describe_alarm_history").paginate(
-            AlarmName=STAGE, HistoryItemType="StateUpdate", StartDate=start, EndDate=now
+            AlarmName=row["alarm"],
+            HistoryItemType="StateUpdate",
+            StartDate=start,
+            EndDate=now,
         )
         for r in p["AlarmHistoryItems"]
     ]
@@ -230,11 +271,15 @@ def verified(aws: Any, row: dict, alarm: dict, now: datetime) -> str | None:
         Namespace=alarm["Namespace"],
         MetricName=alarm["MetricName"],
         Dimensions=alarm["Dimensions"],
-        StartTime=max(cleared, now - timedelta(minutes=10)),
+        StartTime=max(
+            cleared,
+            now - timedelta(seconds=alarm["Period"] * (alarm["EvaluationPeriods"] + 4)),
+        ),
         EndTime=now,
         Period=alarm["Period"],
         Statistics=[stat],
     )["Datapoints"]
+    points = complete_points(points, now, alarm["Period"])
     if not recovered_windows(
         points,
         cleared,
@@ -245,8 +290,17 @@ def verified(aws: Any, row: dict, alarm: dict, now: datetime) -> str | None:
         alarm["ComparisonOperator"],
     ):
         return None
-    if now - max(p["Timestamp"] for p in points) > timedelta(minutes=4):
+    if now - max(p["Timestamp"] for p in points) > timedelta(
+        seconds=max(240, 3 * alarm["Period"])
+    ):
         return None
+    if row["alarm"] != STAGE:
+        evidence = production_journey(aws, row["alarm"], cleared, now)
+        return (
+            f"Metric cleared at {cleared.isoformat()} and remained recovered for its configured window. {evidence}"
+            if evidence
+            else None
+        )
     receipt = stage_receipt(aws.client("ssm"), start, cleared)
     if receipt:
         return (
