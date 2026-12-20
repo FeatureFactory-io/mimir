@@ -197,7 +197,7 @@ def choose(report: dict, activity: str) -> tuple[dict, dict]:
         and not (ROOT / p).is_symlink()
     ]
     plan = ask(
-        "Select up to twelve exact paths needed including existing tests, URL definitions and model relations. Avoid giant monolithic files if possible. "
+        "Select up to twelve exact paths needed including at least one unit or integration test with reusable model fixtures, product services, serializer, URL definitions and model relations. Avoid giant monolithic files if possible. "
         "Return {files:[...],gap:string,ui:boolean}. Explain the missing coverage. "
         "User-visible rendering counts as UI.",
         dict(report=report, files=allowed, activity=activity),
@@ -267,6 +267,104 @@ def run_tests(phase: str, args: list[str]) -> tuple[int, list]:
     return result.returncode, cases
 
 
+def red_confirmed(code: int, cases: list) -> bool:
+    """Require an assertion on the named product symptom, rejecting incidental fixture failures."""
+    if code != 1 or not cases:
+        return False
+    for case in cases:
+        failure = case.find("failure")
+        if failure is None or "AssertionError: BPE09_REGRESSION:" not in failure.get(
+            "message", "".join(failure.itertext())
+        ):
+            return False
+    return True
+
+
+def prove_red(context: dict, sources: dict) -> tuple[list[str], str]:
+    """Correct a malformed or incidental test before permitting an implementation turn."""
+    feedback = ""
+    for attempt in range(1, 4):
+        red = ask(
+            "Extend one existing unit or integration test module. Exercise every reported product "
+            "boundary using saved model records. If there are two reported boundaries, write two tests "
+            "which fail independently. Use the lowest appropriate layer; leave browser controls for the later UI gate. "
+            "For an HTTP facade test use its actual backing authenticated detail route or serializer with real model data. "
+            "Each final assertion must test the actual symptom and use a message beginning BPE09_REGRESSION: "
+            "describing the specific missing value. Return JSON {path,before,after,nodes:[exact pytest node IDs]}. "
+            "Do not implement the fix or weaken an existing test.",
+            context | {"previous_attempt": feedback},
+        )
+        try:
+            path = red["path"]
+            nodes = red["nodes"]
+            if (
+                path.startswith("tests/e2e/")
+                or not isinstance(nodes, list)
+                or not 1 <= len(nodes) <= 5
+                or not all(
+                    isinstance(n, str)
+                    and n.startswith(path + "::")
+                    and re.fullmatch(r"[\w./:]+", n)
+                    for n in nodes
+                )
+            ):
+                raise ValueError(
+                    "Select valid proving nodes at the unit/integration boundary"
+                )
+            edit(red, sources, True)
+            code, cases = run_tests("red-" + str(attempt), nodes)
+            if red_confirmed(code, cases) and len(cases) == len(nodes):
+                (OUT / "regression.patch").write_bytes(
+                    subprocess.check_output(["git", "diff", "--binary"], cwd=ROOT)
+                )
+                return nodes, red["after"]
+            feedback = (OUT / ("red-" + str(attempt) + ".log")).read_text(
+                errors="replace"
+            )[-4500:]
+        except (KeyError, ValueError, TypeError) as error:
+            feedback = str(error)
+        subprocess.run(["git", "restore", "--", "tests"], cwd=ROOT, check=True)
+    raise ValueError(
+        "No test yet proved the reported symptom; implementation remains blocked"
+    )
+
+
+def prove_green(context: dict, sources: dict, nodes: list[str], regression: str) -> str:
+    """Keep tests frozen while correcting a rejected edit or still-failing implementation."""
+    feedback = ""
+    for attempt in range(1, 4):
+        changes = ask(
+            "Implement the minimal complete product fix for all reported paths. Return "
+            "{edits:[{path,before,after},...],diagnosis:string}. Use exact literal excerpts and the "
+            "available application definitions. Keep the regression unchanged. Interpret the prior failure "
+            "as diagnostic evidence only.",
+            context | {"regression": regression, "previous_attempt": feedback},
+        )
+        try:
+            if not 1 <= len(changes["edits"]) <= 20:
+                raise ValueError("Invalid implementation change count")
+            current = sources.copy()
+            for change in changes["edits"]:
+                path = edit(change, current, False)
+                current[path] = (ROOT / path).read_text()
+            code, cases = run_tests("green-" + str(attempt), nodes)
+            if (
+                code == 0
+                and len(cases) == len(nodes)
+                and not any(len(case) for case in cases)
+            ):
+                return changes["diagnosis"]
+            feedback = (OUT / ("green-" + str(attempt) + ".log")).read_text(
+                errors="replace"
+            )[-4500:]
+        except (KeyError, ValueError, TypeError) as error:
+            feedback = str(error)
+        for path, original in sources.items():
+            if path.startswith(APP):
+                (ROOT / path).write_text(original)
+    raise ValueError("Implementation did not satisfy the frozen regressions")
+
+
 def engineer(number: int, result: dict) -> None:
     """Obtain the failing test first, freeze it, then run the repair and release gates."""
     report = issue_report(number)
@@ -289,43 +387,10 @@ def engineer(number: int, result: dict) -> None:
         context["ui_checkpoints"] = "\n".join(
             p.read_text() for p in sorted((EDDA / "Build_Feature").glob("*-0[45]-*.md"))
         )
-    red = ask(
-        "Extend one selected test module with a new focused test. Return path,before,after,node "
-        "(exact pytest node ID),expected (literal expected in the assertion failure). No implementation edits.",
-        context,
-    )
-    test = edit(red, sources, True)
-    node = red["node"]
-    if not node.startswith(test + "::") or not re.fullmatch(r"[\w./:]+", node):
-        raise ValueError("Invalid pytest node")
-    code, cases = run_tests("red", [node])
-    failures = [c.find("failure") for c in cases]
-    if (
-        code != 1
-        or len(failures) != 1
-        or failures[0] is None
-        or not red["expected"]
-        or red["expected"] not in "".join(failures[0].itertext())
-    ):
-        raise ValueError("Red did not prove the reported assertion")
-    result.update(node=node, red=datetime.now(UTC).isoformat())
-    patch = ask(
-        "The proving test failed for the expected assertion. Now implement the minimal complete fix "
-        "across every affected product entry point. Return {edits:[{path,before,after},...],diagnosis:string}. "
-        "Each literal before excerpt must be unique in the current version after prior edits. "
-        "Preserve existing permissions and response shapes.",
-        context | {"regression": red["after"]},
-    )
-    changes = patch["edits"]
-    if not 1 <= len(changes) <= 20:
-        raise ValueError("Invalid implementation change count")
-    for change in changes:
-        path = edit(change, sources, False)
-        sources[path] = (ROOT / path).read_text()
-    code, cases = run_tests("green", [node])
-    if code or len(cases) != 1 or len(cases[0]):
-        raise ValueError("Focused regression has not passed")
-    result.update(green=datetime.now(UTC).isoformat(), diagnosis=patch["diagnosis"])
+    nodes, regression = prove_red(context, sources)
+    result.update(nodes=nodes, red=datetime.now(UTC).isoformat())
+    diagnosis = prove_green(context, sources, nodes, regression)
+    result.update(green=datetime.now(UTC).isoformat(), diagnosis=diagnosis)
     (OUT / "candidate.patch").write_bytes(
         subprocess.check_output(["git", "diff", "--binary"], cwd=ROOT)
     )
