@@ -37,10 +37,11 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
                 Condition:
                   StringLike:
-                    's3:prefix': ['drills/*/interruption/stop.json']
+                    's3:prefix': ['drills/*/interruption/stop.json', 'drills/*/replay/verified.json', 'owner/staging/*']
               - Effect: Allow
                 Action: s3:GetObject
                 Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/staging/transitions/*
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/owner/staging/*'}
               - Effect: Allow
                 Action: codebuild:BatchGetBuilds
                 Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker

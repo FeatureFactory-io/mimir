@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 from .drill_admission import active_trial, claim, read_record
 from .qualification_alarm import normalize
 from .replay_evidence import _has, _verified
+from .stage_mail_proof import verify_after_replay
 from .stage_owner_routing import MACHINE, owner_message
 
 DELIVERY = "arn:aws:states:us-east-1:411113550285:stateMachine:MimirStagingOwnerDelivery"
@@ -103,4 +104,9 @@ def handler(event: dict, context: object) -> dict:
     if recovered is None:
         return {"state":"awaiting-original-recovery"}
     accepted = deliver(states,s3,prefix,owner_message(original,execution,recovered[1]["recovered"],"recovered"))
-    return {"state":"accepted" if accepted else "sending-recovery"}
+    if not accepted:
+        return {"state":"sending-recovery"}
+    if not _has(s3,base+"replay/verified.json"):
+        return {"state":"awaiting-replay"}
+    verified = verify_after_replay(s3,base,original)
+    return {"state":"verified" if verified else "awaiting-native-delivery"}
