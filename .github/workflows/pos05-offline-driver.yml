@@ -11,7 +11,7 @@ jobs:
   drive:
     if: github.repository_id == '1067951860' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     permissions:
       id-token: write
       actions: write
@@ -34,6 +34,14 @@ jobs:
             error=$(aws lambda invoke --function-name mimir-pos05-driver --cli-binary-format raw-in-base64-out --payload "$payload" "$RUNNER_TEMP/drill.json" --query FunctionError --output text)
             test "$error" = None
           }
+          invoke "$(jq -nc --argjson driver "$GITHUB_RUN_ID" '{action:"status",driver:$driver}')"
+          if ! jq -e '.state=="refresh-inventory"' "$RUNNER_TEMP/drill.json" >/dev/null; then
+            jq -c '{state}' "$RUNNER_TEMP/drill.json"
+            exit 0
+          fi
+          inventory=$(gh api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' repos/FeatureFactory-io/mimir/actions/workflows/private-runner-inventory.yml/dispatches -f ref=heimdall-provisioning-v1)
+          inventory_run=$(jq -er '.workflow_run_id | select(type=="number" and .>0)' <<<"$inventory")
+          gh run watch "$inventory_run" --repo FeatureFactory-io/mimir --interval 5 --exit-status
           invoke "$request"
           if ! jq -e '.state=="dispatch"' "$RUNNER_TEMP/drill.json" >/dev/null; then
             jq -c '{state}' "$RUNNER_TEMP/drill.json"
