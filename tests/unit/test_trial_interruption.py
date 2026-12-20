@@ -17,3 +17,13 @@ def test_interruption_candidate_with_original_early_build_returns_event():
 @pytest.mark.parametrize("changed",[{"currentPhase":"BUILD"},{"buildStatus":"STOPPED"},{"initiator":"operator"},{"arn":"other"},{"projectName":"mimir-reviewed-publisher"},{"startTime":NOW-timedelta(hours=1)}])
 def test_interruption_candidate_with_different_origin_or_late_phase_refuses(changed):
     assert interruption_candidate(build()|changed,BUILD,NOW-timedelta(minutes=2)) is None
+
+
+def test_interruption_worker_with_overlapping_build_events_accepts_burst() -> None:
+    from pathlib import Path
+    import yaml
+
+    template = Path(__file__).resolve().parents[2] / "infra/operations/pos05-interruption.yaml"
+    resources = yaml.load(template.read_text(), Loader=yaml.BaseLoader)["Resources"]
+    capacity = int(resources["Driver"]["Properties"]["ReservedConcurrentExecutions"])
+    assert capacity >= 4

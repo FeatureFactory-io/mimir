@@ -56,7 +56,7 @@ Resources:
       Handler: scripts.operations.trial_interruption.handler
       MemorySize: 512
       Timeout: 120
-      ReservedConcurrentExecutions: 1
+      ReservedConcurrentExecutions: 4  # Overlapping build events share the conditional S3 interruption claim.
       Role: !GetAtt Execution.Arn
       Code:
         S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
