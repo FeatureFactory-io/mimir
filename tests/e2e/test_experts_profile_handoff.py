@@ -56,9 +56,23 @@ def test_maria_profile_handoff_with_browser_click_displays_full_paragraph(
     karma = page.locator('[data-testid="expert-karma-total"]:visible')
     expect(karma).to_have_text(_MARIA_KARMA)
     reading = page.get_by_test_id("expert-read-column")
-    summary = reading.locator('p[data-testid="expert-contribution-summary"]:visible')
-    assert summary.inner_text() == stored
+    summary = reading.locator('[data-testid="expert-contribution-summary"]:visible')
+    expect(summary).to_be_visible()
     expect(summary).to_have_css("-webkit-line-clamp", "none")
+
+    # Django's linebreaks filter trims outer whitespace and groups runs of newlines.
+    expected_text = stored.replace("\r\n", "\n").replace("\r", "\n").strip()
+    while "\n\n\n" in expected_text:
+        expected_text = expected_text.replace("\n\n\n", "\n\n")
+    expected_paragraphs = expected_text.split("\n\n")
+    paragraphs = summary.locator(":scope > p")
+    expect(paragraphs).to_have_count(len(expected_paragraphs))
+    for index, expected_paragraph in enumerate(expected_paragraphs):
+        paragraph = paragraphs.nth(index)
+        expect(paragraph).to_be_visible()
+        assert paragraph.inner_text() == expected_paragraph
+        expect(paragraph).to_have_css("-webkit-line-clamp", "none")
+    assert summary.inner_text() == expected_text
 
 
 def _follow_maria_profile(page: Page, profile_link: Locator, detail_url: str) -> None:
