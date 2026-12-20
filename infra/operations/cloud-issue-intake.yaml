@@ -1,0 +1,53 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Transfer original Mimir tracker wakes to their cloud investigation episodes
+Parameters:
+  GrantArn: {Type: String}
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-heimdall-issue-custody, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: ResolveIssueEpisode
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
+              - {Effect: Allow, Action: dynamodb:Query, Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger/index/lane-due'}
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem]
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
+                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue:*', 'issue-episode:*']}}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-heimdall-issue-custody
+      Runtime: python3.14
+      Handler: scripts.operations.cloud_issue_intake.handler
+      MemorySize: 256
+      Timeout: 180
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/issue-custody/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets: [{Id: AssignIssues, Arn: !GetAtt Watch.Arn}]
+  PermitClock:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Watch
+      Principal: events.amazonaws.com
+      Action: lambda:InvokeFunction
+      SourceArn: !GetAtt Clock.Arn
