@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from hashlib import sha256
+import ast
 import json
 import os
 from pathlib import Path
@@ -147,6 +148,39 @@ def issue_report(number: int) -> dict:
     }
 
 
+def context_excerpt(path: str, source: str, report: dict) -> str:
+    """Limit large modules to named definitions relevant to the reported behavior.
+
+    :param path: Validated repository path.
+    :return: Exact source excerpts for the engineering prompt.
+    """
+    if len(source) < 18000 or not path.endswith(".py"):
+        return source[:22000]
+    words = {
+        w
+        for w in re.findall(r"[a-z_]{4,}", str(report).lower())
+        if w not in {"activity", "return", "should", "fields", "issue"}
+    }
+    lines = source.splitlines(keepends=True)
+    ranked = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            part = "".join(lines[node.lineno - 1 : node.end_lineno])
+            if len(part) > 16000:
+                continue
+            name = node.name.lower()
+            score = sum((12 if w in name else 1) for w in words if w in part.lower())
+            ranked.append((score, node.lineno, node.end_lineno, part))
+    selected = []
+    for _, start, end, part in sorted(ranked, reverse=True):
+        if (
+            not any(start <= b and a <= end for a, b, _ in selected)
+            and sum(len(t) for _, _, t in selected) + len(part) < 18000
+        ):
+            selected.append((start, end, part))
+    return "\n".join(chunk for _, _, chunk in sorted(selected))
+
+
 def choose(report: dict, activity: str) -> tuple[dict, dict]:
     """Select bounded ordinary source and tests from regular tracked product files."""
     names = (
@@ -172,8 +206,6 @@ def choose(report: dict, activity: str) -> tuple[dict, dict]:
     if not 1 <= len(paths) <= 12 or any(p not in allowed for p in paths):
         raise ValueError("No bounded selection")
     sources = {p: (ROOT / p).read_text() for p in paths}
-    if sum(map(len, sources.values())) > 550000:
-        raise ValueError("Selected source exceeds the engineering context")
     return plan, sources
 
 
@@ -216,7 +248,7 @@ def run_tests(phase: str, args: list[str]) -> tuple[int, list]:
         "bpe09-tests",
         "bash",
         "-ceu",
-        "mkdir -p /tmp/home /tmp/project; cp -R /input/. /tmp/project/; cd /tmp/project; "
+        "mkdir -p /tmp/home /tmp/project; cp -R /input/. /tmp/project/; cd /tmp/project; python -m venv --system-site-packages .venv; "
         'python -m pytest "$@" --junitxml=/receipts/out.xml > /receipts/test.log 2>&1',
         "test",
         *args,
@@ -247,7 +279,12 @@ def engineer(number: int, result: dict) -> None:
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),
     )
-    context = dict(activity=activity, report=report, sources=sources, gap=plan["gap"])
+    context = dict(
+        activity=activity,
+        report=report,
+        sources={p: context_excerpt(p, text, report) for p, text in sources.items()},
+        gap=plan["gap"],
+    )
     if plan["ui"]:
         context["ui_checkpoints"] = "\n".join(
             p.read_text() for p in sorted((EDDA / "Build_Feature").glob("*-0[45]-*.md"))
