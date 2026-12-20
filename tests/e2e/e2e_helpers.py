@@ -31,7 +31,8 @@ def login(page: Page, live_server_url: str, username: str, password: str) -> Non
 def wait_for_cy_graph(page: Page, timeout: int = 10_000, min_nodes: int = 1) -> None:
     """Wait until Cytoscape is ready with at least min_nodes on the canvas."""
     page.wait_for_function(
-        f"() => window.cy !== null && window.cy.nodes().length >= {min_nodes}",
+        "minNodes => window.cy != null && window.cy.nodes().length >= minNodes",
+        arg=min_nodes,
         timeout=timeout,
     )
 

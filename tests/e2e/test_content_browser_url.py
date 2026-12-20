@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from playwright.sync_api import Page, expect
 
 from accounts.models import mark_email_verified
-from e2e_helpers import login
+from e2e_helpers import login, wait_for_cy_graph
 from methodology.models import Activity, Playbook, Workflow
 
 User = get_user_model()
@@ -74,8 +74,5 @@ class TestURLManagement:
         )
         pk = browser_playbook["pb"].pk
         page.goto(f"{live_server_url}/browser/{pk}/")
-        page.wait_for_function(
-            "() => typeof window.cy !== 'undefined' && window.cy.nodes().length >= 1",
-            timeout=15_000,
-        )
+        wait_for_cy_graph(page, timeout=15_000, min_nodes=1)
         expect(page).to_have_url(f"{live_server_url}/browser/{pk}/{_FOB63_QS}")
