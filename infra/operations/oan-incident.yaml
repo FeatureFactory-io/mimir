@@ -21,6 +21,8 @@ Resources:
             Statement:
               - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
               - {Effect: Allow, Action: logs:FilterLogEvents, Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-cloud-production-observer:*'}
+              - {Effect: Allow, Action: states:StartExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:MimirStagingOwnerDelivery'}
+              - {Effect: Allow, Action: states:DescribeExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:MimirStagingOwnerDelivery:oan-*'}
               - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
               - Effect: Allow
                 Action: [cloudwatch:DescribeAlarms,cloudwatch:DescribeAlarmHistory,cloudwatch:GetMetricStatistics,ssm:ListCommands,ssm:GetCommandInvocation]

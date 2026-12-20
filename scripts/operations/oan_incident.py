@@ -311,6 +311,106 @@ def verified(aws: Any, row: dict, alarm: dict, now: datetime) -> str | None:
     return None
 
 
+def breach_samples(state: dict, unit: str) -> str:
+    """Render only provider-observed numeric evidence; keep raw logs out of the issue."""
+    data = state.get("stateReasonData", {})
+    if isinstance(data, str):
+        data = json.loads(data)
+    points = []
+    for item in data.get("evaluatedDatapoints", [])[:12]:
+        at = datetime.fromisoformat(item["timestamp"]).astimezone(UTC).isoformat()
+        points.append(
+            f"{at}: {float(item['value']):g} {unit} ({float(item['sampleCount']):g} samples)"
+        )
+    return (
+        f"{data.get('statistic','Observed')} by period: " + ", ".join(points)
+        if points
+        else "Numeric samples unavailable in the native transition."
+    )
+
+
+def publish_observations(
+    aws: Any, tracker: Tracker, row: dict, issue: dict, alarm: dict
+) -> int:
+    """Attach provider observations to the original issue, reconciling replies after retries."""
+    marker = f"<!-- {row['id']}:observations -->"
+    number = issue["number"]
+    comments = tracker.pages(f"issues/{number}/comments")
+    existing = [
+        c
+        for c in comments
+        if c["user"]["login"] == CLOUD_ACTOR and c["body"].endswith(marker)
+    ]
+    if existing:
+        (comment,) = existing
+        return comment["id"]
+    opened = datetime.fromisoformat(row["opening"])
+    pages = (
+        aws.client("cloudwatch")
+        .get_paginator("describe_alarm_history")
+        .paginate(
+            AlarmName=row["alarm"],
+            AlarmTypes=["MetricAlarm", "CompositeAlarm"],
+            HistoryItemType="StateUpdate",
+            StartDate=opened - timedelta(seconds=1),
+            EndDate=opened + timedelta(seconds=1),
+        )
+    )
+    states = [
+        json.loads(item["HistoryData"])["newState"]
+        for page in pages
+        for item in page["AlarmHistoryItems"]
+        if item["Timestamp"] == opened
+    ]
+    if len(states) != 1 or states[0]["stateValue"] != "ALARM":
+        return 0
+    unit = alarm.get("Unit") or {
+        "HealthyHostCount": "Count",
+        "CPUUtilization": "Percent",
+        "5xxErrorRate": "Percent",
+    }.get(alarm.get("MetricName"), "source units")
+    body = breach_samples(states[0], unit)
+    if "AlarmRule" in alarm:
+        body += " Grouped monitoring coverage; inspect the child alarms for the affected capability."
+    if alarm.get("MetricName") == "5xxErrorRate":
+        body += " Exact failed-request count and affected route require the edge request evidence."
+    return tracker.comment(number, body + "\n\n" + marker)
+
+
+def stage_notice(aws: Any, row: dict, issue: dict, phase: str, body: str) -> str | None:
+    """Send a stable, tracker-linked message through the existing fixed-recipient staging route."""
+    if row["alarm"] != STAGE:
+        return None
+    from .stage_owner_dispatch import DELIVERY
+
+    token = row["id"].split(":")[1]
+    name = f"oan-{phase}-{token[:56]}"
+    payload = json.dumps(
+        dict(
+            event=token,
+            phase=phase,
+            subject=f"Mimir isolated staging — {phase}",
+            body=body + "\n\n" + issue["html_url"],
+        ),
+        sort_keys=True,
+    )
+    states = aws.client("stepfunctions")
+    try:
+        states.start_execution(stateMachineArn=DELIVERY, name=name, input=payload)
+    except states.exceptions.ExecutionAlreadyExists:
+        pass
+    result = states.describe_execution(
+        executionArn=DELIVERY.replace(":stateMachine:", ":execution:") + ":" + name
+    )
+    if result["input"] != payload or result["status"] not in {"RUNNING", "SUCCEEDED"}:
+        raise ValueError("Owner delivery requires reconciliation")
+    return (
+        json.loads(result["output"])["MessageId"]
+        if result["status"] == "SUCCEEDED"
+        else None
+    )
+
+
 def reconcile(aws: Any, table: Any, tracker: Tracker, row: dict, now: datetime) -> None:
     """Persist original issue, resolution comment and independently read-back closed state."""
     alarms = aws.client("cloudwatch").describe_alarms(
@@ -324,6 +424,32 @@ def reconcile(aws: Any, table: Any, tracker: Tracker, row: dict, now: datetime) 
         UpdateExpression="SET issue=:i, tracker_node=:n",
         ExpressionAttributeValues={":i": number, ":n": issue["node_id"]},
     )
+    observation = row.get("evidence_comment") or publish_observations(
+        aws, tracker, row, issue, alarm
+    )
+    if observation and not row.get("evidence_comment"):
+        table.update_item(
+            Key={"id": row["id"]},
+            UpdateExpression="SET evidence_comment=:c",
+            ExpressionAttributeValues={":c": int(observation)},
+        )
+    if row["alarm"] == STAGE and observation and not row.get("opening_message"):
+        evidence = tracker._read(f"{REPO_URL}/issues/comments/{int(observation)}")
+        opened = stage_notice(
+            aws,
+            row,
+            issue,
+            "opened",
+            issue["body"].split("<!--")[0].strip()
+            + "\n\n"
+            + evidence["body"].split("<!--")[0].strip(),
+        )
+        if opened:
+            table.update_item(
+                Key={"id": row["id"]},
+                UpdateExpression="SET opening_message=:m",
+                ExpressionAttributeValues={":m": opened},
+            )
     report = verified(aws, row, alarm, now)
     if not report:
         return
@@ -350,6 +476,17 @@ def reconcile(aws: Any, table: Any, tracker: Tracker, row: dict, now: datetime) 
         or not comment["body"].endswith(marker)
     ):
         raise ValueError("Closure evidence did not read back")
+    if row["alarm"] == STAGE:
+        delivered = stage_notice(
+            aws, row, issue, "recovered", comment["body"].split("<!--")[0].strip()
+        )
+        if not delivered:
+            return
+        table.update_item(
+            Key={"id": row["id"]},
+            UpdateExpression="SET recovery_message=:m",
+            ExpressionAttributeValues={":m": delivered},
+        )
     table.update_item(
         Key={"id": row["id"]},
         UpdateExpression="SET recovery_comment=:c, verified_at=:t REMOVE #lane",
