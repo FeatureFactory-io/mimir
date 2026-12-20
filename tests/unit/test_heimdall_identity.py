@@ -47,3 +47,12 @@ def test_expiry_warning_precedes_end_of_certificate():
     rule = identity.template("public certificate")["Resources"]["Expiry"]["Properties"]
     assert rule["Threshold"] == 30
     assert rule["AlarmActions"] == rule["OKActions"]
+
+
+def test_installer_with_legacy_bootstrap_call_leaves_cloud_lanes_in_place(tmp_path,monkeypatch,capsys):
+    from scripts.operations import install_event_watcher as installer
+
+    monkeypatch.setenv("HOME",str(tmp_path))
+    installer.main()
+    assert "cloud" in capsys.readouterr().out.lower()
+    assert not list(tmp_path.iterdir())
