@@ -332,7 +332,7 @@ def respond() -> None:
         print("Superseded alarm transition", event, "current state", state, flush=True)
         return
     from .stored_release_proof import archived_command
-    receipt = archived_command(session.client("s3"), label)
+    receipt = archived_command(boto3.client("s3", region_name=REGION), label)
     if receipt is None:
         receipt = _release_receipt(session, label)
         print("Verified original CI journey", receipt, flush=True)
