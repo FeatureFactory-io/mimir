@@ -14,7 +14,8 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 
 import boto3
-from .bpe09_sources import excerpt, restore_red, select_reads
+from .bpe09_sources import restore_red
+from .bpe09_workspace import implement
 
 APP = (
     "methodology/",
@@ -332,70 +333,15 @@ def prove_red(context: dict, sources: dict) -> tuple[list[str], str]:
 
 def prove_green(context: dict, sources: dict, nodes: list[str], regression: str) -> str:
     """Keep tests frozen while correcting a rejected edit or still-failing implementation."""
-    files = subprocess.check_output(
-        [
-            "git",
-            "ls-files",
-            "--",
-            "methodology",
-            "mcp_integration",
-            "accounts",
-            "factory",
-            "mimir",
-        ],
-        cwd=ROOT,
-        text=True,
-    ).splitlines()
-    inventory = [p for p in files if p.endswith(".py") and "/migrations/" not in p]
-    read_plan = ask(
-        "The provided regression is genuine and frozen. Identify actual product entry points from the "
-        "inventory. Request the specific source definitions necessary for implementation, including "
-        "the backing REST serializer, prompt builder, relation models, and URL configuration when relevant. "
-        "Return {reads:[{path:string,symbols:[definition names]}]}. Empty symbols reads the first 24KB. "
-        "Do not propose a patch in this step.",
-        {"report": context["report"], "regression": regression, "files": inventory},
-    )
-    evidence = {}
-    for path, symbols in select_reads(read_plan.get("reads", []), inventory).items():
-        content = (ROOT / path).read_text()
-        evidence[path] = excerpt(ROOT, path, symbols) if symbols else ""
-        if not evidence[path]:
-            evidence[path] = context_excerpt(path, content, context["report"])
-        if path.startswith(APP):
-            sources[path] = (ROOT / path).read_text()
-    context = dict(context, sources=context["sources"] | evidence)
-    feedback = ""
-    for attempt in range(1, 4):
-        changes = ask(
-            "Implement the minimal complete product fix for all reported paths. Return "
-            "{edits:[{path,before,after},...],diagnosis:string}. Use exact literal excerpts and the "
-            "available application definitions. Keep the regression unchanged. Interpret the prior failure "
-            "as diagnostic evidence only.",
-            context | {"regression": regression, "previous_attempt": feedback},
-        )
-        try:
-            if not 1 <= len(changes["edits"]) <= 20:
-                raise ValueError("Invalid implementation change count")
-            current = sources.copy()
-            for change in changes["edits"]:
-                path = edit(change, current, False)
-                current[path] = (ROOT / path).read_text()
-            code, cases = run_tests("green-" + str(attempt), nodes)
-            if (
-                code == 0
-                and len(cases) == len(nodes)
-                and not any(len(case) for case in cases)
-            ):
-                return changes["diagnosis"]
-            feedback = (OUT / ("green-" + str(attempt) + ".log")).read_text(
-                errors="replace"
-            )[-4500:]
-        except (KeyError, ValueError, TypeError) as error:
-            feedback = str(error)
-        for path, original in sources.items():
-            if path.startswith(APP):
-                (ROOT / path).write_text(original)
-    raise ValueError("Implementation did not satisfy the frozen regressions: " + feedback[-450:])
+    def verify(turn: int) -> tuple[bool, str]:
+        label = "green-" + str(turn + 1)
+        code, cases = run_tests(label, nodes)
+        passed = code == 0 and len(cases) == len(nodes) and not any(len(c) for c in cases)
+        return passed, (OUT / (label + ".log")).read_text(errors="replace")[-6500:]
+
+    brief = {key: context[key] for key in ("activity", "report", "gap")}
+    brief["frozen_regression"] = regression
+    return implement(ROOT, brief, nodes, ask, verify)
 
 
 def engineer(number: int, result: dict) -> None:

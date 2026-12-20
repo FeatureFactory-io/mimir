@@ -154,7 +154,9 @@ def reconcile_discovery(aws: Any, table: Any, row: dict, handoff: dict) -> None:
         return
     key = f"engineering/bpe09/{row['id']}/{build.split(':')[-1]}/result.json"
     record = json.loads(aws.client("s3").get_object(Bucket=BUCKET, Key=key)["Body"].read())
-    if (record.get("case"), record.get("build"), record.get("failure")) != (row["id"], build, "Invalid source requests"):
+    if (record.get("case"), record.get("build")) != (row["id"], build):
+        return
+    if record.get("failure") not in {"Invalid source requests", "Implementation did not satisfy the frozen regressions: Edit did not match the selected source and activity phase"}:
         return
     table.update_item(Key={"id": row["id"]},
         ConditionExpression="bpe09_handoff.#s=:blocked AND bpe09_handoff.build_id=:b",
