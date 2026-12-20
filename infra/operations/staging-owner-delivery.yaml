@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Fixed-recipient isolated staging owner delivery with independent provider receipts
+Resources:
+  MailConfig:
+    Type: AWS::SES::ConfigurationSet
+    Properties: {Name: mimir-staging-owner}
+  ReceiptTopic:
+    Type: AWS::SNS::Topic
+    Properties: {TopicName: mimir-staging-owner-mail-results}
+  AllowSES:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref ReceiptTopic]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ses.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref ReceiptTopic
+            Condition:
+              StringEquals: {'AWS:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnEquals: {'AWS:SourceArn': !Sub 'arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/mimir-staging-owner'}
+  ProviderResults:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: AllowSES
+    Properties:
+      ConfigurationSetName: !Ref MailConfig
+      EventDestination:
+        Name: delivery-receipts
+        Enabled: true
+        MatchingEventTypes: [send, delivery, bounce, reject, complaint, deliveryDelay]
+        SnsDestination: {TopicARN: !Ref ReceiptTopic}
+  Receipts:
+    Type: AWS::SQS::Queue
+    Properties: {QueueName: mimir-staging-owner-mail-results, MessageRetentionPeriod: 1209600, SqsManagedSseEnabled: true}
+  AllowTopic:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Receipts]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Receipts.Arn
+            Condition: {ArnEquals: {'aws:SourceArn': !Ref ReceiptTopic}}
+  Subscribe:
+    Type: AWS::SNS::Subscription
+    DependsOn: AllowTopic
+    Properties: {TopicArn: !Ref ReceiptTopic, Endpoint: !GetAtt Receipts.Arn, Protocol: sqs}
+  DeliveryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: OnlyDesignatedOwner
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ses:SendEmail
+                Resource:
+                  - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/featurefactory.io
+                  - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/mimir-staging-owner
+                Condition:
+                  StringEquals: {'ses:FromAddress': noreply@featurefactory.io}
+                  'ForAllValues:StringEquals': {'ses:Recipients': [denis@nyu.edu]}
+  Delivery:
+    Type: AWS::StepFunctions::StateMachine
+    DependsOn: ProviderResults
+    Properties:
+      StateMachineName: MimirStagingOwnerDelivery
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt DeliveryRole.Arn
+      Definition:
+        StartAt: SendOriginal
+        States:
+          SendOriginal:
+            Type: Task
+            Resource: arn:aws:states:::aws-sdk:sesv2:sendEmail
+            Parameters:
+              FromEmailAddress: noreply@featurefactory.io
+              Destination: {ToAddresses: [denis@nyu.edu]}
+              ConfigurationSetName: mimir-staging-owner
+              EmailTags:
+                - {Name: incident, 'Value.$': '$.event'}
+                - {Name: phase, 'Value.$': '$.phase'}
+              Content:
+                Simple:
+                  Subject: {'Data.$': '$.subject', Charset: UTF-8}
+                  Body: {Text: {'Data.$': '$.body', Charset: UTF-8}}
+            End: true
