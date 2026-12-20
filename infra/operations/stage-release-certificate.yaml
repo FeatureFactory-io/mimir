@@ -49,3 +49,46 @@ Resources:
   Permit:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref Archive, Principal: events.amazonaws.com, SourceArn: !GetAtt Success.Arn}
+  ClockLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-postdelivery-preflight, RetentionInDays: 30}
+  ClockRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: RequestInstalledWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt ClockLog.Arn}
+              - {Effect: Allow, Action: elasticbeanstalk:DescribeEnvironments, Resource: '*'}
+              - {Effect: Allow, Action: cloudwatch:DescribeAlarms, Resource: !Sub 'arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts'}
+              - {Effect: Allow, Action: states:ListExecutions, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:MimirHeimdallStageIncident'}
+              - {Effect: Allow, Action: codebuild:StartBuild, Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker'}
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/active.json'}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'delivery/verified/e-nqpq6zmmpb/qual-ci-*.json'}}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-postdelivery-preflight
+      Runtime: python3.14
+      Handler: scripts.operations.postdelivery_preflight.handler
+      Timeout: 30
+      Role: !GetAtt ClockRole.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/stage-release-certificate/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(15 minutes)
+      Targets: [{Id: CheckCurrentDelivery, Arn: !GetAtt Watch.Arn}]
+  PermitClock:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref Watch, Principal: events.amazonaws.com, SourceArn: !GetAtt Clock.Arn}
