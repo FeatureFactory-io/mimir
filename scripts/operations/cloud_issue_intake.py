@@ -204,7 +204,7 @@ def handler(event: dict, context: Any) -> dict:
         query["ExclusiveStartKey"]=page["LastEvaluatedKey"]
     tracker=tracker or Tracker(aws)
     from .bpe09_handoff import route_pending
-    dispatched=route_pending(table,tracker)
+    dispatched=route_pending(table,tracker,aws)
     missed=recover(table,tracker.pages("issues", state="all"),datetime.now(UTC))
     promotions=recover_promotions(tracker,table,datetime.now(UTC))
     builds=finish_quiet_deployments(table,tracker,datetime.now(UTC))

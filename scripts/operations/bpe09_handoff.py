@@ -100,7 +100,7 @@ def publish_request(tracker: Any, row: dict) -> int | None:
     return tracker.comment(number, body)
 
 
-def route_pending(table: Any, tracker: Any) -> int:
+def route_pending(table: Any, tracker: Any, aws: Any = None) -> int:
     """Reconcile engineering handoffs and expose waiting cases on their original tracker threads."""
     count = 0
     args = dict(
@@ -128,6 +128,10 @@ def route_pending(table: Any, tracker: Any) -> int:
                         ConditionExpression="attribute_exists(bpe09_handoff)",
                         ExpressionAttributeValues={":c": comment},
                     )
+            if aws is not None and row.get("bpe09_comment"):
+                from .bpe09_dispatch import reconcile
+
+                reconcile(aws, table, tracker, row)
         if not page.get("LastEvaluatedKey"):
             return count
         args["ExclusiveStartKey"] = page["LastEvaluatedKey"]

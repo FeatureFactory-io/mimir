@@ -1,0 +1,113 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Run a project-qualified engineering child against original issue custody and a disposable database
+Parameters:
+  SourceRevision: {Type: String, AllowedPattern: '[0-9a-f]{40}'}
+Resources:
+  PublisherLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /mimir/operations/bpe09-receiver, RetentionInDays: 30}
+  PublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: codebuild.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}
+              ArnEquals: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-bpe09-receiver'}
+      Policies:
+        - PolicyName: EngineeringEvidence
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt PublisherLog.Arn}
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/131.0/75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e.zip'}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+  Publisher:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: mimir-bpe09-receiver
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 180
+      ServiceRole: !GetAtt PublisherRole.Arn
+      Artifacts: {Type: NO_ARTIFACTS}
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_LARGE
+        Image: aws/codebuild/standard:8.0
+        PrivilegedMode: true
+        EnvironmentVariables:
+          - {Name: HEIMDALL_REVISION, Value: !Ref SourceRevision}
+      LogsConfig:
+        CloudWatchLogs: {Status: ENABLED, GroupName: !Ref PublisherLog}
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 22
+              commands:
+                - npm install --global @openai/codex@0.174.0
+            build:
+              commands:
+                - |
+                  set -eu
+                  git init -q /tmp/controller
+                  cd /tmp/controller
+                  git fetch --depth=1 https://github.com/FeatureFactory-io/mimir.git "$HEIMDALL_REVISION"
+                  git checkout -q --detach FETCH_HEAD
+                  test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
+                  git clone --depth=1 https://github.com/FeatureFactory-io/mimir.git /tmp/application
+                  packet=75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e
+                  aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/131.0/$packet.zip" /tmp/packet.zip >/dev/null
+                  echo "$packet  /tmp/packet.zip" | sha256sum --check
+                  unzip -q /tmp/packet.zip -d /tmp/edda
+                  mkdir /tmp/dependencies
+                  cp requirements.txt requirements-facade.txt /tmp/dependencies/
+                  docker build --tag bpe09-tests -f scripts/operations/bpe09-tests.Dockerfile /tmp/dependencies
+                  python3 -m venv /tmp/controller-env
+                  /tmp/controller-env/bin/pip install -q boto3
+                  /tmp/controller-env/bin/python -m scripts.operations.bpe09_receiver
+  DispatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: StartFixedReceiver
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement: [{Effect: Allow, Action: codebuild:StartBuild, Resource: !GetAtt Publisher.Arn}]
+  Dispatch:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: MimirBpe09Dispatch
+      RoleArn: !GetAtt DispatchRole.Arn
+      Definition:
+        StartAt: StartEngineering
+        States:
+          StartEngineering:
+            Type: Task
+            Resource: arn:aws:states:::aws-sdk:codebuild:startBuild
+            Parameters:
+              ProjectName: !Ref Publisher
+              IdempotencyToken.$: $.token
+              EnvironmentVariablesOverride:
+                - {Name: HEIMDALL_CASE, Value.$: $.episode, Type: PLAINTEXT}
+            ResultSelector: {build.$: $.Build.Id}
+            End: true
