@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Observe enrolled AWS public service notices independently of GitHub
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-heimdall-provider-advisories, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: ObserveProviderNotices
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
+                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['provider:*']}}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/notices/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-heimdall-provider-advisories
+      Runtime: python3.14
+      Handler: scripts.operations.cloud_source_watch.provider_handler
+      MemorySize: 256
+      Timeout: 120
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/provider-advisories/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets: [{Id: ObserveFeeds, Arn: !GetAtt Watch.Arn}]
+  PermitClock:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Watch
+      Principal: events.amazonaws.com
+      Action: lambda:InvokeFunction
+      SourceArn: !GetAtt Clock.Arn

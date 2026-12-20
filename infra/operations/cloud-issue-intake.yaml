@@ -26,7 +26,7 @@ Resources:
                 Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
                 Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue:*', 'issue-episode:*', 'issue-watch:*']}}
               - Effect: Allow
-                Action: dynamodb:UpdateItem
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
                 Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
                 Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['deployment:*']}}
   Watch:
