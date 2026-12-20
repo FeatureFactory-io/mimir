@@ -20,6 +20,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: logs:FilterLogEvents, Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-cloud-production-observer:*'}
               - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
               - Effect: Allow
                 Action: [cloudwatch:DescribeAlarms,cloudwatch:DescribeAlarmHistory,cloudwatch:GetMetricStatistics,ssm:ListCommands,ssm:GetCommandInvocation]
