@@ -70,6 +70,54 @@ def dispatch_case(table: Any, builds: Any, row: dict, now: datetime) -> bool:
     return True
 
 
+def dispatch_verification(table: Any, builds: Any, row: dict, now: datetime) -> bool:
+    """Bind the independent reviewer to the exact versioned engineering candidate."""
+    ref = row.get("cloud_investigation", {})
+    if (
+        ref.get("state") != "candidate-awaiting-verification"
+        or row.get("integration_receipt")
+        or row.get("lane") != "engineering"
+        or row.get("disposition") != "investigate"
+    ):
+        return False
+    old = row.get("verification_dispatch", {})
+    if old and old.get("candidate") == ref["version"]:
+        if now.timestamp() < int(old["at"]) + RETRY_SECONDS:
+            return False
+        (previous,) = builds.batch_get_builds(ids=[old["build"]])["builds"]
+        if previous["buildStatus"] in ACTIVE or int(old["attempt"]) >= 3:
+            return False
+    attempt = int(old.get("attempt", 0)) + 1
+    token = sha256(f"{row['id']}/{ref['version']}/{attempt}".encode()).hexdigest()
+    job = builds.start_build(
+        projectName="mimir-heimdall-bug-verification",
+        idempotencyToken=token,
+        environmentVariablesOverride=[
+            dict(name="HEIMDALL_CASE", value=row["id"], type="PLAINTEXT")
+        ],
+    )["build"]
+    values = {
+        ":ref": ref,
+        ":new": dict(
+            build=job["id"],
+            at=int(now.timestamp()),
+            candidate=ref["version"],
+            attempt=attempt,
+        ),
+    }
+    condition = "attribute_not_exists(verification_dispatch)"
+    if old:
+        condition = "verification_dispatch=:old"
+        values[":old"] = old
+    table.update_item(
+        Key={"id": row["id"]},
+        ConditionExpression="cloud_investigation=:ref AND " + condition,
+        UpdateExpression="SET verification_dispatch=:new",
+        ExpressionAttributeValues=values,
+    )
+    return True
+
+
 def dispatch_pending(table: Any, builds: Any, now: datetime) -> int:
     """Read pending engineering episodes from the original lane and reconcile each attempt."""
     args = dict(
@@ -85,6 +133,7 @@ def dispatch_pending(table: Any, builds: Any, now: datetime) -> int:
                 )
                 if row:
                     count += int(dispatch_case(table, builds, row, now))
+                    count += int(dispatch_verification(table, builds, row, now))
         if not page.get("LastEvaluatedKey"):
             return count
         args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
