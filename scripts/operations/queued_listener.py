@@ -5,8 +5,9 @@ from typing import Any, Callable
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import boto3
+from botocore.exceptions import ClientError
 
-from .cloud_runner_recovery import MAX_INVENTORY_AGE, QUAL_REVISION, admit_idle_listener, original_ticket
+from .cloud_runner_recovery import MAX_INVENTORY_AGE, QUAL_REVISION, admit_idle_listener, admit_job, original_ticket
 from .private_pool import BUCKET, KEY
 
 REPO = "https://api.github.com/repos/FeatureFactory-io/mimir"
@@ -91,6 +92,50 @@ def _exclude_competing_releases(token: str, original: int) -> None:
             require_exclusive_delivery(complete_state(state, ref, token, _read), original)
 
 
+def refresh_for_job(store: Any, run: int, job: int, now: datetime, dispatch: Callable[[], None]) -> Record:
+    """Ask GitHub for current evidence once per pending job per five-minute window.
+
+    :param store: Private versioned operations bucket client.
+    :param run: Original validated protected release run.
+    :param job: Original queued private job.
+    :param now: Cloud time of the evidence request.
+    :param dispatch: Fixed GitHub inventory-only request.
+    :return: Request or waiting state.
+    :raises ClientError: If the durable claim cannot be established.
+    """
+    window = int(now.timestamp()) // 300
+    key = f"provider/runner-groups/3/refresh/{run}/{job}/{window}.json"
+    try:
+        store.put_object(Bucket=BUCKET, Key=key, IfNoneMatch="*", ContentType="application/json",
+                         Body=json.dumps({"run":run,"job":job,"requested":now.isoformat()}).encode())
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "PreconditionFailed":
+            raise
+        return {"state":"awaiting-protected-inventory"}
+    dispatch()
+    print(json.dumps({"inventory_requested":True,"run":run,"job":job}), flush=True)
+    return {"state":"requested-protected-inventory"}
+
+
+def _request_inventory(token: str) -> None:
+    request = Request(REPO+"/dispatches", method="POST",
+                      data=b'{"event_type":"mimir-refresh-runner-inventory"}',
+                      headers={"Authorization":"Bearer "+token,"Content-Type":"application/json",
+                               "Accept":"application/vnd.github+json"})
+    with build_opener(FixedOrigin).open(request, timeout=10) as response:
+        if response.status != 204:
+            raise ValueError("GitHub did not acknowledge the protected inventory request")
+
+
+def _stale_observation(session: boto3.Session, now: datetime) -> Record:
+    token = _grant(session, now)
+    candidate = _queued(token)
+    if candidate is None:
+        return {"state":"waiting-for-next-inventory"}
+    run, job = admit_job(*candidate)
+    return refresh_for_job(session.client("s3"),run,job,now,lambda: _request_inventory(token))
+
+
 def handler(event: Record, context: object) -> Record:
     """Start one bounded automation after verifying the original job and enrolled host.
 
@@ -104,10 +149,12 @@ def handler(event: Record, context: object) -> Record:
     receipt = json.loads(obj["Body"].read())
     now = datetime.now(UTC)
     age = now - datetime.fromisoformat(receipt["observed"])
-    if age > timedelta(minutes=30) or age < -timedelta(seconds=30):
+    if age < -timedelta(seconds=30):
         raise ValueError("Scheduled private runner inventory is missing or time-skewed")
     if age > MAX_INVENTORY_AGE:
-        return {"state": "waiting-for-next-inventory"}
+        if event.get("check") == "before-listener-exercise":
+            return {"state":"waiting-for-next-inventory"}
+        return _stale_observation(session, now)
     if receipt["runner"] is None:
         raise ValueError("Private group has no enrolled worker; enrollment recovery required")
     if event.get("check") == "before-listener-exercise":

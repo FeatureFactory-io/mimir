@@ -85,6 +85,10 @@ Resources:
                 Action: s3:GetObject
                 Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/runner-groups/3/current.json
               - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/runner-groups/3/refresh/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+              - Effect: Allow
                 Action: ssm:StartAutomationExecution
                 Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:automation-definition/${Resume}:1
               - Effect: Allow
