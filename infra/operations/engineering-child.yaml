@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Run a project-qualified engineering child against original issue custody and a disposable database
+Parameters:
+  SourceRevision: {Type: String, AllowedPattern: '[0-9a-f]{40}'}
+  GrantArn: {Type: String}
+Resources:
+  PublisherLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /mimir/operations/heimdall-engineering, RetentionInDays: 30}
+  PublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: codebuild.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}
+              ArnEquals: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-engineering'}
+      Policies:
+        - PolicyName: ReviewedPublication
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt PublisherLog.Arn}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
+              - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger', Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue-episode:*']}}}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/qualification/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+  Publisher:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: mimir-heimdall-engineering
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 45
+      ServiceRole: !GetAtt PublisherRole.Arn
+      Artifacts: {Type: NO_ARTIFACTS}
+      Environment: {Type: LINUX_CONTAINER, ComputeType: BUILD_GENERAL1_MEDIUM, Image: 'aws/codebuild/standard:8.0', PrivilegedMode: false}
+      LogsConfig:
+        CloudWatchLogs: {Status: ENABLED, GroupName: !Ref PublisherLog}
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              commands:
+                - |
+                  set -eu
+                  curl --fail --silent --show-error --location https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz -o /tmp/gh.tgz
+                  echo '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e  /tmp/gh.tgz' | sha256sum --check
+                  tar -xzf /tmp/gh.tgz -C /tmp gh_2.108.0_linux_amd64/bin/gh
+                  install -m 0755 /tmp/gh_2.108.0_linux_amd64/bin/gh /usr/local/bin/gh
+                - npm install --global @openai/codex@0.174.0
+            build:
+              commands:
+                - |
+                  set -eu
+                  grant=$(aws secretsmanager get-secret-value --secret-id /mimir/heimdall/github-installation --query SecretString --output text)
+                  GH_TOKEN=$(printf '%s' "$grant" | jq -er 'select(.repository == "FeatureFactory-io/mimir" and .installation_id == "194942136" and (.expires_at | fromdateiso8601) > (now + 120)) | .token')
+                  unset grant
+                  export GH_TOKEN GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
+                  actor=$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login')
+                  test "$actor" = 'featurefactory-mimir-heimdall[bot]'
+                  test "$(gh api repos/FeatureFactory-io/mimir --jq .id)" = '1067951860'
+                  git init -q /tmp/mimir
+                  cd /tmp/mimir
+                  git remote add origin https://github.com/FeatureFactory-io/mimir.git
+                  git -c 'credential.helper=!gh auth git-credential' fetch --depth=1 origin "$HEIMDALL_REVISION"
+                  git checkout --quiet --detach FETCH_HEAD
+                  test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
+                  export HEIMDALL_CLOUD_ACTOR="$actor"
+                  export CODEX_HOME="$(mktemp -d)"
+                  trap 'rm -rf "$CODEX_HOME"' EXIT
+                  test -r .agents/skills/prepare-heimdall-cloud/SKILL.md
+                  bash scripts/operations/qualify_engineering_child.sh
