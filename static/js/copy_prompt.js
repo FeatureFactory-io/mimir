@@ -168,9 +168,7 @@
     /**
      * Copy through a temporary textarea and ``execCommand``.
      *
-     * Needed because ``navigator.clipboard`` exists only in secure contexts (HTTPS or
-     * localhost): on a plain-HTTP origin it is undefined, and it can also reject when the
-     * page lacks permission. ``execCommand`` is deprecated but works in a user gesture.
+     * Used when the Clipboard API's ``writeText`` method is unavailable.
      *
      * @param {string} text Prompt to place on the clipboard.
      * @returns {boolean} True when the browser reported the copy as done.
@@ -194,22 +192,18 @@
     }
 
     /**
-     * Write text with the Clipboard API, falling back to ``legacyCopy``.
+     * Write text with the Clipboard API when ``writeText`` is available.
      *
      * @param {string} text Prompt to place on the clipboard.
-     * @returns {Promise<void>} Resolves once copied; rejects when every method failed.
+     * @returns {Promise<void>} Resolves on success and rejects on failure.
      */
     async function writeToClipboard(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            try {
-                await navigator.clipboard.writeText(text);
-                return;
-            } catch (err) {
-                console.warn("[copy-prompt] Clipboard API rejected, trying fallback", err);
-            }
+            await navigator.clipboard.writeText(text);
+            return;
         }
         if (!legacyCopy(text)) {
-            throw new Error("Clipboard unavailable: API missing or denied and fallback failed");
+            throw new Error("Clipboard unavailable: API missing and fallback failed");
         }
     }
 
