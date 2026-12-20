@@ -1,0 +1,67 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Publish reviewed repository changes independently of the staging incident worker
+Parameters:
+  GrantArn: {Type: String}
+Resources:
+  PublisherLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /mimir/operations/reviewed-publisher, RetentionInDays: 30}
+  PublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: codebuild.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}
+              ArnEquals: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-reviewed-publisher'}
+      Policies:
+        - PolicyName: ReviewedPublication
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt PublisherLog.Arn}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
+  Publisher:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: mimir-reviewed-publisher
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 10
+      ServiceRole: !GetAtt PublisherRole.Arn
+      Artifacts: {Type: NO_ARTIFACTS}
+      Environment: {Type: LINUX_CONTAINER, ComputeType: BUILD_GENERAL1_SMALL, Image: 'aws/codebuild/standard:7.0', PrivilegedMode: false}
+      LogsConfig:
+        CloudWatchLogs: {Status: ENABLED, GroupName: !Ref PublisherLog}
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              commands:
+                - |
+                  set -eu
+                  curl --fail --silent --show-error --location https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz -o /tmp/gh.tgz
+                  echo '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e  /tmp/gh.tgz' | sha256sum --check
+                  tar -xzf /tmp/gh.tgz -C /tmp gh_2.108.0_linux_amd64/bin/gh
+                  install -m 0755 /tmp/gh_2.108.0_linux_amd64/bin/gh /usr/local/bin/gh
+            build:
+              commands:
+                - |
+                  set -eu
+                  grant=$(aws secretsmanager get-secret-value --secret-id /mimir/heimdall/github-installation --query SecretString --output text)
+                  GH_TOKEN=$(printf '%s' "$grant" | jq -er 'select(.repository == "FeatureFactory-io/mimir" and .installation_id == "194942136" and (.expires_at | fromdateiso8601) > (now + 120)) | .token')
+                  unset grant
+                  export GH_TOKEN GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
+                  actor=$(gh api graphql -f query='{viewer{login}}' --jq '.data.viewer.login')
+                  test "$actor" = 'featurefactory-mimir-heimdall[bot]'
+                  test "$(gh api repos/FeatureFactory-io/mimir --jq .id)" = '1067951860'
+                  git init -q /tmp/mimir
+                  cd /tmp/mimir
+                  git remote add origin https://github.com/FeatureFactory-io/mimir.git
+                  # REVIEWED_CHANGE
+                  printf 'Verified Mimir repository publisher %s\n' "$actor"
