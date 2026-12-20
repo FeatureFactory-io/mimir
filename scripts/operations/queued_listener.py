@@ -12,6 +12,7 @@ from .private_pool import BUCKET, KEY
 
 REPO = "https://api.github.com/repos/FeatureFactory-io/mimir"
 AUTOMATION = "MimirRecoverOriginalStagingJob"
+RUNBOOK_HASH = "b9df4d3e30f82fe79809374c8d89df84917473220388a25d92e8d3d830b18076"
 Record = dict[str, Any]
 
 
@@ -136,6 +137,18 @@ def _stale_observation(session: boto3.Session, now: datetime) -> Record:
     return refresh_for_job(session.client("s3"),run,job,now,lambda: _request_inventory(token))
 
 
+def confirm_runbook(document: Record) -> None:
+    """Check the installed runbook content before requesting its exact numeric version.
+
+    :param document: Independent Systems Manager readback of the enrolled automation.
+    :raises ValueError: If ownership, content or version differs from the qualified install.
+    """
+    expected = dict(Name=AUTOMATION, Owner="411113550285", Status="Active",
+                    Hash=RUNBOOK_HASH, DocumentVersion="1", DocumentType="Automation")
+    if any(document.get(key) != value for key, value in expected.items()):
+        raise ValueError("The deployed private recovery runbook changed")
+
+
 def handler(event: Record, context: object) -> Record:
     """Start one bounded automation after verifying the original job and enrolled host.
 
@@ -175,7 +188,9 @@ def handler(event: Record, context: object) -> Record:
         raise ValueError("Original queued job changed during admission")
     run, jobs = latest
     ticket = original_ticket(receipt, run, jobs, datetime.now(UTC))
-    result = session.client("ssm").start_automation_execution(DocumentName=AUTOMATION, DocumentVersion="1",
+    ssm = session.client("ssm")
+    confirm_runbook(ssm.describe_document(Name=AUTOMATION, DocumentVersion="1")["Document"])
+    result = ssm.start_automation_execution(DocumentName=AUTOMATION, DocumentVersion="1",
         Parameters={"Run": [str(run["id"])], "Job": [str(jobs[0]["id"])]}, ClientToken=ticket)
     response = {"automation": result["AutomationExecutionId"], "run": run["id"], "job": jobs[0]["id"], "inventory": obj["VersionId"]}
     print(json.dumps(response), flush=True)
