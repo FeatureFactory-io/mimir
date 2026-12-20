@@ -1,0 +1,54 @@
+{
+  "checked_at": "2026-12-20T21:53:48.844307+00:00",
+  "url": "https://mimir.featurefactory.io/playbooks/3/workflows/173/activities/739/",
+  "actual_clipboard_links": [
+    "http://mimir.featurefactory.io/playbooks/3/workflows/173/activities/739/"
+  ],
+  "relationship_lines": [],
+  "page_artifact_links": [
+    {
+      "name": "Issue Tracker Intake Binding",
+      "href": "https://mimir.featurefactory.io/artifacts/401/"
+    },
+    {
+      "name": "Operational Metric and Alarm Catalog",
+      "href": "https://mimir.featurefactory.io/artifacts/394/"
+    },
+    {
+      "name": "Operations Activation Record",
+      "href": "https://mimir.featurefactory.io/artifacts/421/"
+    },
+    {
+      "name": "Operations Contract",
+      "href": "https://mimir.featurefactory.io/artifacts/392/"
+    },
+    {
+      "name": "Operations Readiness Record",
+      "href": "https://mimir.featurefactory.io/artifacts/400/"
+    },
+    {
+      "name": "Request Trace Evidence",
+      "href": "https://mimir.featurefactory.io/artifacts/393/"
+    },
+    {
+      "name": "Responder Configuration",
+      "href": "https://mimir.featurefactory.io/artifacts/397/"
+    },
+    {
+      "name": "Service Recovery Runbooks",
+      "href": "https://mimir.featurefactory.io/artifacts/399/"
+    },
+    {
+      "name": "Sev 1 Hotfix Route",
+      "href": "https://mimir.featurefactory.io/artifacts/431/"
+    },
+    {
+      "name": "Incident Investigation Record",
+      "href": "https://mimir.featurefactory.io/artifacts/417/"
+    },
+    {
+      "name": "Recovery Verification Record",
+      "href": "https://mimir.featurefactory.io/artifacts/418/"
+    }
+  ]
+}

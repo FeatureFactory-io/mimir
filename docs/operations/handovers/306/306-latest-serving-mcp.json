@@ -1,0 +1,35 @@
+{
+  "checked_at": "2026-12-20T21:56:14.084Z",
+  "method": "get_activity",
+  "returned_fields": [
+    "id",
+    "workflow_id",
+    "name",
+    "guidance",
+    "phase_id",
+    "order",
+    "predecessor_id",
+    "predecessor_name",
+    "agent_id",
+    "agent_name",
+    "skills"
+  ],
+  "activity_id": 739,
+  "workflow_id": 173,
+  "phase_id": 9,
+  "predecessor_id": 738,
+  "agent_id": 75,
+  "skill_ids": [
+    228,
+    250,
+    10,
+    32,
+    33,
+    236,
+    12,
+    265,
+    230,
+    258,
+    227
+  ]
+}

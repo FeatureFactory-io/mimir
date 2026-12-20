@@ -1,0 +1,265 @@
+{
+  "issue": "https://github.com/FeatureFactory-io/mimir/issues/306",
+  "as_of": "2026-12-20T20:20:56.552556+00:00",
+  "active": [],
+  "attempts": [
+    {
+      "status": "FAILED",
+      "started": "2026-12-20T18:32:13.636000+00:00",
+      "finished": "2026-12-20T18:35:09.137000+00:00",
+      "result": {
+        "case": "issue-episode:306:opened",
+        "build": "mimir-bpe09-receiver:74d8a80d-66d1-473a-b136-86e6e46e2ab8",
+        "state": "blocked",
+        "accepted": "2026-12-20T18:34:44.426688+00:00",
+        "gap": "The reported regression calls for assertions on actual clipboard text, including preserved guidance and navigable absolute relationship links, and on the public MCP facade response, including stable related IDs, artifact IDs for input bindings, required and optional inputs, and absent or multiple relations. Regression coverage should also preserve existing fields, access checks, and legacy MCP behavior. The supplied paths identify relevant tests, but their current assertions are unavailable.",
+        "ui": true,
+        "source": "15d7d158c12ae0a64dab5b3d8e28d91abf8dc95d",
+        "failure": "'in <string>' requires string as left operand, not bool",
+        "finished": "2026-12-20T18:35:08.432627+00:00"
+      },
+      "result_uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/74d8a80d-66d1-473a-b136-86e6e46e2ab8/result.json",
+      "result_version": "TSM_QiYvVdLxSdFdjN6RxhAOOgCxbZdt",
+      "suites": {
+        "red.xml": {
+          "total": 1,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "version": "8tbdkAfAIPn6w0ulR3lQmnCM7nP4GgrQ"
+        }
+      }
+    },
+    {
+      "status": "FAILED",
+      "started": "2026-12-20T18:39:09.538000+00:00",
+      "finished": "2026-12-20T18:41:38.498000+00:00",
+      "result": {
+        "case": "issue-episode:306:opened",
+        "build": "mimir-bpe09-receiver:5ade0ce6-2adc-4f29-8020-7c7d34c22a15",
+        "state": "blocked",
+        "accepted": "2026-12-20T18:41:10.872713+00:00",
+        "gap": "The report identifies a regression scenario that needs coverage at the actual browser clipboard and deployed MCP facade entry points. Use shared model fixtures with empty and multiple relations and distinct input binding and artifact IDs. Assert that the clipboard retains guidance and includes navigable absolute links, and that the facade retains existing fields and returns stable IDs for linked inputs, outputs, dependencies, the agent, skills, rules, and applicable context, including successors and required versus optional inputs. Verify existing access checks and legacy MCP behavior. The file list alone does not establish which assertions already exist.",
+        "ui": true,
+        "source": "e78e1f1da9cc1063001094618dd88c0bcb877927",
+        "nodes": [
+          "tests/integration/test_copy_prompt.py::test_copy_activity_prompt_includes_absolute_relationship_links",
+          "tests/integration/test_copy_prompt.py::test_mcp_activity_detail_includes_saved_relationship_ids"
+        ],
+        "red": "2026-12-20T18:41:36.459471+00:00",
+        "failure": "Engineering assessment requires additional investigation",
+        "finished": "2026-12-20T18:41:37.770515+00:00"
+      },
+      "result_uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/5ade0ce6-2adc-4f29-8020-7c7d34c22a15/result.json",
+      "result_version": "lFt.SJcKE2Cr70ukEsZia6dRA8yWkKPT",
+      "suites": {
+        "red-1.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "SDgbQargbc41_lUFf1miNF1Ygylj.XPb"
+        }
+      }
+    },
+    {
+      "status": "FAILED",
+      "started": "2026-12-20T18:44:14.074000+00:00",
+      "finished": "2026-12-20T18:46:45.754000+00:00",
+      "result": {
+        "case": "issue-episode:306:opened",
+        "build": "mimir-bpe09-receiver:60a36d31-8608-4395-ac99-d351375838ff",
+        "state": "blocked",
+        "accepted": "2026-12-20T18:46:28.387694+00:00",
+        "gap": "The report indicates a gap in output assertions for activities with linked records. Use reusable model fixtures with zero, one, and multiple relations to verify that the actual clipboard preserves guidance and includes navigable absolute links for inputs, outputs, dependencies, agent, skills, rules, and applicable activity context. Exercise deployed-style MCP facade routing and the legacy tool path to verify stable relationship IDs, successor references, required and optional inputs, and artifact IDs distinct from input binding IDs, while preserving existing fields and access checks. The file list alone cannot establish which assertions already exist.",
+        "ui": true,
+        "source": "569898d1ad32fd6ddf877e4ced93c2d4ed44a1f5",
+        "resumed_from": "mimir-bpe09-receiver:5ade0ce6-2adc-4f29-8020-7c7d34c22a15",
+        "nodes": [
+          "tests/integration/test_copy_prompt.py::test_copy_activity_prompt_includes_absolute_relationship_links",
+          "tests/integration/test_copy_prompt.py::test_mcp_activity_detail_includes_saved_relationship_ids"
+        ],
+        "red": "2026-12-20T18:46:40.908238+00:00",
+        "failure": "Invalid source requests",
+        "finished": "2026-12-20T18:46:44.979701+00:00"
+      },
+      "result_uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/60a36d31-8608-4395-ac99-d351375838ff/result.json",
+      "result_version": "wOtWaCAZobGNisDW6DSyAsx2_Yfbk3iR",
+      "suites": {
+        "red-resumed.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "mpZjChYkKZ4HbMc8c2sftRVNF73SsGAY"
+        }
+      }
+    },
+    {
+      "status": "FAILED",
+      "started": "2026-12-20T18:57:10.923000+00:00",
+      "finished": "2026-12-20T19:00:53.472000+00:00",
+      "result": {
+        "case": "issue-episode:306:opened",
+        "build": "mimir-bpe09-receiver:03c865f6-997d-4684-9eb5-a9df9434beb4",
+        "state": "blocked",
+        "accepted": "2026-12-20T18:59:38.901724+00:00",
+        "gap": "The reported failure calls for a shared activity fixture with required and optional inputs whose binding IDs differ from their artifact IDs, multiple outputs, predecessor and successor links, an agent, skills, rules, and applicable activity context. Verify that the actual Copy to ADE clipboard payload preserves guidance and includes navigable absolute links, and that the MCP facade returns complete relationships with stable reference IDs and input requiredness. Cover absent and multiple relations and verify that access checks and the legacy MCP contract still hold. The path inventory alone does not establish which assertions already exist.",
+        "ui": true,
+        "source": "be95d955675c8f4a65f4ca1691097518c9f4fc54",
+        "resumed_from": "mimir-bpe09-receiver:5ade0ce6-2adc-4f29-8020-7c7d34c22a15",
+        "nodes": [
+          "tests/integration/test_copy_prompt.py::test_copy_activity_prompt_includes_absolute_relationship_links",
+          "tests/integration/test_copy_prompt.py::test_mcp_activity_detail_includes_saved_relationship_ids"
+        ],
+        "red": "2026-12-20T18:59:51.376718+00:00",
+        "failure": "Implementation did not satisfy the frozen regressions: Edit did not match the selected source and activity phase",
+        "finished": "2026-12-20T19:00:52.671111+00:00"
+      },
+      "result_uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/03c865f6-997d-4684-9eb5-a9df9434beb4/result.json",
+      "result_version": "azqw7ABpfpWJZI6UapmNfrjQw1WAf5cI",
+      "suites": {
+        "red-resumed.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "IdlLd7HKeUXFylsWy.vQLUPBBC34I.ys"
+        }
+      }
+    },
+    {
+      "status": "FAILED",
+      "started": "2026-12-20T19:12:11.107000+00:00",
+      "finished": "2026-12-20T20:02:42.770000+00:00",
+      "result": {
+        "case": "issue-episode:306:opened",
+        "build": "mimir-bpe09-receiver:5fd778a3-ff66-40ca-910d-d9accbe3ec65",
+        "state": "blocked",
+        "accepted": "2026-12-20T19:15:04.956325+00:00",
+        "gap": "The reported failure calls for a relationship-rich activity fixture exercised through the actual Copy to ADE button and the MCP facade, with legacy MCP compatibility checked separately. Assert that the clipboard preserves existing guidance and includes navigable absolute links, and that get_activity preserves existing fields and returns stable references for linked inputs, outputs, predecessors, successors, agent, skills, rules, and applicable activity context. Give input bindings and their artifacts distinct IDs so the test catches the wrong ID, include both required and optional inputs, and cover absent and multiple relations and existing access checks. The supplied paths alone do not establish which assertions already exist.",
+        "ui": true,
+        "source": "41e374e7cf33fc85139ed717d791932539b98dd4",
+        "resumed_from": "mimir-bpe09-receiver:5ade0ce6-2adc-4f29-8020-7c7d34c22a15",
+        "nodes": [
+          "tests/integration/test_copy_prompt.py::test_copy_activity_prompt_includes_absolute_relationship_links",
+          "tests/integration/test_copy_prompt.py::test_mcp_activity_detail_includes_saved_relationship_ids"
+        ],
+        "red": "2026-12-20T19:15:16.308199+00:00",
+        "green": "2026-12-20T19:16:34.068350+00:00",
+        "diagnosis": "The activity serializer omitted successor, rule, and artifact references, and Copy to ADE assembled its prompt from the activity URL and guidance alone. The serializer now exposes those read-only relationships using artifact IDs and input-specific required flags. The prompt preserves guidance and adds absolute links to related activities, the phase, agent, skills, rules, and artifacts. Existing access checks and legacy MCP code were preserved. All 45 targeted tests passed, including both frozen regressions and the legacy MCP activity tests. Live facade verification was blocked by a missing .venv/bin/python, and browser clipboard tests failed on toast visibility assertions. Full regression was not run.",
+        "full_exit": 1,
+        "e2e_exit": 1,
+        "failure": "Regression or E2E gate is open",
+        "finished": "2026-12-20T20:02:41.756385+00:00"
+      },
+      "result_uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/5fd778a3-ff66-40ca-910d-d9accbe3ec65/result.json",
+      "result_version": "Vqqwwe_UvO.0lNgzJ3sU.8BXLNXE6RGK",
+      "suites": {
+        "e2e.xml": {
+          "total": 447,
+          "failed": 92,
+          "errors": 23,
+          "skipped": 0,
+          "version": "J.Ncpz615VxzGeQGHw7EeIenYa8JmYOk"
+        },
+        "full.xml": {
+          "total": 4557,
+          "failed": 104,
+          "errors": 61,
+          "skipped": 21,
+          "version": "Lsm8RBIbTbNKqjNgnmtRdusErYsBfBKm"
+        },
+        "green-9.xml": {
+          "total": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "version": "kS1N3bqFly8TeuU_0ZkTIMqKx6ZSzB1O"
+        },
+        "red-resumed.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "_iqAfc5WVpx9BbeBNryPRgpa3r.Wjpf4"
+        }
+      }
+    },
+    {
+      "status": "FAILED",
+      "started": "2026-12-20T20:17:10.766000+00:00",
+      "finished": "2026-12-20T20:20:45.169000+00:00",
+      "result": {
+        "case": "issue-episode:306:opened",
+        "build": "mimir-bpe09-receiver:b885cb0a-ffee-4721-897e-dbf968414261",
+        "state": "blocked",
+        "accepted": "2026-12-20T20:19:49.060123+00:00",
+        "source": "208954a2db502a64356415bfcd8531418f43d838",
+        "candidate_source": "41e374e7cf33fc85139ed717d791932539b98dd4",
+        "qualified_from": "mimir-bpe09-receiver:5fd778a3-ff66-40ca-910d-d9accbe3ec65",
+        "nodes": [
+          "tests/integration/test_copy_prompt.py::test_copy_activity_prompt_includes_absolute_relationship_links",
+          "tests/integration/test_copy_prompt.py::test_mcp_activity_detail_includes_saved_relationship_ids"
+        ],
+        "ui": true,
+        "baseline_routes": {
+          "tests/e2e/test_journey_global_search.py::test_complete_global_search_journey": [
+            "/dashboard/",
+            "/auth/user/login/"
+          ],
+          "tests/e2e/test_journey_playbook_edit_no_tags.py::test_edit_form_renders_for_playbook_with_no_tags": [
+            "/dashboard/",
+            "/auth/user/login/"
+          ]
+        },
+        "red": "2026-12-20T20:20:17.135847+00:00",
+        "green": "2026-12-20T20:20:24.712661+00:00",
+        "preexisting_failures": {
+          "tests/e2e/test_journey_global_search.py::test_complete_global_search_journey": [
+            "/dashboard/",
+            "/auth/user/login/"
+          ],
+          "tests/e2e/test_journey_playbook_edit_no_tags.py::test_edit_form_renders_for_playbook_with_no_tags": [
+            "/dashboard/",
+            "/auth/user/login/"
+          ]
+        },
+        "failure": "Clean base and candidate fail the same independent browser journeys",
+        "finished": "2026-12-20T20:20:44.104483+00:00"
+      },
+      "result_uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/b885cb0a-ffee-4721-897e-dbf968414261/result.json",
+      "result_version": "eEsMcNTRH99ETsVXZAzE80DbAW0WHmOh",
+      "suites": {
+        "baseline-routes.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "C8c0wrvW4SyAaEctNGdXuPf6TIESxv1q"
+        },
+        "candidate-routes.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "khOM39iba72g5uqA.doNGjLcq3w0RLlL"
+        },
+        "green-retained.xml": {
+          "total": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "version": "bLP9yenhFBYz9b6OUH9xXJFCNWro2d16"
+        },
+        "red-retained.xml": {
+          "total": 2,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "version": "i0CKQ7e0aoLhvGM0L6JS.aFPuvREP.Ag"
+        }
+      }
+    }
+  ]
+}
