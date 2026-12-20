@@ -1,15 +1,25 @@
 name: Verify Mimir private runner pool
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Redeploy and certify isolated staging']
+    types: [requested]
   schedule:
-    - cron: '3,13,23,33,43,53 * * * *'
+    - cron: '3,13,23,33,43,53 * * * *'→ Runs at 3, 13, 23, 33, 43, and 53 minutes past the hour
+
 permissions: {}
 concurrency:
   group: private-runner-inventory-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   schedule:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.id == 1067951860 &&
+        github.event.workflow_run.head_branch == 'mimir-cutover-qual-2' &&
+        github.event.workflow_run.head_sha == 'e599536c2dfc03b4c3b01fe1b2c39d51fccb821a' &&
+        github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
