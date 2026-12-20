@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from datetime import UTC, datetime
+from html import unescape
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .cloud_issue_episode import REPO_URL
@@ -130,12 +133,124 @@ def reconcile_row(
     contains = bool(required) and serving_contains_required_commit(
         str(health.get("revision", "")), required, tracker
     )
-    receipt = verify_serving_journey(str(row.get("subject", "")), health, {})
+    issue = str(row.get("subject", ""))
+    receipt = verify_serving_journey(issue, health, capture_serving_journey(issue))
     receipt["serving_contains_fix"] = contains
     receipt["required_commit"] = required
     receipt["close_allowed"] = close_allowed(receipt)
     _record_waiting(table, row, receipt)
     return receipt
+
+
+def capture_serving_journey(issue: str) -> dict[str, Any]:
+    """Collect serving-page evidence for the original bug journey.
+
+    :param issue: Tracker number. Example: "306"
+    :return: Journey evidence. Missing authenticated surfaces stay empty and fail closed.
+    """
+    if issue == "302":
+        return _capture_search_highlights()
+    if issue == "306":
+        return _capture_activity_relationships()
+    if issue == "203":
+        return {"duplicate_status": None, "draft_preserved": False, "corrected_status": None}
+    return {}
+
+
+def activity_artifact_links(html: str) -> list[str]:
+    """Extract artifact paths from a served activity document.
+
+    :param html: Activity detail HTML.
+    :return: Unique artifact paths in document order.
+    """
+    found: list[str] = []
+    for match in re_artifact_paths(html):
+        if match not in found:
+            found.append(match)
+    return found
+
+
+def highlighted_terms(html: str) -> list[str]:
+    """Read highlighted search terms and restore original spelling.
+
+    :param html: Search results HTML.
+    :return: Unescaped mark contents.
+    """
+    marks = []
+    for raw in re_highlight_marks(html):
+        text = unescape(raw)
+        if text not in marks:
+            marks.append(text)
+    return marks
+
+
+def re_artifact_paths(html: str) -> list[str]:
+    return re.findall(r"/artifacts/\d+/", html)
+
+
+def re_highlight_marks(html: str) -> list[str]:
+    return re.findall(
+        r'<mark class="mm-search-highlight">(.*?)</mark>',
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
+def _capture_activity_relationships() -> dict[str, Any]:
+    html = _fetch_text("/playbooks/3/workflows/173/activities/739/")
+    links = activity_artifact_links(html)
+    api_status, payload = _fetch_json("/api/activities/739/")
+    input_ids = []
+    if isinstance(payload, dict):
+        input_ids = [
+            item.get("id")
+            for item in payload.get("input_artifacts") or []
+            if isinstance(item, dict)
+        ]
+    return {
+        "activity_artifact_links": links,
+        "clipboard_links": [],
+        "mcp_status": api_status,
+        "mcp_input_ids": input_ids,
+        "copy_control_present": "data-copy-prompt-trigger" in html,
+    }
+
+
+def _capture_search_highlights() -> dict[str, Any]:
+    highlighted: list[str] = []
+    pages = {}
+    for query in ("R&D", "O'Brien"):
+        status, html = _fetch_text_status("/search/?q=" + query.replace("&", "%26").replace("'", "%27"))
+        pages[query] = status
+        highlighted.extend(highlighted_terms(html))
+    return {"highlighted": highlighted, "search_status": pages}
+
+
+def _fetch_text(path: str) -> str:
+    return _fetch_text_status(path)[1]
+
+
+def _fetch_text_status(path: str) -> tuple[int, str]:
+    request = Request(
+        f"https://{HOST}{path}",
+        headers={"Cache-Control": "no-cache"},
+    )
+    try:
+        with urlopen(request, timeout=12) as response:
+            return int(response.status), response.read(2_000_000).decode("utf-8", "replace")
+    except HTTPError as exc:
+        body = exc.read(20000).decode("utf-8", "replace") if exc.fp else ""
+        return int(exc.code), body
+    except URLError:
+        return 0, ""
+
+
+def _fetch_json(path: str) -> tuple[int, Any]:
+    status, body = _fetch_text_status(path)
+    try:
+        return status, json.loads(body) if body else {}
+    except json.JSONDecodeError:
+        return status, {}
 
 
 def _revision_commit(revision: str, tracker: Any = None) -> str:

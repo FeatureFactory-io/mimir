@@ -84,6 +84,10 @@ def test_reconcile_with_awaiting_serving_health_alone_does_not_close(monkeypatch
         "scripts.operations.bpe09_serving.serving_contains_required_commit",
         lambda *_args, **_kwargs: False,
     )
+    monkeypatch.setattr(
+        "scripts.operations.bpe09_serving.capture_serving_journey",
+        lambda *_args, **_kwargs: {},
+    )
     reconcile(aws, table, tracker, row)
     states = [
         call.kwargs["ExpressionAttributeValues"].get(":s")

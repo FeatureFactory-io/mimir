@@ -30,6 +30,26 @@ def test_verify_serving_journey_with_health_only_evidence_fails() -> None:
     assert not close_allowed(receipt)
 
 
+def test_capture_activity_links_from_serving_html_records_artifact_paths() -> None:
+    from scripts.operations.bpe09_serving import activity_artifact_links
+
+    html = (
+        '<a href="/artifacts/417/">Incident Investigation Record</a>'
+        '<a href="/artifacts/418/">Recovery Verification Record</a>'
+    )
+    assert activity_artifact_links(html) == ["/artifacts/417/", "/artifacts/418/"]
+
+
+def test_capture_search_highlights_requires_marked_original_spelling() -> None:
+    from scripts.operations.bpe09_serving import highlighted_terms
+
+    html = (
+        '<mark class="mm-search-highlight">R&amp;D</mark> planning '
+        '<mark class="mm-search-highlight">O&#x27;Brien</mark> handbook'
+    )
+    assert highlighted_terms(html) == ["R&D", "O'Brien"]
+
+
 def test_verify_serving_journey_with_duplicate_submit_evidence_passes() -> None:
     receipt = verify_serving_journey(
         issue="203",
