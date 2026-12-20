@@ -45,3 +45,33 @@ def test_dispatch_case_with_open_bug_uses_installed_build_and_records_attempt():
         "HEIMDALL_TASK": "issue-investigation",
     }
     assert table.update_item.called
+
+
+@pytest.mark.parametrize(
+    "state,total,expected",
+    [
+        ("needs-investigation", 1, True),
+        ("needs-investigation", 3, False),
+        ("candidate-awaiting-verification", 1, True),
+        ("verified-merged-regression", 1, False),
+    ],
+)
+def test_dispatch_case_after_unsuccessful_investigation_bounds_fresh_attempts(
+    state, total, expected
+):
+    cb, table = Mock(), Mock()
+    cb.batch_get_builds.side_effect = lambda ids: {
+        "builds": [{"buildStatus": "FAILED" if ids == ["verify"] else "SUCCEEDED"}]
+    }
+    cb.start_build.return_value = {"build": {"id": "fresh"}}
+    row = CASE | {
+        "engineering_dispatch": {"build": "initial", "attempt": total, "at": 0},
+        "cloud_investigation": {"build": "initial", "state": state, "version": "v1"},
+        "verification_dispatch": {
+            "build": "verify",
+            "candidate": "v1",
+            "attempt": 2,
+            "at": 0,
+        },
+    }
+    assert dispatch_case(table, cb, row, NOW) is expected
