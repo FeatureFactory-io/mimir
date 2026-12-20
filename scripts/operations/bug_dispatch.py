@@ -10,7 +10,27 @@ from botocore.exceptions import ClientError
 
 PROJECT = "mimir-heimdall-engineering"
 RETRY_SECONDS = 600
+MAX_AUTHOR_ATTEMPTS = 3
+MAX_VERIFY_ATTEMPTS = 2
 ACTIVE = {"IN_PROGRESS", "SUCCEEDED"}
+
+
+def needs_new_candidate(builds: Any, row: dict, previous: dict) -> bool:
+    """Request a fresh investigation after inconclusive authorship or exhausted verification."""
+    ref = row.get("cloud_investigation", {})
+    if row.get("integration_receipt") or ref.get("build") != previous["build"]:
+        return False
+    if ref.get("state") == "needs-investigation":
+        return True
+    verification = row.get("verification_dispatch", {})
+    if (
+        ref.get("state") != "candidate-awaiting-verification"
+        or verification.get("candidate") != ref["version"]
+        or int(verification.get("attempt", 0)) < MAX_VERIFY_ATTEMPTS
+    ):
+        return False
+    (job,) = builds.batch_get_builds(ids=[verification["build"]])["builds"]
+    return job["buildStatus"] not in ACTIVE
 
 
 def dispatch_case(table: Any, builds: Any, row: dict, now: datetime) -> bool:
@@ -34,7 +54,14 @@ def dispatch_case(table: Any, builds: Any, row: dict, now: datetime) -> bool:
         if now.timestamp() < int(previous["at"]) + RETRY_SECONDS:
             return False
         (job,) = builds.batch_get_builds(ids=[previous["build"]])["builds"]
-        if job["buildStatus"] in ACTIVE:
+        if (
+            int(previous["attempt"]) >= MAX_AUTHOR_ATTEMPTS
+            or job["buildStatus"] == "IN_PROGRESS"
+        ):
+            return False
+        if job["buildStatus"] == "SUCCEEDED" and not needs_new_candidate(
+            builds, row, previous
+        ):
             return False
     attempt = int(previous.get("attempt", 0)) + 1
     token = sha256(f"{key}/{attempt}".encode()).hexdigest()
@@ -85,9 +112,12 @@ def dispatch_verification(table: Any, builds: Any, row: dict, now: datetime) -> 
         if now.timestamp() < int(old["at"]) + RETRY_SECONDS:
             return False
         (previous,) = builds.batch_get_builds(ids=[old["build"]])["builds"]
-        if previous["buildStatus"] in ACTIVE or int(old["attempt"]) >= 3:
+        if (
+            previous["buildStatus"] in ACTIVE
+            or int(old["attempt"]) >= MAX_VERIFY_ATTEMPTS
+        ):
             return False
-    attempt = int(old.get("attempt", 0)) + 1
+    attempt = int(old["attempt"]) + 1 if old.get("candidate") == ref["version"] else 1
     token = sha256(f"{row['id']}/{ref['version']}/{attempt}".encode()).hexdigest()
     job = builds.start_build(
         projectName="mimir-heimdall-bug-verification",

@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from hashlib import sha256
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 from typing import Any
@@ -33,19 +32,49 @@ def ask(client: Any, instruction: str, evidence: dict) -> dict:
     return json.loads(content)
 
 
+def source_files(revision: str) -> dict[str, str]:
+    """List regular Python blobs from the approved application directories of a fetched commit."""
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Invalid source commit")
+    listing = subprocess.check_output(
+        ["git", "ls-tree", "-rlz", revision, "--", *APP_DIRS]
+    )
+    files = {}
+    for line in listing.split(b"\0"):
+        if not line:
+            continue
+        header, name = line.split(b"\t", 1)
+        mode, kind, blob, size = header.split()
+        path = os.fsdecode(name)
+        if (
+            mode == b"100644"
+            and kind == b"blob"
+            and int(size) <= 60000
+            and path.endswith(".py")
+            and "/migrations/" not in path
+        ):
+            files[path] = blob.decode("ascii")
+    return files
+
+
 def candidate(aws: Any, issue: dict) -> dict:
-    """Produce a source-bound repair proposal without executing issue text or model output."""
-    paths = subprocess.check_output(
-        ["git", "ls-files", "--", *APP_DIRS], text=True
-    ).splitlines()
-    files = {
-        p
-        for p in paths
-        if p.endswith(".py")
-        and "/migrations/" not in p
-        and not Path(p).is_symlink()
-        and Path(p).stat().st_size <= 60000
-    }
+    """Read current application blobs as data while keeping the installed worker pinned."""
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "credential.helper=!gh auth git-credential",
+            "fetch",
+            "--depth=1",
+            "origin",
+            "main",
+        ],
+        check=True,
+    )
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "FETCH_HEAD"], text=True
+    ).strip()
+    files = source_files(revision)
     report = {"title": issue["title"][:500], "body": (issue.get("body") or "")[:10000]}
     model = aws.client("bedrock-runtime")
     plan = ask(
@@ -62,7 +91,10 @@ def candidate(aws: Any, issue: dict) -> dict:
         or not set(selected) <= files
     ):
         raise ValueError("Unrecognized source selection")
-    sources = {p: Path(p).read_text() for p in selected}
+    sources = {
+        p: subprocess.check_output(["git", "cat-file", "blob", files[p]]).decode()
+        for p in selected
+    }
     if not sources:
         return dict(
             state="needs-investigation",
@@ -100,6 +132,7 @@ def candidate(aws: Any, issue: dict) -> dict:
     ast.parse(sources[p].replace(proposal["before"], proposal["after"], 1))
     return dict(
         state="candidate-awaiting-verification",
+        source_revision=revision,
         base=sha256(sources[p].encode()).hexdigest(),
         proposal=proposal,
     )
