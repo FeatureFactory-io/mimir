@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Replay the retained original after successful resumption and verify its unchanged side effects
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-pos05-replay, RetentionInDays: 30}
+  Execution:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      Policies:
+        - PolicyName: ReplayOriginalStageIncident
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'drills/*/laptop-pulse.json'}}
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/replay/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition:
+                  StringLike:
+                    's3:prefix': ['drills/*/interruption/stop.json', 'drills/*/replay/sent.json', 'drills/*/replay/verified.json']
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/staging/transitions/*
+              - Effect: Allow
+                Action: codebuild:BatchGetBuilds
+                Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker
+              - Effect: Allow
+                Action: [states:DescribeExecution, states:GetExecutionHistory]
+                Resource: !Sub arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:MimirHeimdallStageIncident:*
+              - {Effect: Allow, Action: [ssm:GetCommandInvocation, ssm:ListCommands], Resource: '*'}
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:mimir-qualification-incidents
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-qualification-alarm:*
+  Driver:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-pos05-replay
+      Runtime: python3.14
+      Handler: scripts.operations.replay_evidence.handler
+      MemorySize: 512
+      Timeout: 120
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Execution.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/pos05-replay/${PackageDigest}.zip
+  CloudTick:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets: [{Id: CheckOriginalStagingWorker, Arn: !GetAtt Driver.Arn}]
+  PermitTick:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Driver
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CloudTick.Arn
