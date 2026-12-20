@@ -159,7 +159,8 @@ def reconcile_discovery(aws: Any, table: Any, row: dict, handoff: dict) -> None:
     if (record.get("case"), record.get("build")) != (row["id"], build):
         return
     qualification = record.get("failure") == "Regression or E2E gate is open" and bool(record.get("green"))
-    if not qualification and record.get("failure") not in {"Invalid source requests", "Implementation did not satisfy the frozen regressions: Edit did not match the selected source and activity phase"}:
+    repaired_baseline = bool(record.get("preexisting_failures")) and record.get("qualified_from") == handoff.get("qualification_build")
+    if not qualification and not repaired_baseline and record.get("failure") not in {"Invalid source requests", "Implementation did not satisfy the frozen regressions: Edit did not match the selected source and activity phase"}:
         return
     table.update_item(Key={"id": row["id"]},
         ConditionExpression="bpe09_handoff.#s=:blocked AND bpe09_handoff.build_id=:b",
