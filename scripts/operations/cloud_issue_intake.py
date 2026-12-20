@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import json
 from typing import Any
 from urllib.request import Request, build_opener
+from urllib.parse import urlencode
 
 import boto3
 from boto3.dynamodb.conditions import Key
@@ -34,12 +35,13 @@ class Tracker:
         with self._http.open(request,timeout=12) as response:
             return json.load(response)
 
-    def pages(self, path: str) -> list[dict]:
+    def pages(self, path: str, **filters: str) -> list[dict]:
         """Read the complete bounded-repository collection without forwarding credentials to links."""
         rows=[]
         page=1
         while True:
-            batch=self._read(f"{REPO_URL}/{path}?per_page=100&page={page}")
+            query=urlencode({**filters,"per_page":100,"page":page})
+            batch=self._read(f"{REPO_URL}/{path}?{query}")
             rows.extend(batch)
             if len(batch)<100:
                 return rows
@@ -51,31 +53,108 @@ class Tracker:
         return self._read(REPO_URL+"/"+path),self.pages(path+"/events"),self.pages(path+"/comments")
 
 
-def assign(table: Any, wake: dict, case: dict) -> None:
-    """Persist the case before transferring original queue ownership, retaining work on retry.
+_PENDING_DISPOSITIONS = {"investigate", "classify"}
+_CASE_IDENTITY = ("subject", "cycle", "tracker_node")
 
-    :param table: Cloud event ledger.
-    :param wake: Strongly read original ordinary wake.
-    :param case: Provider-verified canonical episode.
-    :raises ClientError: When either durable write fails.
+
+def _conditional_failure(error: ClientError) -> bool:
+    return error.response["Error"]["Code"] == "ConditionalCheckFailedException"
+
+
+_PROVIDER_FIELDS = ("provider_updated", "disposition", "owner_actions")
+_MAX_WRITE_ATTEMPTS = 5
+
+
+def provider_fields(current: dict, incoming: dict) -> dict:
+    """Merge a verified provider observation with the same episode's durable receipts.
+
+    :param current: Current canonical row.
+    :param incoming: Verified GitHub snapshot of the same issue episode.
+    :return: Only the three provider fields that intake owns.
+    :raises ValueError: If the same owner action identifies two different comments.
     """
-    pending=case["disposition"] in {"investigate","classify"}
-    row=case | {"kind":"issue-episode","first_wake":wake["id"]}
-    if pending:
-        row.update(lane="engineering",due=0)
+    previous = {key: current[key] for key in _PROVIDER_FIELDS}
+    old = datetime.fromisoformat(previous["provider_updated"])
+    new = datetime.fromisoformat(incoming["provider_updated"])
+    terminal = previous["disposition"] not in _PENDING_DISPOSITIONS
+    pending = incoming["disposition"] in _PENDING_DISPOSITIONS
+    if new < old or (terminal and pending):
+        return previous
+    receipts = previous["owner_actions"] | incoming["owner_actions"]
+    if any(receipts[key] != value for key, value in previous["owner_actions"].items()):
+        raise ValueError("Conflicting original GitHub owner action receipts")
+    disposition = incoming["disposition"]
+    if new == old and (terminal or pending):
+        disposition = previous["disposition"]
+    return dict(provider_updated=incoming["provider_updated"], disposition=disposition, owner_actions=receipts)
+
+
+def _replace_snapshot(table: Any, existing: dict, fields: dict) -> dict:
+    """Compare the original identity, provider fields and work ownership before writing."""
+    checked = (*_CASE_IDENTITY, "kind", *_PROVIDER_FIELDS)
+    conditions = [f"#{key}=:old_{key}" for key in checked]
+    names = {f"#{key}": key for key in checked}
+    values = {f":old_{key}": existing[key] for key in checked}
+    values.update({f":new_{key}": value for key, value in fields.items()})
+    expression = "SET " + ", ".join(f"#{key}=:new_{key}" for key in fields)
+    if fields["disposition"] not in _PENDING_DISPOSITIONS and existing.get("lane") == "engineering":
+        conditions.append("#lane=:engineering")
+        names.update({"#lane": "lane", "#due": "due"})
+        values[":engineering"] = "engineering"
+        expression += " REMOVE #lane, #due"
+    return table.update_item(Key={"id": existing["id"]}, UpdateExpression=expression,
+                             ConditionExpression=" AND ".join(conditions),ExpressionAttributeNames=names,
+                             ExpressionAttributeValues=values,ReturnValues="ALL_NEW")["Attributes"]
+
+
+def _refresh_case(table: Any, wake: dict, case: dict) -> dict:
+    """Create the issue episode or advance it without overwriting concurrent progress."""
+    row = case | {"kind": "issue-episode", "first_wake": wake["id"]}
+    if case["disposition"] in _PENDING_DISPOSITIONS:
+        row.update(lane="engineering", due=0)
     try:
-        table.put_item(Item=row,ConditionExpression="attribute_not_exists(id)")
+        table.put_item(Item=row, ConditionExpression="attribute_not_exists(id)")
+        return row
     except ClientError as error:
-        if error.response["Error"]["Code"]!="ConditionalCheckFailedException":
+        if not _conditional_failure(error):
             raise
-        existing=table.get_item(Key={"id":case["id"]},ConsistentRead=True)["Item"]
-        if any(existing[k]!=case[k] for k in ("subject","cycle","tracker_node")):
+    for _ in range(_MAX_WRITE_ATTEMPTS):
+        existing = table.get_item(Key={"id": case["id"]}, ConsistentRead=True)["Item"]
+        if existing.get("kind") != "issue-episode" or any(existing.get(k) != case[k] for k in _CASE_IDENTITY):
             raise ValueError("Existing case belongs to another issue")
-    observed(table,int(case["subject"]),datetime.fromisoformat(case["provider_updated"]).timestamp())
-    table.update_item(Key={"id":wake["id"]},UpdateExpression="SET episode_id=:case, tracker_observation=:obs REMOVE #lane",
-                      ConditionExpression="#lane=:ordinary AND subject=:subject AND attribute_not_exists(episode_id)",
-                      ExpressionAttributeNames={"#lane":"lane"},ExpressionAttributeValues={":case":case["id"],
-                      ":obs":case,":ordinary":"ordinary",":subject":case["subject"]})
+        fields = provider_fields(existing, case)
+        if all(existing[k] == value for k, value in fields.items()):
+            return existing
+        try:
+            return _replace_snapshot(table, existing, fields)
+        except ClientError as error:
+            if not _conditional_failure(error):
+                raise
+    raise RuntimeError("Concurrent case updates prevented custody transfer; retain original wake")
+
+
+def assign(table: Any, wake: dict, case: dict) -> None:
+    """Persist the verified case before transferring original queue ownership."""
+    if wake.get("kind") != "issue" or wake.get("subject") != case["subject"]:
+        raise ValueError("Wake belongs to another issue")
+    canonical = _refresh_case(table, wake, case)
+    observed(table, int(case["subject"]), datetime.fromisoformat(canonical["provider_updated"]).timestamp())
+    try:
+        table.update_item(
+            Key={"id": wake["id"]},
+            UpdateExpression="SET episode_id=:case, tracker_observation=:obs REMOVE #lane",
+            ConditionExpression="#kind=:issue AND #lane=:ordinary AND subject=:subject AND attribute_not_exists(episode_id)",
+            ExpressionAttributeNames={"#kind": "kind", "#lane": "lane"},
+            ExpressionAttributeValues={":case": case["id"], ":obs": case, ":issue": "issue",
+                                       ":ordinary": "ordinary", ":subject": case["subject"]},
+        )
+    except ClientError as error:
+        if not _conditional_failure(error):
+            raise
+        current = table.get_item(Key={"id": wake["id"]}, ConsistentRead=True).get("Item", {})
+        if (current.get("kind") != "issue" or current.get("subject") != case["subject"]
+                or current.get("episode_id") != case["id"] or "lane" in current):
+            raise
 
 
 def handler(event: dict, context: Any) -> dict:
@@ -112,7 +191,7 @@ def handler(event: dict, context: Any) -> dict:
             break
         query["ExclusiveStartKey"]=page["LastEvaluatedKey"]
     tracker=tracker or Tracker(aws)
-    missed=recover(table,tracker.pages("issues"),datetime.now(UTC))
+    missed=recover(table,tracker.pages("issues", state="all"),datetime.now(UTC))
     result={"assigned":count,"issues":sorted(seen),"missed_updates":missed}
     print(json.dumps(result))
     return result
