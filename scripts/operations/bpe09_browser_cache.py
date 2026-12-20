@@ -35,8 +35,9 @@ def pytest_fixture_setup(fixturedef, request):
             body=base64.b64decode(cached["body"]),
             headers={
                 "Content-Type": cached["content_type"],
-                "Access-Control-Allow-Origin": "*",
+                **({"Access-Control-Allow-Origin": cached["cors"]} if cached.get("cors") else
+                   {}),
             },
         )
 
-    ctx.route(re.compile(r"^https://(?:cdn\.jsdelivr\.net|unpkg\.com)/"), respond)
+    ctx.route(re.compile(r"^https://(?:cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|(?:kit|ka-f|ka-p)\.fontawesome\.com)/"), respond)
