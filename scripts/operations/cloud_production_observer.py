@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
+from .cloud_watch_custody import watch
 from .production_watch import observe
 
 REGION = "us-east-1"
@@ -64,4 +65,5 @@ def handler(event: dict, context: Any) -> dict[str, Any]:
         metrics.append({"MetricName": "ProductionJourneyHealthy", "Value": int(result["state"] == "healthy")})
     session.client("cloudwatch").put_metric_data(Namespace=NAMESPACE, MetricData=metrics)
     print(json.dumps(result), flush=True)
+    watch(session, result)
     return result

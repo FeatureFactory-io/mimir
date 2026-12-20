@@ -24,11 +24,15 @@ Resources:
               - {Effect: Allow, Action: elasticbeanstalk:DescribeEnvironments, Resource: '*'}
               - Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/observations/production/*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/observations/production/*
+                  - !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/intake/envelopes/*
+              - {Effect: Allow, Action: [sqs:GetQueueUrl, sqs:ReceiveMessage, sqs:DeleteMessage], Resource: !Sub 'arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:mimir-production-operations'}
+              - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:PutItem], Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger'}
               - Effect: Allow
                 Action: cloudwatch:PutMetricData
                 Resource: '*'
-                Condition: {StringEquals: {'cloudwatch:namespace': Mimir/CloudOperations}}
+                Condition: {StringEquals: {'cloudwatch:namespace': [Mimir/CloudOperations, Mimir/Production]}}
   Observer:
     Type: AWS::Lambda::Function
     Properties:
