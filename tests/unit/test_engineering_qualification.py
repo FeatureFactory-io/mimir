@@ -18,3 +18,10 @@ def test_task_with_unbound_test_rejects(node):
 
 def test_task_with_unmerged_pull_request_rejects():
     with pytest.raises(ValueError):task(CASE,{**PR,"merged":False},NODE)
+
+
+def test_engineering_project_with_trusted_source_pins_qualification_runtime():
+    from pathlib import Path
+    spec=Path("infra/operations/engineering-child.yaml").read_text()
+    assert "Name: HEIMDALL_REVISION, Value: !Ref SourceRevision" in spec
+    assert "nodejs: 22" in spec

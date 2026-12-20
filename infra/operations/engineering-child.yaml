@@ -45,7 +45,13 @@ Resources:
       TimeoutInMinutes: 45
       ServiceRole: !GetAtt PublisherRole.Arn
       Artifacts: {Type: NO_ARTIFACTS}
-      Environment: {Type: LINUX_CONTAINER, ComputeType: BUILD_GENERAL1_MEDIUM, Image: 'aws/codebuild/standard:8.0', PrivilegedMode: false}
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_MEDIUM
+        Image: aws/codebuild/standard:8.0
+        PrivilegedMode: false
+        EnvironmentVariables:
+          - {Name: HEIMDALL_REVISION, Value: !Ref SourceRevision}
       LogsConfig:
         CloudWatchLogs: {Status: ENABLED, GroupName: !Ref PublisherLog}
       Source:
@@ -54,6 +60,8 @@ Resources:
           version: 0.2
           phases:
             install:
+              runtime-versions:
+                nodejs: 22
               commands:
                 - |
                   set -eu
