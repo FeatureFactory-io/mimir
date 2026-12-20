@@ -9,6 +9,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from .build_disposition import finish_builds
 from .cloud_issue_catchup import observed, recover
 from .cloud_issue_episode import REPO_URL, snapshot
 from .github_bugs import CLOUD_ACTOR, REPO_ID
@@ -192,6 +193,7 @@ def handler(event: dict, context: Any) -> dict:
         query["ExclusiveStartKey"]=page["LastEvaluatedKey"]
     tracker=tracker or Tracker(aws)
     missed=recover(table,tracker.pages("issues", state="all"),datetime.now(UTC))
-    result={"assigned":count,"issues":sorted(seen),"missed_updates":missed}
+    builds=finish_builds(table,tracker,datetime.now(UTC))
+    result={"assigned":count,"issues":sorted(seen),"missed_updates":missed,"verified_build_only":builds}
     print(json.dumps(result))
     return result
