@@ -21,6 +21,33 @@ Resources:
               - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
               - {Effect: Allow, Action: [codebuild:StartBuild, codebuild:BatchGetBuilds], Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-engineering'}
               - {Effect: Allow, Action: [codebuild:StartBuild, codebuild:BatchGetBuilds], Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-bug-verification'}
+              - Effect: Allow
+                Action: [codebuild:BatchGetProjects]
+                Resource:
+                  - !Sub arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-engineering
+                  - !Sub arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-bug-verification
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/active.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/bug/report.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource:
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/verification/*
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'drills/*/laptop-pulse.json'}}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/bug/filing.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/bug/original.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/bug/verified.json
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
               - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
               - {Effect: Allow, Action: dynamodb:Query, Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger/index/lane-due'}
               - Effect: Allow

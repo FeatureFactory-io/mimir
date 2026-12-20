@@ -17,7 +17,7 @@ from .prepare_pos05 import ACTIVE_KEY, WITNESS
 from .send_laptop_pulses import FixedDestination
 
 
-def enroll(path: Path) -> str:
+def enroll(path: Path, report_path: Path | None = None) -> str:
     """Persist the private invitation first and compare-and-swap the cloud enrollment."""
     store = boto3.client("s3", region_name="us-east-1")
     obj = store.get_object(Bucket=BUCKET, Key=ACTIVE_KEY)
@@ -51,6 +51,17 @@ def enroll(path: Path) -> str:
         deadline=deadline,
         pulse_sha256=hashlib.sha256(token.encode()).hexdigest(),
     )
+    if report_path is not None:
+        report = json.loads(report_path.read_text())
+        if set(report) != {"title", "body"} or not all(
+            isinstance(v, str) and v.strip() for v in report.values()
+        ):
+            raise ValueError("Expected an approved bug title and description")
+        arm["bug_report_digest"] = hashlib.sha256(
+            json.dumps(report, sort_keys=True).encode()
+        ).hexdigest()
+        if not claim(store, f"drills/{trial}/bug/report.json", report):
+            raise ValueError("Duplicate original report")
     if not claim(store, f"drills/{trial}/enrollment.json", arm):
         raise ValueError("Duplicate trial identifier")
     store.put_object(
@@ -86,11 +97,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("enroll", "receipt"))
     parser.add_argument("invitation", type=Path)
+    parser.add_argument("--bug-report", type=Path)
     args = parser.parse_args()
     print(
         json.dumps(
             read_receipt(args.invitation)
             if args.action == "receipt"
-            else enroll(args.invitation)
+            else enroll(args.invitation, args.bug_report)
         )
     )

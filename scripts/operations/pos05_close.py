@@ -138,9 +138,20 @@ def handler(event: dict, context: object) -> dict:
     if not any(o["Key"]==key for o in s3.list_objects_v2(Bucket=BUCKET,Prefix=key,MaxKeys=1).get("Contents",[])):
         return {"state":"waiting-for-owner-and-replay"}
     _,latest=read_record(s3,base+"laptop-pulse.json")
+    bug=None
+    if arm.get("bug_report_digest"):
+        key=base+"bug/verified.json"
+        if not s3.list_objects_v2(Bucket=BUCKET,Prefix=key,MaxKeys=1).get("Contents"):
+            return {"state":"awaiting-autonomous-bug-repair"}
+        bug,metadata=read_record(s3,key)
+        if bug["trial"]!=arm["trial"] or bug["pulse"]!=admitted[1]:
+            raise ValueError("Different bug trial or workstation pulse")
+        bug=bug|{"proof_version":metadata["VersionId"]}
     proof=_evidence(aws,arm,base,latest,now)
     if proof is None:
         return {"state":"awaiting-continuity"}
+    if bug:
+        proof["github_bug"]=bug
     if active_trial(s3,datetime.now(UTC))!=admitted or latest["VersionId"]!=admitted[1]:
         raise ValueError("Workstation returned during evidence collection")
     key=base+"cloud-verdict.json"

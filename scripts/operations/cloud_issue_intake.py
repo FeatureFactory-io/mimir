@@ -33,7 +33,8 @@ class Tracker:
             raise ValueError("Incorrect cloud responder or repository")
 
     def _read(self,url: str,data: bytes | None=None) -> Any:
-        request=Request(url,data=data,headers=self._headers)
+        headers = self._headers if data is None else {**self._headers, "Content-Type":"application/json"}
+        request=Request(url,data=data,headers=headers)
         with self._http.open(request,timeout=12) as response:
             return json.load(response)
 
@@ -199,5 +200,7 @@ def handler(event: dict, context: Any) -> dict:
     promotions=recover_promotions(tracker,table,datetime.now(UTC))
     builds=finish_quiet_deployments(table,tracker,datetime.now(UTC))
     result={"engineering_dispatches":dispatched,"assigned":count,"issues":sorted(seen),"missed_updates":missed,"quiet_deployment_dispositions":builds,"production_promotions":promotions}
+    from .offline_bug import check_trial
+    result["offline_bug"]=check_trial(aws,tracker,table,datetime.now(UTC))
     print(json.dumps(result))
     return result

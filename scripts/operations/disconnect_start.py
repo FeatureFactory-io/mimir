@@ -40,6 +40,7 @@ def after_disconnect(
         deadline=deadline.isoformat(),
         baseline=baseline,
         pulse_sha256=enrollment["pulse_sha256"],
+        **({"bug_report_digest":enrollment["bug_report_digest"]} if "bug_report_digest" in enrollment else {}),
         disconnect_pulse_version=version,
         aws_expires=baseline["aws_expires"],
         github_expires=baseline["github_expires"],
