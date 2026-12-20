@@ -29,6 +29,8 @@ def _item(row: Mapping[str, Any]) -> dict[str, Any]:
     if type(row.get("attempts")) is not int or row["attempts"] < 0:
         raise ValueError("Invalid attempt count")
     item = {key: row[key] for key in ("id", "kind", "subject", "attempts")}
+    if "source" in row:
+        item["source"] = row["source"]
     for key in ("received", "due"):
         item[key] = _clock(row[key])
     for key in ("completed", "notified"):

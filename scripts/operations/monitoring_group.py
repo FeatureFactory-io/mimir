@@ -23,13 +23,13 @@ MEMBERS = {
 }
 
 
-def archive(db: sqlite3.Connection, body: str) -> bool:
-    """Commit the original SNS envelope once before the listener releases SQS."""
+def raw_receipt(body: str) -> tuple[str, str, str, str, str] | None:
+    """Validate an original monitoring envelope independently of the ledger backend."""
     envelope = json.loads(body)
     if not isinstance(envelope, dict):
         raise ValueError("Invalid event envelope")
     if envelope.get("TopicArn") != RAW_TOPIC:
-        return False
+        return None
     if envelope.get("Type") != "Notification":
         raise ValueError("Unexpected monitoring receipt type")
     alarm = json.loads(envelope["Message"])
@@ -43,6 +43,14 @@ def archive(db: sqlite3.Connection, body: str) -> bool:
     }:
         raise ValueError("Unexpected monitoring receipt")
     datetime.fromisoformat(stamp)
+    return envelope["MessageId"], name, state, stamp, body
+
+
+def archive(db: sqlite3.Connection, body: str) -> bool:
+    """Commit the original SNS envelope once before the listener releases SQS."""
+    receipt = raw_receipt(body)
+    if receipt is None:
+        return False
     with db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS monitoring_receipts (sns_id TEXT PRIMARY KEY,"
@@ -50,7 +58,7 @@ def archive(db: sqlite3.Connection, body: str) -> bool:
         )
         db.execute(
             "INSERT OR IGNORE INTO monitoring_receipts VALUES(?,?,?,?,?)",
-            (envelope["MessageId"], name, state, stamp, body),
+            receipt,
         )
     return True
 
