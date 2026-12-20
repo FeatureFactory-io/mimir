@@ -26,12 +26,24 @@ READING_SCROLL_LIMIT = 20
 READING_SCROLL_FRACTION = 0.5
 READING_SETTLE_TIMEOUT_MS = 5000
 logger = logging.getLogger(__name__)
-_READING_LINE_STATE = """(element, fraction) => {
+_SUMMARY_TEXT_LINES = """const summaryTextLines = element => {
+    const paragraph = element.firstChild;
+    const text = paragraph?.firstChild;
+    if (element.childNodes.length !== 1 || paragraph?.nodeName !== 'P' ||
+        paragraph.childNodes.length !== 1 || text?.nodeType !== Node.TEXT_NODE ||
+        !text.data.trim()) {
+        throw new Error('Expected the contribution summary to contain one paragraph with one nonempty text node');
+    }
     const range = document.createRange();
-    range.selectNodeContents(element);
+    range.selectNodeContents(text);
+    return Array.from(range.getClientRects());
+};
+"""
+_READING_LINE_STATE = """(element, fraction) => {
+""" + _SUMMARY_TEXT_LINES + """
     const header = document.querySelector('[data-testid="realm-navbar"]');
     const top = Math.max(0, header.getBoundingClientRect().bottom);
-    const lines = Array.from(range.getClientRects());
+    const lines = summaryTextLines(element);
     const readable = [], covered = [];
     lines.forEach((line, index) => {
         if (line.top < top || line.bottom > innerHeight) return;
@@ -196,10 +208,9 @@ def _assert_summary_has_no_visible_occlusion(summary: Locator) -> None:
     :raises AssertionError: A paragraph line is covered by another element.
     """
     covered = summary.evaluate("""element => {
-            const range = document.createRange();
-            range.selectNodeContents(element);
+""" + _SUMMARY_TEXT_LINES + """
             const covered = [];
-            for (const line of range.getClientRects()) {
+            for (const line of summaryTextLines(element)) {
                 const y = (line.top + line.bottom) / 2;
                 if (y < 0 || y >= innerHeight) continue;
                 for (const x of [line.left + 1, (line.left + line.right) / 2, line.right - 1]) {
