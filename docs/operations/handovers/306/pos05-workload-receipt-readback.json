@@ -1,0 +1,14 @@
+{
+  "build": "arn:aws:codebuild:us-east-1:411113550285:build/mimir-heimdall-worker:fdd48346-09b0-44c2-942d-3170c0bdacfa",
+  "role": "arn:aws:iam::411113550285:role/MimirHeimdallCloudRuntime-WorkerRole-rrVoDo5pUCM6",
+  "observed": "2026-12-20T13:42:34.126210+00:00",
+  "receipt": {
+    "trial": "20059365-a038-4499-8fd3-7a5d593be7f2",
+    "active": false,
+    "mode": null,
+    "deadline": null,
+    "cloud_status": "expired-unqualified",
+    "checked": "2026-12-20T05:06:25.055123+00:00",
+    "version": null
+  }
+}
