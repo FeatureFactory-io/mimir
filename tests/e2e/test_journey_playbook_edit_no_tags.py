@@ -6,6 +6,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from playwright.sync_api import expect
 
+from accounts.models import mark_email_verified
 from methodology.models import Playbook
 
 User = get_user_model()
@@ -16,8 +17,10 @@ def no_tags_playbook(transactional_db):
     """A playbook with no tags owned by a test user."""
     user = User.objects.create_user(
         username='journey_edit_user',
+        email='journey_edit_user@example.com',
         password='testpass123',
     )
+    mark_email_verified(user)
     playbook = Playbook.objects.create(
         name='Tagless Playbook',
         description='A playbook with no tags assigned',

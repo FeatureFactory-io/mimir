@@ -3,6 +3,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from playwright.sync_api import expect
 
+from accounts.models import mark_email_verified
 from methodology.models import Activity, Playbook, Workflow
 
 User = get_user_model()
@@ -16,6 +17,7 @@ def nav06_sample_data(transactional_db):
         email='nav06@example.com',
         password='testpass123',
     )
+    mark_email_verified(user)
     playbook = Playbook.objects.create(
         name='Component Development Playbook',
         description='Playbook for components',
