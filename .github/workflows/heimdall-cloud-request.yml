@@ -1,0 +1,30 @@
+name: Heimdall cloud operations request
+on:
+  repository_dispatch:
+    types: [mimir-refresh-runner-inventory, mimir-refresh-workload-grant, mimir-request-private-staging, mimir-wake-pos05]
+permissions: {}
+jobs:
+  dispatch:
+    if: github.repository_id == '1067951860' && github.ref == 'refs/heads/main' && github.event.sender.login == 'featurefactory-mimir-heimdall[bot]' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the requested Mimir workflow at its approved ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST: ${{ github.event.action }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$REQUEST" in
+            mimir-refresh-runner-inventory) workflow=private-runner-inventory.yml; ref=heimdall-provisioning-v1 ;;
+            mimir-refresh-workload-grant) workflow=heimdall-cloud-identity.yml; ref=main ;;
+            mimir-request-private-staging) workflow=qualify-staging.yml; ref=mimir-cutover-qual-2 ;;
+            mimir-wake-pos05) workflow=pos05-offline-driver.yml; ref=main ;;
+            *) exit 2 ;;
+          esac
+          gh api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "repos/FeatureFactory-io/mimir/actions/workflows/$workflow/dispatches" -f ref="$ref" \
+            --jq '"Requested workflow run " + (.workflow_run_id|tostring)'
