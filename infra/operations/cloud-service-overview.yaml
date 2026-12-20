@@ -1,0 +1,27 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Service and observation coverage for the public Mimir release and isolated stage
+Parameters:
+  Balancer: {Type: String, AllowedPattern: 'app/[A-Za-z0-9-]+/[a-f0-9]{16}'}
+  TargetGroup: {Type: String, AllowedPattern: 'targetgroup/[A-Za-z0-9-]+/[a-f0-9]{16}'}
+Resources:
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: Mimir-Cloud-Operations
+      DashboardBody: !Sub |
+        {"start":"-PT6H","periodOverride":"inherit","widgets":[
+          {"type":"alarm","x":0,"y":0,"width":24,"height":3,"properties":{"title":"Service and monitoring alarms","sortBy":"stateUpdatedTimestamp","alarms":[
+            "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-production-service-health",
+            "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-production-monitoring-coverage",
+            "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-cloud-production-observer-heartbeat",
+            "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts"]}},
+          {"type":"metric","x":0,"y":3,"width":12,"height":6,"properties":{"title":"Production public checks","region":"${AWS::Region}","view":"timeSeries","period":300,"stat":"Minimum","yAxis":{"left":{"min":0,"max":1.1,"label":"1 = yes, 0 = no","showUnits":false}},"metrics":[
+            ["Mimir/CloudOperations","ProductionJourneyHealthy",{"label":"Public checks passed","color":"#197c50"}]]}},
+          {"type":"metric","x":12,"y":3,"width":12,"height":6,"properties":{"title":"Isolated staging availability","region":"${AWS::Region}","view":"timeSeries","period":60,"stat":"Maximum","yAxis":{"left":{"min":0,"max":1.2,"label":"Healthy hosts","showUnits":false}},"metrics":[
+            ["AWS/ApplicationELB","HealthyHostCount","LoadBalancer","${Balancer}","TargetGroup","${TargetGroup}",{"label":"Healthy web targets","color":"#0079a8"}]]}},
+          {"type":"text","x":0,"y":9,"width":12,"height":4,"properties":{"markdown":"**Production** · Minimum per five-minute window. The independent AWS observer resolves CloudFront and the serving release, then checks public home, sign-in and database readiness. The coverage charts below distinguish an unknown journey result from an absent observer. A missing point means no sample. Compare the observer heartbeat alarm and [production dashboard](#dashboards/dashboard/Mimir-Production-Health) when coverage is degraded."}},
+          {"type":"text","x":12,"y":9,"width":12,"height":4,"properties":{"markdown":"**Private staging** · Maximum healthy-host count per minute on the bound ALB target group. Two consecutive minutes below one trigger the alert. Missing data also triggers it. Use the Step Functions incident, protected GitHub job and SSM sign-in/dashboard receipt to verify recovery of the actual user journey."}},
+          {"type":"metric","x":0,"y":13,"width":12,"height":5,"properties":{"title":"Production observation available","region":"${AWS::Region}","view":"timeSeries","period":300,"stat":"Minimum","yAxis":{"left":{"min":0,"max":1.1,"label":"1 = known, 0 = unknown","showUnits":false}},"metrics":[["Mimir/CloudOperations","ProductionObservationAvailable",{"label":"Observer obtained a result","color":"#4366af"}]]}},
+          {"type":"metric","x":12,"y":13,"width":12,"height":5,"properties":{"title":"Production observer heartbeat","region":"${AWS::Region}","view":"timeSeries","period":300,"stat":"Minimum","yAxis":{"left":{"min":0,"max":1.1,"label":"1 = reported","showUnits":false}},"metrics":[["Mimir/CloudOperations","ProductionObserverHeartbeat",{"label":"Observer reported","color":"#97701e"}]]}},
+          {"type":"text","x":0,"y":18,"width":24,"height":2,"properties":{"markdown":"**Observation coverage** · Each point is a five-minute minimum. A known result can be either a healthy journey or a failure. An unknown result is zero in the left chart and leaves a gap in the journey chart. A missing heartbeat leaves a gap in the right chart. The heartbeat alarm evaluates two consecutive five-minute intervals."}}
+        ]}
