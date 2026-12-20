@@ -46,3 +46,6 @@ def name(role: str, rule: Alarm) -> str:
 def accepted(role: str) -> set[str]:
     rules = APPLICATION + (DATABASE if role == "Production" else ())
     return {name(role, r) for r in rules if r.page}
+
+
+SAMPLER_DOCUMENT = "MimirHeimdallPOSReadOnly"

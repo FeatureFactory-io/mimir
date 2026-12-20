@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Run the established production POS sampler with durable history
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-heimdall-pos-collector, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: CollectProductionMeasurements
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: [elasticbeanstalk:DescribeEnvironments, elasticbeanstalk:DescribeEnvironmentResources, elasticbeanstalk:DescribeEnvironmentHealth, ec2:DescribeInstances, autoscaling:DescribeAutoScalingGroups, cloudwatch:GetMetricData, ssm:GetCommandInvocation]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - {Effect: Allow, Action: cloudfront:GetDistributionConfig, Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/E327XORZJUU2N2'}
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: '*'
+                Condition: {StringEquals: {'cloudwatch:namespace': Mimir/POS}}
+              - {Effect: Allow, Action: ssm:SendCommand, Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirHeimdallPOSReadOnly'}
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+                Condition: {StringEquals: {'ssm:resourceTag/elasticbeanstalk:environment-name': [mimir-prod, mimir-idle]}}
+              - {Effect: Allow, Action: [s3:GetObject, s3:PutObject], Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/monitoring/production/pos-samples.sqlite3'}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-heimdall-pos-collector
+      Runtime: python3.14
+      Handler: scripts.operations.pos.cloud_collector.handler
+      MemorySize: 256
+      Timeout: 240
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/pos-collector/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets: [{Id: SampleProduction, Arn: !GetAtt Watch.Arn}]
+  PermitClock:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Watch
+      Principal: events.amazonaws.com
+      Action: lambda:InvokeFunction
+      SourceArn: !GetAtt Clock.Arn

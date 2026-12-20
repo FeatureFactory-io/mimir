@@ -21,6 +21,7 @@ import boto3
 
 from .. import production_watch as prod
 from ..staging_watch import ACCOUNT, REGION
+from .catalog import SAMPLER_DOCUMENT
 from .provider import native, verified_instance
 
 STATE = Path.home() / ".local/state/mimir-heimdall-events"
@@ -42,10 +43,8 @@ def hours_left(history: list[tuple[int, float]], available: float) -> float | No
 
 def remote(ssm, instance: str, end: int, shared: bool) -> dict:
     """Sample the selected physical host via SSM without transmitting individual requests."""
-    from ..workload_identity import DOCUMENT
-
     cid = ssm.send_command(
-        DocumentName=DOCUMENT,
+        DocumentName=SAMPLER_DOCUMENT,
         InstanceIds=[instance],
         Parameters={
             "WindowEnd": [str(end)],
