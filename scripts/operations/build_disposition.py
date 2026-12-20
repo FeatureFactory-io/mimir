@@ -10,6 +10,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from .cloud_issue_episode import REPO_URL
+from .cloud_source_watch import historical_evidence
 
 WORKFLOW = ".github/workflows/build-and-deploy.yml"
 WORKFLOW_BLOB = "c2e67f7e9b5596cd7fba64b3c01425cd1b12e57f"
@@ -82,6 +83,14 @@ def investigate(tracker: Any, key: str) -> dict | None:
     number, attempt = int(match[1]), int(match[2] or "1")
     path = f"{REPO_URL}/actions/runs/{number}/attempts/{attempt}"
     run = tracker._read(path)
+    if (run["id"], run["run_attempt"], run["repository"]["id"]) != (
+        number,
+        attempt,
+        1067951860,
+    ):
+        raise ValueError("Unexpected original GitHub workflow attempt")
+    if run["path"] == ".github/workflows/promote.yml":
+        return historical_evidence(tracker, run)
     if run["path"] != WORKFLOW or run["conclusion"] != "success":
         return None
     if not re.fullmatch(r"[a-f0-9]{40}", run["head_sha"]):
@@ -98,13 +107,22 @@ def _finish(table: Any, key: str, receipt: dict, now: datetime) -> bool:
     try:
         table.update_item(
             Key={"id": key},
-            UpdateExpression="SET build_evidence=:e, completed=:t, #report=:r REMOVE #l",
+            UpdateExpression="SET #e=:e, completed=:t, #report=:r REMOVE #l",
             ConditionExpression="#l=:ordinary AND #k=:deployment AND subject=:run AND attribute_not_exists(completed) AND attribute_not_exists(#report) AND attribute_not_exists(notified)",
-            ExpressionAttributeNames={"#l": "lane", "#k": "kind", "#report": "report"},
+            ExpressionAttributeNames={
+                "#l": "lane",
+                "#k": "kind",
+                "#report": "report",
+                "#e": (
+                    "build_evidence"
+                    if receipt["state"] == "build-only"
+                    else "promotion_evidence"
+                ),
+            },
             ExpressionAttributeValues={
                 ":e": receipt,
                 ":t": Decimal(str(now.timestamp())),
-                ":r": json.dumps({"state": "build-only", "owner_update": ""}),
+                ":r": json.dumps({"state": receipt["state"], "owner_update": ""}),
                 ":ordinary": "ordinary",
                 ":deployment": "deployment",
                 ":run": str(receipt["run"]),
@@ -117,8 +135,8 @@ def _finish(table: Any, key: str, receipt: dict, now: datetime) -> bool:
     return True
 
 
-def finish_builds(table: Any, tracker: Any, now: datetime) -> int:
-    """Complete matching original build-only wakes while leaving release and incident work pending."""
+def finish_quiet_deployments(table: Any, tracker: Any, now: datetime) -> int:
+    """Complete verified build-only or superseded original wakes while leaving release and incident work pending."""
     args = dict(IndexName="lane-due", KeyConditionExpression=Key("lane").eq("ordinary"))
     count = 0
     while True:

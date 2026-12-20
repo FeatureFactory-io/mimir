@@ -10,7 +10,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from .cloud_source_watch import recover_promotions
-from .build_disposition import finish_builds
+from .build_disposition import finish_quiet_deployments
 from .cloud_issue_catchup import observed, recover
 from .cloud_issue_episode import REPO_URL, snapshot
 from .github_bugs import CLOUD_ACTOR, REPO_ID
@@ -195,7 +195,7 @@ def handler(event: dict, context: Any) -> dict:
     tracker=tracker or Tracker(aws)
     missed=recover(table,tracker.pages("issues", state="all"),datetime.now(UTC))
     promotions=recover_promotions(tracker,table,datetime.now(UTC))
-    builds=finish_builds(table,tracker,datetime.now(UTC))
-    result={"assigned":count,"issues":sorted(seen),"missed_updates":missed,"verified_build_only":builds,"production_promotions":promotions}
+    builds=finish_quiet_deployments(table,tracker,datetime.now(UTC))
+    result={"assigned":count,"issues":sorted(seen),"missed_updates":missed,"quiet_deployment_dispositions":builds,"production_promotions":promotions}
     print(json.dumps(result))
     return result

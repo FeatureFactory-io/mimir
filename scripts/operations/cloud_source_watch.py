@@ -133,6 +133,56 @@ def promotion(run: dict) -> str | None:
     return f"deployment:{number}" + (f":attempt:{attempt}" if attempt > 1 else "")
 
 
+def historical_promotion(run: dict, jobs: list[dict]) -> dict | None:
+    """Read job execution clocks before excluding an old promotion with a later metadata update."""
+    if (run["repository"]["id"], run["path"], run["status"], run["conclusion"]) != (
+        1067951860,
+        ".github/workflows/promote.yml",
+        "completed",
+        "success",
+    ):
+        return None
+    if not jobs or datetime.fromisoformat(run["run_started_at"]) >= BASELINE:
+        return None
+    for job in jobs:
+        if (job["run_id"], job["run_attempt"], job["head_sha"], job["status"]) != (
+            run["id"],
+            run["run_attempt"],
+            run["head_sha"],
+            "completed",
+        ):
+            return None
+        if (
+            not job.get("completed_at")
+            or datetime.fromisoformat(job["completed_at"]) >= BASELINE
+        ):
+            return None
+    return dict(
+        state="superseded",
+        run=run["id"],
+        attempt=run["run_attempt"],
+        revision=run["head_sha"],
+        verified_later_run=BASELINE_RUN,
+        later_receipt=BASELINE.isoformat(),
+        metadata_updated=run["updated_at"],
+        jobs=[
+            {k: j[k] for k in ("id", "name", "conclusion", "completed_at")}
+            for j in jobs
+        ],
+    )
+
+
+def historical_evidence(tracker: Any, run: dict) -> dict | None:
+    """Obtain all job evidence from the specific original attempt before returning a quiet disposition."""
+    if datetime.fromisoformat(run["run_started_at"]) >= BASELINE:
+        return None
+    path = f"https://api.github.com/repos/FeatureFactory-io/mimir/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"
+    page = tracker._read(path)
+    if len(page["jobs"]) != page["total_count"]:
+        return None
+    return historical_promotion(run, page["jobs"])
+
+
 def recover_promotions(tracker: Any, table: Any, now: datetime) -> dict:
     """Traverse provider pages and individual reruns, coalescing with native production events."""
     page = 1
@@ -151,7 +201,7 @@ def recover_promotions(tracker: Any, table: Any, now: datetime) -> dict:
                     )
                 )
                 key = promotion(run)
-                if key:
+                if key and historical_evidence(tracker, run) is None:
                     checked += 1
                     added += checkpoint(
                         table,
