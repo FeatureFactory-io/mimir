@@ -1,0 +1,79 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Rehearse a certified candidate's database cutover on disposable AWS compute
+Parameters:
+  CandidateRevision: {Type: String, AllowedPattern: '[a-f0-9]{40}'}
+  CandidateDigest: {Type: String, AllowedPattern: 'sha256:[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /mimir/operations/database-cutover-rehearsal, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: codebuild.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnEquals: {'aws:SourceArn': !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-database-cutover-rehearsal'}
+      Policies:
+        - PolicyName: ReadCandidateImage
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: '*'}
+              - Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/mimir
+  Rehearsal:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: mimir-database-cutover-rehearsal
+      Artifacts: {Type: NO_ARTIFACTS}
+      ConcurrentBuildLimit: 1
+      TimeoutInMinutes: 40
+      ServiceRole: !GetAtt Role.Arn
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_MEDIUM
+        Image: aws/codebuild/standard:8.0
+        PrivilegedMode: true
+        EnvironmentVariables:
+          - {Name: CANDIDATE_REVISION, Value: !Ref CandidateRevision}
+          - {Name: DRILL_APP_IMAGE, Value: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/mimir@${CandidateDigest}'}
+      LogsConfig:
+        CloudWatchLogs: {Status: ENABLED, GroupName: !Ref Log}
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          env:
+            shell: bash
+          phases:
+            build:
+              commands:
+                - |
+                  set -euo pipefail
+                  git init -q /tmp/release
+                  cd /tmp/release
+                  git fetch --depth=1 https://github.com/FeatureFactory-io/mimir.git "$CANDIDATE_REVISION"
+                  git checkout --detach -q FETCH_HEAD
+                  test "$(git rev-parse HEAD)" = "$CANDIDATE_REVISION"
+                  registry=${DRILL_APP_IMAGE%%/*}
+                  aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+                  docker pull "$DRILL_APP_IMAGE"
+                  docker logout "$registry"
+                  docker pull public.ecr.aws/docker/library/postgres:16
+                  docker tag public.ecr.aws/docker/library/postgres:16 postgres:16
+                  python3 -m venv /tmp/setup
+                  /tmp/setup/bin/pip install -q uv==0.9.18
+                  /tmp/setup/bin/uv python install 3.14
+                  /tmp/setup/bin/uv venv --python 3.14 --seed /tmp/project-python
+                  export PYTHON=/tmp/project-python/bin/python
+                  "$PYTHON" -m pip install -q -r requirements.txt -r requirements-facade.txt
+                  echo "Rehearsing revision $CANDIDATE_REVISION with image $DRILL_APP_IMAGE"
+                  bash tests/cutover/rehearse.sh
