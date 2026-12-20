@@ -1,6 +1,6 @@
 # Mimir deployment and operations alignment
 
-December 19, 2026. The protected private staging deployment passed. OAN cloud takeover is pending.
+December 20, 2026. Protected private staging deployment and cloud recovery of the staging web application passed with the workstation online. OAN cloud activation remains pending.
 
 | Workflow | Evidence | Remaining acceptance condition |
 | --- | --- | --- |
@@ -13,6 +13,12 @@ December 19, 2026. The protected private staging deployment passed. OAN cloud ta
 The legacy SQL receipts describe the two old EB slots. The isolated stage used by the successful protected job is `mimir-stage-qual`, with its own logical DB `mimir_stage_5010211be5c98b2afe09`. The stage sign-in and dashboard receipt belongs to application revision `5669da699547f4ab50fd91c5f6c8fb523c5ff42a`. Production stayed on its existing route through this qualification.
 
 The first online control escalated twice in execution `3b42b22f-5180-a830-a2d8-dda8fcde6fbb`. The host fallback restarted the approved staging container at 18:17:44 UTC. SSM receipt `175339d7-fb59-434e-9bce-337ca79147c0` verified its start time, digest, sign-in and dashboard. Heimdall later observed the stage healthy. The independent cloud production observer recorded healthy public journeys during the fault. [Recovery authority](https://github.com/FeatureFactory-io/mimir/pull/231) · [Production observer](https://github.com/FeatureFactory-io/mimir/pull/232) · [Service identity](https://github.com/FeatureFactory-io/mimir/pull/233)
+
+## December 20 cloud custody and recovery
+
+The second online web exercise stopped staging at 23:54:20 UTC on December 19. AWS dispatched the original alarm to CodeBuild. The normal worker obtained its own GitHub installation and AWS recovery identities, started the bound staging container and verified sign-in and dashboard at 00:01:55 UTC. CloudTrail recorded the recovery command under the staging role. Production remained healthy during the exercise. The independent verification found the fallback timer still pending. The workstation was online.
+
+The migrated event ledger contained 264 events, including 241 finished records. The cloud receiver archived its first three live AWS envelopes and drained the original queue. The desktop intake listener was then unloaded. Investigation, owner delivery, cloud maintenance and independent recovery after the original grants expire still require separate evidence. At 00:20 UTC all three legacy production coverage alarms were in ALARM even though the new cloud production probe was healthy.
 
 ## Earlier qualification records
 

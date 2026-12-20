@@ -2333,6 +2333,10 @@ Mimir uses Codex for Heimdall. The target deployment keeps event intake, checkpo
 
 Heimdall owns the POS-05 staging incident and records the scheduler, worker, provider identities, credential renewal, staging revision and recovered user journey. OAN activation requires that evidence to match the running environment. The [operations alignment record](../operations/edda-alignment.md) tracks the current deployment and qualification status, including first adoption of the fresh-copy release design.
 
+The cloud intake Lambda consumes the original Mimir GitHub and AWS operations queue. It archives validated envelopes in versioned S3 and conditionally records actionable events in DynamoDB under their original IDs. The ledger retains investigation and notification progress separately. Urgent and ordinary work have independent indexes. See the [intake stack](../../infra/operations/cloud-event-intake.yaml) and [event ledger](../../infra/operations/event-custody.yaml).
+
+CloudWatch staging alarms reach Step Functions through the staging inbox. An incident starts CodeBuild under the staging recovery role. A separate CodeBuild project integrates reviewed repository changes. The private deployment watcher can restart the enrolled listener for the original protected job. POS-05 records who restarted the listener and checks the original job’s private sign-in and dashboard journey. The laptop-offline exercise additionally requires server-witnessed workstation silence and expiration of both original provider grants.
+
 ### Idle power scripts
 
 For the fresh-copy release implementation, use the controller and its dedicated control database. It resolves both physical EB slots against the CloudFront default origin, acquires the advisory lock, verifies the expected idle ID and rejects a shared or legacy idle binding before waking it. The rollout and first-adoption gates are documented in the [fresh-copy cutover runbook](../operations/fresh-copy-cutover.md).
