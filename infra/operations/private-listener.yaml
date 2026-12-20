@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Start the enrolled Mimir private delivery listener on its verified host
+Resources:
+  Listener:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: MimirStartEnrolledCutoverListener
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        mainSteps:
+          - name: StartEnrolledListener
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: '90'
+              runCommand:
+                - |
+                  set -eu
+                  exec 9>/run/lock/mimir-cutover-worker.lock
+                  flock -w 5 9
+                  metadata=http://169.254.169.254/latest
+                  token=$(curl -fsS --max-time 3 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 30' "$metadata/api/token")
+                  host=$(curl -fsS --max-time 3 -H "X-aws-ec2-metadata-token: $token" "$metadata/meta-data/instance-id")
+                  unset token
+                  test "$host" = i-0e7f4671fcff0dffa
+                  cd /opt/mimir-actions
+                  python3 -I - <<'PY'
+                  import json
+                  with open(".runner", encoding="utf-8-sig") as handle:
+                      config = json.load(handle)
+                  expected = {"agentId": 110, "poolId": 3, "agentName": "mimir-cutover-private",
+                              "gitHubUrl": "https://github.com/FeatureFactory-io"}
+                  if any(config.get(key) != value for key, value in expected.items()):
+                      raise ValueError("Local runner identity differs from approved enrollment")
+                  PY
+                  unit=mimir-cutover-listener.service
+                  path=/etc/systemd/system/mimir-cutover-listener.service
+                  test "$(systemctl show "$unit" -p FragmentPath --value)" = "$path"
+                  test -z "$(systemctl show "$unit" -p DropInPaths --value)"
+                  test "$(systemctl show "$unit" -p NeedDaemonReload --value)" = no
+                  echo "5cc7715d1d91cbbc225d797245c64de4d81501f0b52de59fead0cb3c2f503104  $path" | sha256sum --check --status
+                  systemctl is-enabled --quiet "$unit"
+                  systemctl is-active --quiet mimir-db-network.service
+                  test -s /etc/pki/mimir-rds/ca.pem
+                  test -f /var/lib/mimir-release-host-installed
+                  pg_dump --version | grep -Eq ' 16([.]|$)'
+                  case "$(systemctl show "$unit" -p ActiveState --value)" in
+                    active) action=observe ;;
+                    inactive|failed) action=start; systemctl start mimir-cutover-listener.service ;;
+                    *) echo "Listener is transitioning. Reconcile the original job again."; exit 1 ;;
+                  esac
+                  systemctl is-active --quiet "$unit"
+                  echo "Enrolled listener action=$action host=$host group=3 runner=110"

@@ -1,0 +1,122 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Resume an original protected staging job on its enrolled private runner
+Parameters:
+  GrantArn: {Type: String}
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  AutomationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ssm.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref AWS::AccountId}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:automation-execution/*'}
+      Policies:
+        - PolicyName: StartEnrolledListener
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirStartEnrolledCutoverListener
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/i-0e7f4671fcff0dffa
+              - {Effect: Allow, Action: ssm:GetCommandInvocation, Resource: '*'}
+  Resume:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: MimirRecoverOriginalStagingJob
+      DocumentType: Automation
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '0.3'
+        description: Resume the enrolled listener for the original queued GitHub job
+        assumeRole: !GetAtt AutomationRole.Arn
+        parameters:
+          Run: {type: String, allowedPattern: '^[1-9][0-9]{0,18}$'}
+          Job: {type: String, allowedPattern: '^[1-9][0-9]{0,18}$'}
+        mainSteps:
+          - name: Send
+            action: aws:executeAwsApi
+            inputs:
+              Service: ssm
+              Api: SendCommand
+              DocumentName: MimirStartEnrolledCutoverListener
+              DocumentVersion: '1'
+              DocumentHashType: Sha256
+              DocumentHash: 2b9307fd5142deeed19af2eac30c22f0ecea6975f78344d0493d257a2ccb672f
+              InstanceIds: [i-0e7f4671fcff0dffa]
+              TimeoutSeconds: 120
+              Comment: 'Heimdall original stage run {{ Run }} job {{ Job }}'
+            outputs: [{Name: Command, Selector: $.Command.CommandId, Type: String}]
+          - name: WaitForDelivery
+            action: aws:sleep
+            inputs: {Duration: PT5S}
+          - name: Confirm
+            action: aws:waitForAwsResourceProperty
+            timeoutSeconds: 180
+            inputs:
+              Service: ssm
+              Api: GetCommandInvocation
+              CommandId: '{{ Send.Command }}'
+              InstanceId: i-0e7f4671fcff0dffa
+              PropertySelector: $.Status
+              DesiredValues: [Success]
+        outputs: [Send.Command]
+  WatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      Policies:
+        - PolicyName: InspectAndResume
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/provider/runner-groups/3/current.json
+              - Effect: Allow
+                Action: ssm:StartAutomationExecution
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:automation-definition/${Resume}:1
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt AutomationRole.Arn
+                Condition: {StringEquals: {'iam:PassedToService': ssm.amazonaws.com}}
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-queued-staging-listener, RetentionInDays: 30}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-queued-staging-listener
+      Runtime: python3.14
+      Handler: scripts.operations.queued_listener.handler
+      Timeout: 55
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt WatchRole.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/enrolled-listener/${PackageDigest}.zip
+  Schedule:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - {Id: Inspect, Arn: !GetAtt Watch.Arn, RetryPolicy: {MaximumRetryAttempts: 0, MaximumEventAgeInSeconds: 60}}
+  AllowTick:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Watch
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Schedule.Arn
