@@ -85,5 +85,5 @@ def handler(batch: dict, context: object) -> None:
         legacy = {key: incident[key] for key in ("event", "state")}
         if accepted not in (incident, legacy):
             raise ValueError("Existing incident identity has different evidence")
-        print("Existing incident", arn, existing["status"])
+        print("Existing incident", arn, existing["status"], "SQS", record["messageId"])
     preserve_transition(boto3.client("s3"), envelope, incident["event"])
