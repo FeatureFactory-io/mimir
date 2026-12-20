@@ -1,0 +1,90 @@
+"""Dispatch an enrolled GitHub bug from durable case custody to the installed cloud child."""
+
+from datetime import datetime
+from hashlib import sha256
+import re
+from typing import Any
+
+from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
+
+PROJECT = "mimir-heimdall-engineering"
+RETRY_SECONDS = 600
+ACTIVE = {"IN_PROGRESS", "SUCCEEDED"}
+
+
+def dispatch_case(table: Any, builds: Any, row: dict, now: datetime) -> bool:
+    """Start or reconcile the installed job once per episode attempt.
+
+    :param row: Strongly consistent canonical issue read.
+    :param now: Scheduler observation time.
+    :return: Whether this invocation recorded a dispatch.
+    """
+    key = row["id"]
+    if not (
+        row.get("kind") == "issue-episode"
+        and row.get("disposition") == "investigate"
+        and row.get("lane") == "engineering"
+        and re.fullmatch(r"issue-episode:[1-9][0-9]*:(opened|reopen-[0-9]+)", key)
+        and key == f"issue-episode:{row['subject']}:{row['cycle']}"
+    ):
+        return False
+    previous = row.get("engineering_dispatch", {})
+    if previous:
+        if now.timestamp() < int(previous["at"]) + RETRY_SECONDS:
+            return False
+        (job,) = builds.batch_get_builds(ids=[previous["build"]])["builds"]
+        if job["buildStatus"] in ACTIVE:
+            return False
+    attempt = int(previous.get("attempt", 0)) + 1
+    token = sha256(f"{key}/{attempt}".encode()).hexdigest()
+    job = builds.start_build(
+        projectName=PROJECT,
+        idempotencyToken=token,
+        environmentVariablesOverride=[
+            dict(name="HEIMDALL_CASE", value=key, type="PLAINTEXT"),
+            dict(name="HEIMDALL_TASK", value="issue-investigation", type="PLAINTEXT"),
+        ],
+    )["build"]
+    receipt = dict(build=job["id"], attempt=attempt, at=int(now.timestamp()))
+    condition = (
+        "attribute_not_exists(engineering_dispatch)"
+        if not previous
+        else "engineering_dispatch=:old"
+    )
+    values = {":new": receipt, ":lane": "engineering", ":open": "investigate"}
+    if previous:
+        values[":old"] = previous
+    try:
+        table.update_item(
+            Key={"id": key},
+            ConditionExpression=f"#l=:lane AND disposition=:open AND {condition}",
+            ExpressionAttributeNames={"#l": "lane"},
+            UpdateExpression="SET engineering_dispatch=:new",
+            ExpressionAttributeValues=values,
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return False
+    return True
+
+
+def dispatch_pending(table: Any, builds: Any, now: datetime) -> int:
+    """Read pending engineering episodes from the original lane and reconcile each attempt."""
+    args = dict(
+        IndexName="lane-due", KeyConditionExpression=Key("lane").eq("engineering")
+    )
+    count = 0
+    while True:
+        page = table.query(**args)
+        for entry in page["Items"]:
+            if entry["id"].startswith("issue-episode:"):
+                row = table.get_item(Key={"id": entry["id"]}, ConsistentRead=True).get(
+                    "Item"
+                )
+                if row:
+                    count += int(dispatch_case(table, builds, row, now))
+        if not page.get("LastEvaluatedKey"):
+            return count
+        args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
