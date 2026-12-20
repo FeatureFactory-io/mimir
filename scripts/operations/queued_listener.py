@@ -1,7 +1,7 @@
 """Dispatch the fixed private-listener automation for an independently identified queued job."""
 import json
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import boto3
@@ -64,12 +64,31 @@ def require_exclusive_delivery(runs: list[Record], original: int) -> None:
         raise ValueError("Another private delivery is active; keep the listener unchanged")
 
 
+def complete_state(state: str, ref: str, token: str, read: Callable[[str, str], Record]) -> list[Record]:
+    """Read one protected ref and reconcile transient provider count disagreement.
+
+    :param state: Pending GitHub Actions state.
+    :param ref: A tag admitted by the private pool's workflow restriction.
+    :param token: Current repository installation grant.
+    :param read: Authenticated provider read function.
+    :return: Complete bounded snapshot of the requested ref and state.
+    :raises ValueError: If GitHub cannot confirm complete inventory after a second read.
+    """
+    path = f"/actions/runs?branch={ref}&status={state}&per_page=100"
+    for attempt in range(2):
+        result = read(path, token)
+        runs = result["workflow_runs"]
+        if result["total_count"] == len(runs) and all(r.get("head_branch") == ref for r in runs):
+            return runs
+        print(json.dumps({"inventory_state":state, "ref":ref, "attempt":attempt+1,
+                          "reported":result["total_count"], "returned":len(runs)}), flush=True)
+    raise ValueError(f"Incomplete private delivery inventory for {ref} in {state}")
+
+
 def _exclude_competing_releases(token: str, original: int) -> None:
-    for state in ("queued", "in_progress", "waiting", "pending", "requested"):
-        result = _read(f"/actions/runs?status={state}&per_page=100", token)
-        if result["total_count"] != len(result["workflow_runs"]):
-            raise ValueError("Private delivery admission has incomplete repository inventory")
-        require_exclusive_delivery(result["workflow_runs"], original)
+    for ref in ("mimir-cutover-qual-2", "mimir-cutover-5669da69"):
+        for state in ("queued", "in_progress", "waiting", "pending", "requested"):
+            require_exclusive_delivery(complete_state(state, ref, token, _read), original)
 
 
 def handler(event: Record, context: object) -> Record:
