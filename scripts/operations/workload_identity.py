@@ -181,7 +181,7 @@ def template(ca: str) -> dict:
                 "Type": "AWS::RolesAnywhere::TrustAnchor",
                 "Properties": {
                     "Name": ROLE,
-                    "Enabled": True,
+                    "Enabled": False,
                     "Source": {
                         "SourceType": "CERTIFICATE_BUNDLE",
                         "SourceData": {"X509CertificateData": ca},
@@ -206,7 +206,7 @@ def template(ca: str) -> dict:
                 "Type": "AWS::RolesAnywhere::Profile",
                 "Properties": {
                     "Name": ROLE,
-                    "Enabled": True,
+                    "Enabled": False,
                     "RoleArns": [role],
                     "DurationSeconds": 3600,
                 },
