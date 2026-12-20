@@ -102,7 +102,7 @@ def candidate(aws: Any, issue: dict) -> dict:
     if (
         not isinstance(selected, list)
         or len(selected) > 3
-        or not set(selected) <= files
+        or any(not isinstance(path, str) or path not in files for path in selected)
     ):
         raise ValueError("Unrecognized source selection")
     sources = {
