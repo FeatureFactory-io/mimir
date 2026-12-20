@@ -80,7 +80,10 @@ def certificate(aws: Any, arn: str) -> dict | None:
     if (env["HEIMDALL_REVISION"]!=revision or b["source"]!=installed["source"] or b["serviceRole"]!=installed["serviceRole"]
             or b["logs"]["groupName"]!=GROUP or b["logs"]["streamName"]!=arn[len(BUILD):]):
         raise ValueError("Worker differs from installed preflight")
-    label,command=witnessed_release(_logs(aws.client("logs"),arn[len(BUILD):]),env["HEIMDALL_EVENT_ID"],revision)
+    lines=_logs(aws.client("logs"),arn[len(BUILD):])
+    if any(line.startswith("Verified archived CI journey ") for line in lines):
+        return None
+    label,command=witnessed_release(lines,env["HEIMDALL_EVENT_ID"],revision)
     run=int(label.removeprefix("qual-ci-"))
     job=original_delivery(run,_job(f"runs/{run}"),_job(f"runs/{run}/jobs")["jobs"])
     result=aws.client("ssm").get_command_invocation(CommandId=command,InstanceId=INSTANCE)
