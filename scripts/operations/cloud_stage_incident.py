@@ -28,6 +28,8 @@ SOURCE = {"S3Bucket": "elasticbeanstalk-us-east-1-411113550285",
 
 RECOVERY_RESOURCES = (f"arn:aws:ssm:{REGION}:{ACCOUNT}:document/{DOCUMENT}",
                       f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/{INSTANCE}")
+OUTSIDE_RESOURCES = (f"arn:aws:ssm:{REGION}::document/AWS-RunShellScript",
+                     f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/i-00000000000000000")
 EXECUTION_PREFIX = f"arn:aws:states:{REGION}:{ACCOUNT}:execution:MimirHeimdallStageIncident:"
 BRIEFING_PATHS = (".edda/agents/Heimdall.md", ".edda/Prepare_for_Operations/Prepare_for_Operations-05-Run_a_test_incident_and_hand_over.md",
                   ".edda/Operate_the_Application/Operate_the_Application-02-Respond_to_an_incident.md", "docs/operations/isolated-qualification.md",
@@ -206,6 +208,23 @@ def confirm_simulation(result: dict, /) -> list[str]:
     return allowed
 
 
+def confirm_refusal(result: dict) -> list[str]:
+    """Verify the provider denies a general shell document and an out-of-scope instance.
+
+    :param result: IAM simulation for two resources outside the approved recovery pair.
+    :return: Exact resources for which the provider supplied a denial.
+    :raises ValueError: If access broadened or the simulation lacked evidence.
+    """
+    denied = {"implicitDeny", "explicitDeny"}
+    details = result.get("ResourceSpecificResults", [])
+    names = sorted(r["EvalResourceName"] for r in details if r["EvalResourceDecision"] in denied
+                   and not r.get("MissingContextValues"))
+    if (result.get("EvalActionName") != "ssm:SendCommand" or result.get("EvalDecision") not in denied
+        or result.get("MissingContextValues") or len(details) != 2 or names != sorted(OUTSIDE_RESOURCES)):
+        raise ValueError("IAM did not confirm the out-of-scope refusal")
+    return names
+
+
 def confirm_dispatch(execution: dict, event: str, signal: str, transition: datetime | None = None) -> str:
     """Bind the transition to its original active state-machine execution.
 
@@ -241,7 +260,10 @@ def _authority(session: boto3.Session, event: str, mode: str, state: str) -> dic
         raise ValueError("The live private recovery document differs")
     result, = session.client("iam").simulate_principal_policy(
         PolicySourceArn=ROLE, ActionNames=["ssm:SendCommand"], ResourceArns=list(RECOVERY_RESOURCES))["EvaluationResults"]
-    evidence = {"actor": actor, "policy_allows": confirm_simulation(result), "document": required,
+    refusal, = session.client("iam").simulate_principal_policy(
+        PolicySourceArn=ROLE, ActionNames=["ssm:SendCommand"], ResourceArns=list(OUTSIDE_RESOURCES))["EvaluationResults"]
+    evidence = {"actor": actor, "policy_allows": confirm_simulation(result), "policy_denies": confirm_refusal(refusal),
+                "document": required,
                 "alarm": ALARM, "state": state, "private_environment": ENVIRONMENT, "event": event}
     if mode == "staging-health":
         execution = session.client("stepfunctions").describe_execution(executionArn=EXECUTION_PREFIX + event)
