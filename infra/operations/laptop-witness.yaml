@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Accept bounded POS-05 laptop pulses independently of operator AWS and GitHub sessions
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-pos05-laptop-witness, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: RecordLaptopPulse
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/active.json
+                  - !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'drills/*/laptop-pulse.json'}}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+  Witness:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-pos05-laptop-witness
+      Runtime: python3.14
+      Handler: laptop_witness.handler
+      MemorySize: 256
+      Timeout: 10
+      ReservedConcurrentExecutions: 2
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/laptop-witness/${PackageDigest}.zip
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: {Name: mimir-pos05-laptop-witness, ProtocolType: HTTP}
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Witness.Arn
+      PayloadFormatVersion: '2.0'
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /trials/{trial}/pulse'
+      Target: !Sub integrations/${Integration}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: Route
+    Properties:
+      ApiId: !Ref Api
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingBurstLimit: 4, ThrottlingRateLimit: 1}
+  PermitApi:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Witness
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/trials/*/pulse
+Outputs:
+  Endpoint: {Value: !GetAtt Api.ApiEndpoint}
