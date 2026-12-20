@@ -18,9 +18,9 @@ from saga_contract import (
 )
 
 CASES = ("long_identity_and_prose", "missing_summary")
-SOURCE_SHA256 = "fba1e92650584800d5c26f7367ed1f80e2565adefa79a1ed773428aad6c6ae71"
-SOURCE_BLOB = "3929b5a7d457bb1361876b23d902ba2ca5d5bc41"
-FIXTURE_SHA256 = "ecac2f4494984eecd7216e94d3dcd3d75512359f8d50d06f712c4cd7d47dfbfb"
+SOURCE_SHA256 = "adffefc0cad4b3229908fcb5674d4e5045142695cf28009eb24a613cbe039ed7"
+SOURCE_BLOB = "bddb405f317cf8057a623451d3d2c0457eb4efd1"
+FIXTURE_SHA256 = "0e4710e9851b256f264b937116a63fb935d5b897d8a99ed22df3d50cd323480b"
 _LITERALS = frozenset(
     {
         "VIEWPORTS",
@@ -32,7 +32,7 @@ _LITERALS = frozenset(
 )
 _ORDERS = {
     "Design": ["sreed", "mrodriguez", "pnair", "dortiz", "hkim"],
-    "Development": ["mchen", "jlee"],
+    "Development": ["sreed", "mchen", "mrodriguez", "jlee"],
 }
 
 
@@ -120,9 +120,10 @@ def expected_contributors(
         for name in order
     ]
     if case == "missing_summary":
+        mike = next(row for row in rows if row["username"] == "mchen")
         assert (
-            rows[0]["total"] == "12,450"
-            and rows[0]["hint"] == constants["_MIKE_FALLBACK"]
+            mike["total"] == "12,450"
+            and mike["hint"] == constants["_MIKE_FALLBACK"]
         )
     return category, rows
 

@@ -54,6 +54,7 @@ class _Contributor:
     total: str
     hint: str
     email: str
+    primary_category: str
 
 
 @pytest.mark.e2e
@@ -159,6 +160,7 @@ def _expected_contributor(person: Mapping[str, Any]) -> _Contributor:
         f"{person['total_karma']:,}",
         hint,
         person["email"],
+        person["primary_category"],
     )
 
 
@@ -189,7 +191,7 @@ def _check_list(
     previous_bottom = float("-inf")
     for rank, contributor in enumerate(contributors, 1):
         card = cards.nth(rank - 1)
-        top, bottom = _assert_card(card, contributor, rank, category)
+        top, bottom = _assert_card(card, contributor, rank)
         assert previous_bottom <= top
         previous_bottom = bottom
         tab_stops.extend(_card_actions(card, contributor, authenticated))
@@ -243,7 +245,7 @@ def _assert_list_shell(page: Page, category: str, authenticated: bool) -> None:
 
 
 def _assert_card(
-    card: Locator, person: _Contributor, rank: int, category: str
+    card: Locator, person: _Contributor, rank: int
 ) -> tuple[float, float]:
     """Check readable identity, exact public contribution text and ordered bounds."""
     expect(card).to_have_attribute("data-testid", f"experts-card-{person.username}")
@@ -255,7 +257,7 @@ def _assert_card(
         "expert-card-name": person.name,
         f"experts-card-initials-{person.username}": initials,
         "expert-card-karma": person.total,
-        "expert-card-category": category,
+        "expert-card-category": person.primary_category,
     }
     for test_id, text in text_signals.items():
         signal = card.get_by_test_id(test_id)

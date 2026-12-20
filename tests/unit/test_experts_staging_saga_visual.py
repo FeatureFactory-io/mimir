@@ -77,7 +77,7 @@ def test_source_constants_with_exact_candidate_reads_checked_literals() -> None:
     assert values["_LONG_FIRST"] == "MaríaFernandaAlejandraCatalinaValentina"
     assert (
         values["source_sha256"]
-        == "fba1e92650584800d5c26f7367ed1f80e2565adefa79a1ed773428aad6c6ae71"
+        == "adffefc0cad4b3229908fcb5674d4e5045142695cf28009eb24a613cbe039ed7"
     )
 
 
@@ -96,8 +96,9 @@ def test_expected_contributors_with_actual_fixture_has_exact_variant(case: str) 
     document = json.loads((_REPO / "test-data/experts/cedar-rfp-01.json").read_text())
     category, rows = contract.expected_contributors(document, case, values)
     if case == "missing_summary":
-        assert category == "Development" and rows[0]["username"] == "mchen"
-        assert (rows[0]["total"], rows[0]["hint"]) == (
+        mike = next(row for row in rows if row["username"] == "mchen")
+        assert category == "Development" and rows[0]["username"] == "sreed"
+        assert (mike["total"], mike["hint"]) == (
             "12,450",
             "2 released playbooks · 47 copies",
         )
