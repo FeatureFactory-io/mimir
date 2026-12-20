@@ -5,8 +5,7 @@ on:
     workflows: ['Redeploy and certify isolated staging']
     types: [requested]
   schedule:
-    - cron: '3,13,23,33,43,53 * * * *'→ Runs at 3, 13, 23, 33, 43, and 53 minutes past the hour
-
+    - cron: '3,13,23,33,43,53 * * * *'
 permissions: {}
 concurrency:
   group: private-runner-inventory-${{ github.ref }}
