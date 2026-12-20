@@ -23,7 +23,7 @@ def validate_pulse(arm: Mapping[str,Any],trial: str,token: str,sequence: int,las
     :param now: Current cloud time.
     :return: True only for the authorized successor in the bounded trial.
     """
-    if arm.get("active") is not True or arm.get("mode")!="laptop-offline" or arm.get("trial")!=trial:
+    if arm.get("active") is not True or arm.get("mode") not in {"laptop-offline", "awaiting-disconnect"} or arm.get("trial")!=trial:
         return False
     if not isinstance(token,str) or not re.fullmatch("[0-9a-f]{64}",token):
         return False
@@ -59,6 +59,32 @@ def _pulse(store: Any,trial: str,token: str,sequence: int) -> int:
     return 204
 
 
+def receipt(store: Any, trial: str, token: str) -> dict:
+    """Read one enrolled trial's machine receipts using its private invitation."""
+    base = f"drills/{trial}/"
+    try:
+        enrollment = json.load(store.get_object(Bucket=BUCKET,Key=base+"enrollment.json")["Body"])
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] in {"AccessDenied","NoSuchKey","404"}:
+            return {"statusCode":403}
+        raise
+    digest = hashlib.sha256(token.encode("ascii")).hexdigest()
+    if enrollment["trial"] != trial or not hmac.compare_digest(digest,enrollment["pulse_sha256"]):
+        return {"statusCode":403}
+    current = json.load(store.get_object(Bucket=BUCKET,Key="drills/active.json")["Body"])
+    if current.get("trial") != trial:
+        current = json.load(store.get_object(Bucket=BUCKET,Key=base+"outcome.json")["Body"])
+    result = {k:current[k] for k in ("trial","active","armed","deadline","mode","preflight","cloud_status","checked","aws_expires","github_expires") if k in current}
+    if current.get("verdict") == base+"cloud-verdict.json" and not current["active"]:
+        obj = store.get_object(Bucket=BUCKET,Key=current["verdict"],VersionId=current["version"])
+        proof = json.load(obj["Body"])
+        if proof["trial"] != trial or proof["cloud_status"] != "verified":
+            raise ValueError("Unexpected stored POS-05 verdict")
+        result.update(verdict=proof,version=obj["VersionId"])
+    return {"statusCode":200,"headers":{"Cache-Control":"no-store","Content-Type":"application/json"},
+            "body":json.dumps(result)}
+
+
 def handler(event: Mapping[str,Any], context: object) -> dict:
     """Receive a single fixed HTTPS pulse without AWS or GitHub credentials on the laptop.
 
@@ -66,7 +92,7 @@ def handler(event: Mapping[str,Any], context: object) -> dict:
     :param context: Lambda runtime context.
     :return: HTTP status only. The witness capability and user data are never logged.
     """
-    if event.get("routeKey")!="POST /trials/{trial}/pulse" or event.get("isBase64Encoded"):
+    if event.get("routeKey") not in {"GET /trials/{trial}/receipt","POST /trials/{trial}/pulse"} or event.get("isBase64Encoded"):
         return {"statusCode":404}
     try:
         trial=str(UUID(event["pathParameters"]["trial"]))
@@ -74,6 +100,8 @@ def handler(event: Mapping[str,Any], context: object) -> dict:
         if not header.startswith("Bearer "):return {"statusCode":403}
         token=header.removeprefix("Bearer ")
         if not re.fullmatch("[0-9a-f]{64}",token):return {"statusCode":403}
+        if event["routeKey"] == "GET /trials/{trial}/receipt":
+            return receipt(boto3.client("s3",region_name="us-east-1"),trial,token)
         body=event["body"]
         if len(body)>80:return {"statusCode":400}
         sequence=json.loads(body)["sequence"]

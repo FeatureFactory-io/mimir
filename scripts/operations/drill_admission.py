@@ -48,6 +48,8 @@ def active_trial(s3, now: datetime) -> tuple[dict, str] | None:
     if len(versions) < 2 or not versions[0]["IsLatest"]:
         return None
     pulse, source = read_record(s3, key)
+    if arm.get("disconnect_pulse_version", source["VersionId"]) != source["VersionId"]:
+        return None
     if versions[0]["VersionId"] != source["VersionId"]:
         return None
     previous = s3.get_object(Bucket=BUCKET, Key=key, VersionId=versions[1]["VersionId"])
