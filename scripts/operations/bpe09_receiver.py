@@ -163,16 +163,16 @@ def choose(report: dict, activity: str) -> tuple[dict, dict]:
         and not (ROOT / p).is_symlink()
     ]
     plan = ask(
-        "Select up to six exact paths needed including an existing test module to extend. "
+        "Select up to twelve exact paths needed including existing tests, URL definitions and model relations. Avoid giant monolithic files if possible. "
         "Return {files:[...],gap:string,ui:boolean}. Explain the missing coverage. "
         "User-visible rendering counts as UI.",
         dict(report=report, files=allowed, activity=activity),
     )
     paths = plan["files"]
-    if not 1 <= len(paths) <= 6 or any(p not in allowed for p in paths):
+    if not 1 <= len(paths) <= 12 or any(p not in allowed for p in paths):
         raise ValueError("No bounded selection")
     sources = {p: (ROOT / p).read_text() for p in paths}
-    if sum(map(len, sources.values())) > 260000:
+    if sum(map(len, sources.values())) > 550000:
         raise ValueError("Selected source exceeds the engineering context")
     return plan, sources
 
@@ -248,6 +248,10 @@ def engineer(number: int, result: dict) -> None:
         ).strip(),
     )
     context = dict(activity=activity, report=report, sources=sources, gap=plan["gap"])
+    if plan["ui"]:
+        context["ui_checkpoints"] = "\n".join(
+            p.read_text() for p in sorted((EDDA / "Build_Feature").glob("*-0[45]-*.md"))
+        )
     red = ask(
         "Extend one selected test module with a new focused test. Return path,before,after,node "
         "(exact pytest node ID),expected (literal expected in the assertion failure). No implementation edits.",
@@ -269,11 +273,18 @@ def engineer(number: int, result: dict) -> None:
         raise ValueError("Red did not prove the reported assertion")
     result.update(node=node, red=datetime.now(UTC).isoformat())
     patch = ask(
-        "The regression test failed for the expected assertion. Now implement a minimal product fix. "
-        "Return path,before,after,diagnosis. Use only a selected product file.",
+        "The proving test failed for the expected assertion. Now implement the minimal complete fix "
+        "across every affected product entry point. Return {edits:[{path,before,after},...],diagnosis:string}. "
+        "Each literal before excerpt must be unique in the current version after prior edits. "
+        "Preserve existing permissions and response shapes.",
         context | {"regression": red["after"]},
     )
-    edit(patch, sources, False)
+    changes = patch["edits"]
+    if not 1 <= len(changes) <= 20:
+        raise ValueError("Invalid implementation change count")
+    for change in changes:
+        path = edit(change, sources, False)
+        sources[path] = (ROOT / path).read_text()
     code, cases = run_tests("green", [node])
     if code or len(cases) != 1 or len(cases[0]):
         raise ValueError("Focused regression has not passed")
