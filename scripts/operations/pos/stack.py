@@ -139,6 +139,31 @@ def dashboard() -> str:
     return json.dumps({"widgets": widgets}, separators=(",", ":"))
 
 
+def alert_description(role: str, rule) -> str:
+    """Describe the observed criterion, possible impact and first investigation on the native page."""
+    steps = {
+        "telemetry": "Monitoring coverage may be incomplete. Compare expected instances with observed samples and check the collector heartbeat.",
+        "public-journey": "Sign-in or navigation may fail. Resolve the serving origin and run the authenticated journey.",
+        "readiness": "The app may be unable to serve requests. Check readiness, database connectivity and the serving revision.",
+        "user-errors": "User requests may fail. Compare edge and application errors and inspect the failing route family.",
+        "user-latency": "User requests may be slow. Compare route latency, request counts and downstream database latency.",
+        "workers": "Request capacity may be reduced. Check worker count, recent restarts and readiness.",
+        "worker-failures": "Workers exited unexpectedly. Check restart counts and request errors on the affected instance.",
+        "oom": "A process ran out of memory. Locate the affected container and check restarts and request failures.",
+        "galdr-stalled": "Proposal processing may be delayed. Check the oldest pending proposal and worker heartbeat.",
+    }
+    if rule.suffix.startswith("db-"):
+        first = "Database-backed requests may slow or fail. Check the named RDS metric, connections and application readiness."
+    elif rule.suffix in {"disk","inodes","exhaustion","capacity-warning"}:
+        first = "Serving storage may fill. Identify the instance and mount, check free bytes and inodes, then check write errors."
+    else:
+        first = "Memory pressure may reduce serving capacity. Compare host and container headroom, restarts and user errors."
+    relation = "above" if rule.high else "below"
+    lane = "page" if rule.page else "maintenance warning"
+    return (f"Heimdall | {role} | {lane}. {rule.metric} {relation} {rule.limit} for {rule.periods} "
+            f"five-minute periods. {steps.get(rule.suffix, first)} See docs/operations/pos-baseline.md.")
+
+
 def template() -> dict:
     resources = {
         "Dashboard": {
@@ -169,7 +194,7 @@ def template() -> dict:
                 ),
                 "TreatMissingData": r.missing,
                 "EvaluationPeriods": r.periods,
-                "AlarmDescription": f"Heimdall • {environment} • {'page' if r.page else 'warning / maintenance'} • docs/operations/pos-baseline.md",
+                "AlarmDescription": alert_description(environment, r),
             }
             props["ActionsEnabled"] = {"Fn::If": ["Notify", True, False]}
             if r.suffix == "telemetry":

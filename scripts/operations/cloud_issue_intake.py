@@ -32,9 +32,9 @@ class Tracker:
         if actor["data"]["viewer"]["login"]!=CLOUD_ACTOR or self._read(REPO_URL)["node_id"]!=REPO_ID:
             raise ValueError("Incorrect cloud responder or repository")
 
-    def _read(self,url: str,data: bytes | None=None) -> Any:
+    def _read(self,url: str,data: bytes | None=None,method: str | None=None) -> Any:
         headers = self._headers if data is None else {**self._headers, "Content-Type":"application/json"}
-        request=Request(url,data=data,headers=headers)
+        request=Request(url,data=data,headers=headers,method=method)
         with self._http.open(request,timeout=12) as response:
             return json.load(response)
 
