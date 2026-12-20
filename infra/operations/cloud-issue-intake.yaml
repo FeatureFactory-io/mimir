@@ -24,7 +24,7 @@ Resources:
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem]
                 Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
-                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue:*', 'issue-episode:*']}}
+                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue:*', 'issue-episode:*', 'issue-watch:*']}}
   Watch:
     Type: AWS::Lambda::Function
     Properties:

@@ -8,6 +8,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from .cloud_issue_catchup import observed, recover
 from .cloud_issue_episode import REPO_URL, snapshot
 from .github_bugs import CLOUD_ACTOR, REPO_ID
 from .grant_continuity import FixedEndpoint, SECRET, renewal_state
@@ -70,6 +71,7 @@ def assign(table: Any, wake: dict, case: dict) -> None:
         existing=table.get_item(Key={"id":case["id"]},ConsistentRead=True)["Item"]
         if any(existing[k]!=case[k] for k in ("subject","cycle","tracker_node")):
             raise ValueError("Existing case belongs to another issue")
+    observed(table,int(case["subject"]),datetime.fromisoformat(case["provider_updated"]).timestamp())
     table.update_item(Key={"id":wake["id"]},UpdateExpression="SET episode_id=:case, tracker_observation=:obs REMOVE #lane",
                       ConditionExpression="#lane=:ordinary AND subject=:subject AND attribute_not_exists(episode_id)",
                       ExpressionAttributeNames={"#lane":"lane"},ExpressionAttributeValues={":case":case["id"],
@@ -109,5 +111,8 @@ def handler(event: dict, context: Any) -> dict:
         if "LastEvaluatedKey" not in page:
             break
         query["ExclusiveStartKey"]=page["LastEvaluatedKey"]
-    print(json.dumps({"assigned":count,"issues":sorted(seen)}))
-    return {"assigned":count,"issues":sorted(seen)}
+    tracker=tracker or Tracker(aws)
+    missed=recover(table,tracker.pages("issues"),datetime.now(UTC))
+    result={"assigned":count,"issues":sorted(seen),"missed_updates":missed}
+    print(json.dumps(result))
+    return result
