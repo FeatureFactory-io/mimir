@@ -38,6 +38,15 @@ class Tracker:
         with self._http.open(request,timeout=12) as response:
             return json.load(response)
 
+    def comment(self, number: int, body: str) -> int:
+        """Publish a bound assignment and verify the identity on the returned comment."""
+        if type(number) is not int or number < 1 or not body.strip():
+            raise ValueError("Expected an issue number and assignment")
+        result = self._read(f"{REPO_URL}/issues/{number}/comments", json.dumps({"body":body}).encode())
+        if result["user"]["login"] != CLOUD_ACTOR:
+            raise ValueError("Unexpected comment author")
+        return int(result["id"])
+
     def pages(self, path: str, **filters: str) -> list[dict]:
         """Read the complete bounded-repository collection without forwarding credentials to links."""
         rows=[]
@@ -194,12 +203,12 @@ def handler(event: dict, context: Any) -> dict:
             break
         query["ExclusiveStartKey"]=page["LastEvaluatedKey"]
     tracker=tracker or Tracker(aws)
-    from .bug_dispatch import dispatch_pending
-    dispatched=dispatch_pending(table,aws.client("codebuild"),datetime.now(UTC))
+    from .bpe09_handoff import route_pending
+    dispatched=route_pending(table,tracker)
     missed=recover(table,tracker.pages("issues", state="all"),datetime.now(UTC))
     promotions=recover_promotions(tracker,table,datetime.now(UTC))
     builds=finish_quiet_deployments(table,tracker,datetime.now(UTC))
-    result={"engineering_dispatches":dispatched,"assigned":count,"issues":sorted(seen),"missed_updates":missed,"quiet_deployment_dispositions":builds,"production_promotions":promotions}
+    result={"bpe09_requests":dispatched,"assigned":count,"issues":sorted(seen),"missed_updates":missed,"quiet_deployment_dispositions":builds,"production_promotions":promotions}
     from .offline_bug import check_trial
     result["offline_bug"]=check_trial(aws,tracker,table,datetime.now(UTC))
     print(json.dumps(result))

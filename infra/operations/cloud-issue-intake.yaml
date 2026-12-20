@@ -19,8 +19,8 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
-              - {Effect: Allow, Action: [codebuild:StartBuild, codebuild:BatchGetBuilds], Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-engineering'}
-              - {Effect: Allow, Action: [codebuild:StartBuild, codebuild:BatchGetBuilds], Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-bug-verification'}
+              - {Effect: Allow, Action: codebuild:BatchGetBuilds, Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-engineering'}
+              - {Effect: Allow, Action: codebuild:BatchGetBuilds, Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-bug-verification'}
               - Effect: Allow
                 Action: [codebuild:BatchGetProjects]
                 Resource:
