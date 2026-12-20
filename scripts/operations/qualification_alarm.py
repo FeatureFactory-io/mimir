@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import datetime
 from uuid import UUID
 
 import boto3
@@ -27,7 +28,10 @@ def normalize(event: dict) -> dict[str, str]:
     state = detail.get("state", {}).get("value")
     if detail.get("alarmName") != ALARM or state not in {"ALARM", "OK", "INSUFFICIENT_DATA"}:
         raise ValueError("Unbound alarm transition")
-    return {"event": str(UUID(event["id"])), "state": state}
+    transition = datetime.fromisoformat(detail["state"]["timestamp"])
+    if transition.tzinfo is None:
+        raise ValueError("CloudWatch transition has no timezone")
+    return {"event": str(UUID(event["id"])), "state": state, "transition": transition.isoformat()}
 
 
 def handler(batch: dict, context: object) -> None:
@@ -52,6 +56,9 @@ def handler(batch: dict, context: object) -> None:
         print("Accepted", response["executionArn"])
     except client.exceptions.ExecutionAlreadyExists:
         arn = machine.replace(":stateMachine:", ":execution:") + ":" + incident["event"]
-        if json.loads(client.describe_execution(executionArn=arn)["input"]) != incident:
+        existing = client.describe_execution(executionArn=arn)
+        accepted = json.loads(existing["input"])
+        legacy = {key: incident[key] for key in ("event", "state")}
+        if accepted not in (incident, legacy):
             raise ValueError("Existing incident identity has different evidence")
-        print("Reconciled", arn)
+        print("Existing incident", arn, existing["status"])
