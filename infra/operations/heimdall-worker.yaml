@@ -33,6 +33,14 @@ Resources:
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt WorkerLog.Arn
               - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/active.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/outcome.json
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/cloud-verdict.json
+              - Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource: !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????
               - Effect: Allow
@@ -136,6 +144,21 @@ Resources:
                   export CODEX_HOME="$(mktemp -d)"
                   trap 'rm -rf "$CODEX_HOME"' EXIT
                   aws sts get-caller-identity --query Arn --output text
+                  if [ "$HEIMDALL_TASK" = pos05-receipt ]; then
+                    bucket=mimir-heimdall-operations-411113550285-us-east-1
+                    trial=$(python3 -c 'import os,uuid; print(uuid.UUID(os.environ["HEIMDALL_EVENT_ID"]))')
+                    aws s3api get-object --bucket "$bucket" --key drills/active.json /tmp/trial.json >/dev/null
+                    if ! jq -e --arg trial "$trial" '.trial==$trial' /tmp/trial.json >/dev/null; then
+                      aws s3api get-object --bucket "$bucket" --key "drills/$trial/outcome.json" /tmp/trial.json >/dev/null
+                    fi
+                    jq -e --arg trial "$trial" '.trial==$trial' /tmp/trial.json >/dev/null
+                    jq -c '{trial,active,mode,deadline,cloud_status,checked,version}' /tmp/trial.json
+                    if jq -e --arg key "drills/$trial/cloud-verdict.json" '.active==false and .verdict==$key' /tmp/trial.json >/dev/null; then
+                      aws s3api get-object --bucket "$bucket" --key "drills/$trial/cloud-verdict.json" --version-id "$(jq -er .version /tmp/trial.json)" /tmp/verdict.json >/dev/null
+                      jq -ec --arg trial "$trial" 'select(.trial==$trial and .cloud_status=="verified") | {trial,cloud_status,last_seen,checked,original_grants,replacement_grants,version_ids}' /tmp/verdict.json
+                    fi
+                    exit 0
+                  fi
                   grant=$(aws secretsmanager get-secret-value --secret-id /mimir/heimdall/github-installation --query SecretString --output text)
                   GH_TOKEN=$(printf '%s' "$grant" | jq -er 'select(.repository == "FeatureFactory-io/mimir" and .installation_id == "194942136" and (.expires_at | fromdateiso8601) > (now + 60)) | .token')
                   printf 'GitHub installation grant expires %s\n' "$(printf '%s' "$grant" | jq -er .expires_at)"

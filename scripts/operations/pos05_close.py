@@ -119,12 +119,17 @@ def handler(event: dict, context: object) -> dict:
     source=s3.get_object(Bucket=BUCKET,Key="drills/active.json")
     arm=json.loads(source["Body"].read())
     if not arm.get("active"):
+        if arm.get("trial") and (arm.get("cloud_status") or arm.get("verdict")):
+            claim(s3, f"drills/{arm['trial']}/outcome.json", arm)
         return {"state":"inactive"}
     if now>datetime.fromisoformat(arm["deadline"]):
         expired={"active":False,"trial":arm["trial"],"cloud_status":"expired-unqualified",
                  "arm_version":source["VersionId"],"checked":now.isoformat()}
         s3.put_object(Bucket=BUCKET,Key="drills/active.json",Body=json.dumps(expired).encode(),ContentType="application/json",IfMatch=source["ETag"])
         return {"state":"expired-unqualified","trial":arm["trial"]}
+    if arm.get("mode") == "awaiting-disconnect":
+        from .disconnect_start import advance
+        return advance(aws, arm, source["ETag"], now)
     admitted=active_trial(s3,now)
     if admitted is None or admitted[0]!=arm:
         return {"state":"waiting-for-admission"}
