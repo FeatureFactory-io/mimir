@@ -39,7 +39,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
                 Condition:
                   StringLike:
-                    's3:prefix': ['drills/*/owner/verified.json']
+                    's3:prefix': ['drills/*/owner/verified.json','drills/*/bug/verified.json']
               - {Effect: Allow, Action: [codebuild:BatchGetBuilds, codebuild:BatchGetProjects], Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker'}
               - {Effect: Allow, Action: codebuild:StartBuild, Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-worker'}
               - {Effect: Allow, Action: logs:FilterLogEvents, Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-cloud-production-observer:*'}
