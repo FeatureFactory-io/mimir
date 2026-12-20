@@ -6,6 +6,8 @@ from datetime import datetime
 from uuid import UUID
 
 import boto3
+from botocore.exceptions import ClientError
+from typing import Any
 
 ALARM = "mimir-qualification-healthy-hosts"
 ACCOUNT = "411113550285"
@@ -34,6 +36,27 @@ def normalize(event: dict) -> dict[str, str]:
     return {"event": str(UUID(event["id"])), "state": state, "transition": transition.isoformat()}
 
 
+def preserve_transition(store: Any, envelope: dict, identifier: str) -> None:
+    """Keep the accepted provider envelope for reconciliation of the original incident.
+
+    :param store: Private versioned operations bucket client.
+    :param envelope: EventBridge envelope already validated by the staging dispatcher.
+    :param identifier: Validated original provider UUID used by Step Functions.
+    :raises ValueError: When another payload claims the same original provider ID.
+    :raises ClientError: When evidence cannot be preserved before acknowledging SQS.
+    """
+    bucket = "mimir-heimdall-operations-411113550285-us-east-1"
+    key = f"provider/staging/transitions/{UUID(identifier)}.json"
+    body = json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()
+    try:
+        store.put_object(Bucket=bucket, Key=key, Body=body, IfNoneMatch="*", ContentType="application/json")
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "PreconditionFailed":
+            raise
+        if store.get_object(Bucket=bucket, Key=key)["Body"].read() != body:
+            raise ValueError("Existing transition has a different original payload") from exc
+
+
 def handler(batch: dict, context: object) -> None:
     """Start a durable execution or reconcile delivery of an already accepted one.
 
@@ -47,7 +70,8 @@ def handler(batch: dict, context: object) -> None:
     record, = batch["Records"]
     if record["eventSourceARN"] != f"arn:aws:sqs:{REGION}:{ACCOUNT}:mimir-qualification-incidents":
         raise ValueError("Unexpected intake queue")
-    incident = normalize(json.loads(record["body"]))
+    envelope = json.loads(record["body"])
+    incident = normalize(envelope)
     machine = os.environ["STATE_MACHINE"]
     client = boto3.client("stepfunctions")
     try:
@@ -62,3 +86,4 @@ def handler(batch: dict, context: object) -> None:
         if accepted not in (incident, legacy):
             raise ValueError("Existing incident identity has different evidence")
         print("Existing incident", arn, existing["status"])
+    preserve_transition(boto3.client("s3"), envelope, incident["event"])
