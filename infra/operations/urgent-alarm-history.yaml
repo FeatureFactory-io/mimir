@@ -1,0 +1,66 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Investigate urgent Mimir production alarm transitions against original AWS evidence
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-heimdall-urgent-alarm-history, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: InvestigateOriginalAlarms
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: [cloudwatch:DescribeAlarmHistory]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/investigations/production/*'}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/investigations/production/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-cloud-production-observer:*
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger/index/lane-due
+                Condition: {'ForAllValues:StringEquals': {'dynamodb:LeadingKeys': ['urgent']}}
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
+                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['mimir-production-*']}}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-heimdall-urgent-alarm-history
+      Runtime: python3.14
+      Handler: scripts.operations.urgent_alarm_history.handler
+      MemorySize: 256
+      Timeout: 120
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/urgent-alarm-history/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets: [{Id: InvestigateAlarms, Arn: !GetAtt Watch.Arn}]
+  PermitClock:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Watch
+      Principal: events.amazonaws.com
+      Action: lambda:InvokeFunction
+      SourceArn: !GetAtt Clock.Arn
