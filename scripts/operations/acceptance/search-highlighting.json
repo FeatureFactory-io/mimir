@@ -1,0 +1,13 @@
+{
+  "module": "methodology/utils/search_highlight.py",
+  "function": "highlight_search_term",
+  "suite": "tests/unit/test_search_highlight.py",
+  "examples": [
+    ["R&D planning", "R&D", "<mark class=\"mm-search-highlight\">R&amp;D</mark> planning"],
+    ["O'Brien handbook", "o'brien", "<mark class=\"mm-search-highlight\">O&#x27;Brien</mark> handbook"],
+    ["R&D AMP", "amp", "R&amp;D <mark class=\"mm-search-highlight\">AMP</mark>"],
+    ["One ONE", "one", "<mark class=\"mm-search-highlight\">One</mark> <mark class=\"mm-search-highlight\">ONE</mark>"],
+    ["A & B", "", "A &amp; B"],
+    [null, "test", ""]
+  ]
+}
