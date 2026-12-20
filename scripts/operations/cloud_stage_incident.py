@@ -331,8 +331,13 @@ def respond() -> None:
     if mode == "staging-health" and os.environ["HEIMDALL_SIGNAL"] != state:
         print("Superseded alarm transition", event, "current state", state, flush=True)
         return
-    receipt = _release_receipt(session, label)
-    print("Verified original CI journey", receipt, flush=True)
+    from .stored_release_proof import archived_command
+    receipt = archived_command(session.client("s3"), label)
+    if receipt is None:
+        receipt = _release_receipt(session, label)
+        print("Verified original CI journey", receipt, flush=True)
+    else:
+        print("Verified archived CI journey", receipt, flush=True)
     evidence = _authority(session, event, mode, state)
     if _live_binding(session) != (label, state):
         raise RuntimeError("Incident binding changed before decision")

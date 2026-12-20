@@ -68,6 +68,11 @@ Resources:
               - Effect: Allow
                 Action: [cloudformation:DescribeStackResources, cloudformation:DescribeStackResource, cloudformation:ListStackResources]
                 Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-nqpq6zmmpb-stack/*
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/delivery/verified/e-nqpq6zmmpb/qual-ci-*.json'}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'delivery/verified/e-nqpq6zmmpb/qual-ci-*.json'}}
               - Effect: Allow
                 Action: cloudfront:GetDistributionConfig
                 Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/E327XORZJUU2N2
