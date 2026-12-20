@@ -286,7 +286,10 @@ def _github_contains(tracker: Any, required: str, serving: str) -> bool:
     read = getattr(tracker, "_read", None)
     if not callable(read):
         return False
-    comparison = read(f"{REPO_URL}/compare/{required}...{serving}")
+    try:
+        comparison = read(f"{REPO_URL}/compare/{required}...{serving}")
+    except (HTTPError, URLError, TimeoutError, ValueError):
+        return False
     return comparison.get("status") in {"ahead", "identical"}
 
 
