@@ -399,7 +399,14 @@ def engineer(number: int, result: dict) -> None:
     if plan["ui"]:
         e2e, _ = run_tests(
             "e2e",
-            ["-c", "tests/e2e/pytest.ini", "--ds=mimir.settings.e2e", "tests/e2e/"],
+            [
+                "-p",
+                "scripts.operations.bpe09_browser_cache",
+                "-c",
+                "tests/e2e/pytest.ini",
+                "--ds=mimir.settings.e2e",
+                "tests/e2e/",
+            ],
         )
         result["e2e_exit"] = e2e
     if full or result.get("e2e_exit"):
