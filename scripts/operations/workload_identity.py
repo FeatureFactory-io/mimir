@@ -10,10 +10,11 @@ from pathlib import Path
 from cryptography import x509
 
 from . import production_watch as prod
+from .pos.catalog import SAMPLER_DOCUMENT as DOCUMENT
 from .staging_watch import ACCOUNT, REGION
 
 ROLE = "MimirHeimdallWatcher"
-DOCUMENT = "MimirHeimdallPOSReadOnly"
+
 CLIENT = "mimir-heimdall-watcher"
 REGIONAL = f"{REGION}:{ACCOUNT}"
 
