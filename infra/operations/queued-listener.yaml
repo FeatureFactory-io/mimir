@@ -100,6 +100,7 @@ Resources:
       FunctionName: mimir-queued-staging-listener
       Runtime: python3.14
       Handler: scripts.operations.queued_listener.handler
+      MemorySize: 512
       Timeout: 55
       ReservedConcurrentExecutions: 1
       Role: !GetAtt WatchRole.Arn
