@@ -78,6 +78,8 @@ Resources:
                   unzip -q /tmp/packet.zip -d /tmp/edda
                   mkdir /tmp/dependencies
                   cp requirements.txt requirements-facade.txt /tmp/dependencies/
+                  cp -R templates /tmp/dependencies/vendor-templates
+                  cp scripts/operations/bpe09_browser_assets.py /tmp/dependencies/
                   docker build --tag bpe09-tests -f scripts/operations/bpe09-tests.Dockerfile /tmp/dependencies
                   python3 -m venv /tmp/controller-env
                   /tmp/controller-env/bin/pip install -q boto3
