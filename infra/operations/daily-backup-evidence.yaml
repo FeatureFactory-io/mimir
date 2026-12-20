@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Collect original RDS recovery point and backup-job evidence for the daily review
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-heimdall-daily-backup-evidence, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: ObserveEnrolledDatabase
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: [rds:DescribeDBInstances, rds:DescribeDBSnapshots, backup:ListBackupJobs]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/maintenance/*/backup.json'}
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/maintenance/*/backup.json
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'maintenance/*/backup.json'}}
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
+                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['maintenance:*']}}
+  Watch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-heimdall-daily-backup-evidence
+      Runtime: python3.14
+      Handler: scripts.operations.daily_backup_evidence.handler
+      MemorySize: 256
+      Timeout: 60
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/daily-backup-evidence/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 hour)
+      State: ENABLED
+      Targets: [{Id: CheckBackups, Arn: !GetAtt Watch.Arn}]
+  PermitClock:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Watch
+      Principal: events.amazonaws.com
+      Action: lambda:InvokeFunction
+      SourceArn: !GetAtt Clock.Arn
