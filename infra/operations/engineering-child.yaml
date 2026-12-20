@@ -33,6 +33,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
               - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger', Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue-episode:*']}}}
+              - {Effect: Allow, Action: s3:GetObjectVersion, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/qualification/*'}
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/qualification/*
@@ -91,4 +92,10 @@ Resources:
                   export CODEX_HOME="$(mktemp -d)"
                   trap 'rm -rf "$CODEX_HOME"' EXIT
                   test -r .agents/skills/prepare-heimdall-cloud/SKILL.md
-                  bash scripts/operations/qualify_engineering_child.sh
+                  if [ "${HEIMDALL_TASK:-qualification}" = issue-investigation ]; then
+                    python3 -m venv /tmp/bug-worker
+                    /tmp/bug-worker/bin/pip install --quiet boto3
+                    /tmp/bug-worker/bin/python -m scripts.operations.bug_investigation
+                  else
+                    bash scripts/operations/qualify_engineering_child.sh
+                  fi

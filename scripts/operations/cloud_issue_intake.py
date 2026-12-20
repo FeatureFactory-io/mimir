@@ -193,9 +193,11 @@ def handler(event: dict, context: Any) -> dict:
             break
         query["ExclusiveStartKey"]=page["LastEvaluatedKey"]
     tracker=tracker or Tracker(aws)
+    from .bug_dispatch import dispatch_pending
+    dispatched=dispatch_pending(table,aws.client("codebuild"),datetime.now(UTC))
     missed=recover(table,tracker.pages("issues", state="all"),datetime.now(UTC))
     promotions=recover_promotions(tracker,table,datetime.now(UTC))
     builds=finish_quiet_deployments(table,tracker,datetime.now(UTC))
-    result={"assigned":count,"issues":sorted(seen),"missed_updates":missed,"quiet_deployment_dispositions":builds,"production_promotions":promotions}
+    result={"engineering_dispatches":dispatched,"assigned":count,"issues":sorted(seen),"missed_updates":missed,"quiet_deployment_dispositions":builds,"production_promotions":promotions}
     print(json.dumps(result))
     return result
