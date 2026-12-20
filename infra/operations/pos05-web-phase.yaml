@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Verify original private delivery and advance the authorized POS-05 web exercise
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-pos05-web-phase, RetentionInDays: 30}
+  Execution:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      Policies:
+        - PolicyName: VerifyBoundedWebExercise
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-cloud-production-observer:*
+              - Effect: Allow
+                Action: cloudwatch:DescribeAlarms
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-cloud-production-observer-heartbeat
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'drills/*/laptop-pulse.json'}}
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/web/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition:
+                  StringLike:
+                    's3:prefix': ['drills/*/web/claim.json', 'drills/*/driver/original-run.json']
+              - Effect: Allow
+                Action: [ssm:ListCommands, ssm:DescribeAutomationExecutions, ssm:GetAutomationExecution, elasticbeanstalk:DescribeEnvironments]
+                Resource: '*'
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirPOS05ExerciseWeb
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/i-06d1513b2028ffa48
+              - {Effect: Allow, Action: ssm:GetCommandInvocation, Resource: '*'}
+  Driver:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-pos05-web-phase
+      Runtime: python3.14
+      Handler: scripts.operations.offline_web_phase.handler
+      MemorySize: 512
+      Timeout: 120
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Execution.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/pos05-web-phase/${PackageDigest}.zip
+  CloudTick:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets: [{Id: CheckAuthorizedTrial, Arn: !GetAtt Driver.Arn}]
+  PermitTick:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Driver
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CloudTick.Arn
