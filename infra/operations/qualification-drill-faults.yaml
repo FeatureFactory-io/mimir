@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Fixed isolated staging and enrolled listener faults for bounded POS-05 exercises
+Resources:
+  ListenerFault:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: MimirPOS05ExerciseListener
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        parameters:
+          Trial: {type: String, allowedPattern: '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
+        mainSteps:
+          - name: ExerciseListener
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: '120'
+              runCommand:
+                - |
+                  set -eu
+                  trial='{{ Trial }}'
+                  unit=mimir-pos-listener-$trial
+                  exec 9>/run/lock/mimir-cutover-worker.lock
+                  flock -w 5 9
+                  metadata=http://169.254.169.254/latest
+                  token=$(curl -fsS --max-time 3 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 30' "$metadata/api/token")
+                  host=$(curl -fsS --max-time 3 -H "X-aws-ec2-metadata-token: $token" "$metadata/meta-data/instance-id")
+                  unset token
+                  test "$host" = i-0e7f4671fcff0dffa
+                  install -d -m 0700 /run/mimir-pos-drills
+                  marker=/run/mimir-pos-drills/$unit
+                  if test -e "$marker"; then echo "Trial already attempted on $host"; exit 1; fi
+                  cd /opt/mimir-actions
+                  python3 -I - <<'PY_CHECK'
+                  import json
+                  with open(".runner", encoding="utf-8-sig") as handle:
+                      binding = json.load(handle)
+                  if (binding.get("agentId"), binding.get("poolId"), binding.get("agentName"), binding.get("gitHubUrl")) != (110, 3, "mimir-cutover-private", "https://github.com/FeatureFactory-io"):
+                      raise ValueError("Enrolled private runner changed")
+                  PY_CHECK
+                  path=/etc/systemd/system/mimir-cutover-listener.service
+                  test "$(systemctl show mimir-cutover-listener.service -p FragmentPath --value)" = "$path"
+                  test -z "$(systemctl show mimir-cutover-listener.service -p DropInPaths --value)"
+                  test "$(systemctl show mimir-cutover-listener.service -p NeedDaemonReload --value)" = no
+                  echo "5cc7715d1d91cbbc225d797245c64de4d81501f0b52de59fead0cb3c2f503104  $path" | sha256sum --check --status
+                  systemctl is-active --quiet mimir-cutover-listener.service
+                  if pgrep -u mimir-actions -f '[R]unner.Worker' >/dev/null; then echo "Private job in progress"; exit 1; fi
+                  touch "$marker"
+                  systemd-run --unit="$unit" --on-active=20min /usr/bin/systemctl start mimir-cutover-listener.service
+                  systemctl is-active --quiet "$unit.timer"
+                  if pgrep -u mimir-actions -f '[R]unner.Worker' >/dev/null; then systemctl stop "$unit.timer"; exit 1; fi
+                  systemctl stop mimir-cutover-listener.service
+                  test "$(systemctl show mimir-cutover-listener.service -p ActiveState --value)" = inactive
+                  echo "Listener fault active trial=$trial group=3 runner=110 fallback=$unit.timer"
+  WebFault:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: MimirPOS05ExerciseWeb
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        parameters:
+          Trial: {type: String, allowedPattern: '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
+        mainSteps:
+          - name: ExerciseWeb
+            action: aws:runShellScript
+            inputs:
+              timeoutSeconds: '120'
+              runCommand:
+                - |
+                  set -eu
+                  trial='{{ Trial }}'
+                  unit=mimir-pos-web-$trial
+                  exec 9>/run/lock/mimir-qualification-recovery.lock
+                  flock -w 5 9
+                  metadata=http://169.254.169.254/latest
+                  token=$(curl -fsS --max-time 3 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 30' "$metadata/api/token")
+                  host=$(curl -fsS --max-time 3 -H "X-aws-ec2-metadata-token: $token" "$metadata/meta-data/instance-id")
+                  unset token
+                  test "$host" = i-06d1513b2028ffa48
+                  install -d -m 0700 /run/mimir-pos-drills
+                  marker=/run/mimir-pos-drills/$unit
+                  if test -e "$marker"; then echo "Trial already attempted on $host"; exit 1; fi
+                  containers=$(docker ps -q --filter label=com.docker.compose.service=web)
+                  test "$(printf '%s\n' "$containers" | wc -l)" -eq 1
+                  web=$(docker inspect --format '{{.Id}}' "$containers")
+                  test "$(docker inspect --format '{{.Config.Image}}' "$web")" = '411113550285.dkr.ecr.us-east-1.amazonaws.com/mimir@sha256:4063407a69cbd5e7af91e763e840294832972ebcb8ad6ff1b24ebfd33c01c9d6'
+                  docker exec "$web" python -c 'import os; assert os.environ["MIMIR_DEPLOYMENT_ENV"]=="mimir-stage-qual" and os.environ["MIMIR_EXPECT_DB"]=="mimir_stage_5010211be5c98b2afe09" and os.environ["MIMIR_EXPECT_ROLE"]=="mimir_stage"'
+                  docker exec "$web" python -m scripts.cutover.stage_smoke
+                  touch "$marker"
+                  systemd-run --unit="$unit" --on-active=20min /usr/bin/docker start "$web"
+                  systemctl is-active --quiet "$unit.timer"
+                  docker stop --time 10 "$web"
+                  echo "Web fault active trial=$trial container=$web fallback=$unit.timer"

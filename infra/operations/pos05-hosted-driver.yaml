@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Admit one protected GitHub staging dispatch for an independently armed offline trial
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-pos05-driver, RetentionInDays: 30}
+  Execution:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      Policies:
+        - PolicyName: AdmitBoundedOfflineDrill
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mimir-cloud-production-observer:*
+              - Effect: Allow
+                Action: cloudwatch:DescribeAlarms
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-qualification-healthy-hosts
+                  - !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:mimir-cloud-production-observer-heartbeat
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+                Condition: {StringLike: {'s3:prefix': 'drills/*/laptop-pulse.json'}}
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/laptop-pulse.json
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/drills/*/driver/*
+                Condition: {StringEquals: {'s3:if-none-match': '*'}}
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:mimir-queued-staging-listener
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/MimirPOS05ExerciseListener
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/i-0e7f4671fcff0dffa
+              - {Effect: Allow, Action: ssm:GetCommandInvocation, Resource: '*'}
+  Driver:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-pos05-driver
+      Runtime: python3.14
+      Handler: scripts.operations.pos05_driver.handler
+      MemorySize: 512
+      Timeout: 120
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt Execution.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/pos05-hosted-driver/${PackageDigest}.zip
+  HostedWorkflow:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: MimirPOS05HostedDriver
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/heads/main
+      Policies:
+        - PolicyName: InvokeFixedDrillGate
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement: [{Effect: Allow, Action: 'lambda:InvokeFunction', Resource: !GetAtt Driver.Arn}]
