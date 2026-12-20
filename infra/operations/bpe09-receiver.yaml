@@ -30,6 +30,12 @@ Resources:
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol
                   - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol
+              - {Effect: Allow, Action: dynamodb:GetItem, Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger', Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['issue-episode:*']}}}
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource:
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/regression.patch
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/result.json
               - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/131.0/75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e.zip'}
               - Effect: Allow
                 Action: s3:PutObject
