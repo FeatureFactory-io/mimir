@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Track observed Mimir incidents and verify recovery on their original GitHub issue
+Parameters:
+  GrantArn: {Type: String}
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+  StartAt: {Type: String}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/mimir-oan-incident, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: TrackOperationalEpisodes
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
+              - Effect: Allow
+                Action: [cloudwatch:DescribeAlarms,cloudwatch:DescribeAlarmHistory,cloudwatch:GetMetricStatistics,ssm:ListCommands,ssm:GetCommandInvocation]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - Effect: Allow
+                Action: [dynamodb:GetItem,dynamodb:PutItem,dynamodb:UpdateItem]
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger
+                Condition: {'ForAllValues:StringLike': {'dynamodb:LeadingKeys': ['oan-alarm:*']}}
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/mimir-heimdall-event-ledger/index/lane-due
+                Condition: {'ForAllValues:StringEquals': {'dynamodb:LeadingKeys': ['oan-incident']}}
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mimir-oan-incident
+      Handler: scripts.operations.oan_incident.handler
+      Runtime: python3.14
+      Timeout: 120
+      MemorySize: 256
+      ReservedConcurrentExecutions: 1
+      Environment: {Variables: {OAN_START: !Ref StartAt}}
+      Role: !GetAtt Role.Arn
+      Code:
+        S3Bucket: !Sub mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}
+        S3Key: !Sub packages/oan-incident/${PackageDigest}.zip
+  Clock:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(2 minutes)
+      State: ENABLED
+      Targets: [{Id: Track, Arn: !GetAtt Worker.Arn}]
+  Permit:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Worker, Principal: events.amazonaws.com, Action: lambda:InvokeFunction, SourceArn: !GetAtt Clock.Arn}

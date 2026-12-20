@@ -1,0 +1,335 @@
+"""Track native Mimir alarm episodes through provider and workload verification."""
+
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+import json
+import logging
+import operator
+import os
+from typing import Any
+
+import boto3
+from botocore.exceptions import ClientError
+from boto3.dynamodb.conditions import Key
+
+from .cloud_issue_intake import REPO_URL, TABLE, Tracker
+from .github_bugs import CLOUD_ACTOR
+from .production_watch import ALARMS
+from .cloud_stage_incident import ALARM as STAGE, DOCUMENT, INSTANCE
+from .stage_web_recovery import EXPECTED_DATABASE, EXPECTED_REVISION
+
+LOG = logging.getLogger(__name__)
+LOG.setLevel(logging.INFO)
+HEALTHY = {
+    "LessThanThreshold": operator.ge,
+    "GreaterThanThreshold": operator.le,
+    "GreaterThanOrEqualToThreshold": operator.lt,
+    "LessThanOrEqualToThreshold": operator.gt,
+}
+from .monitoring_group import MEMBERS
+
+TRACKED = (set(ALARMS) - MEMBERS) | {STAGE}
+CHECK = timedelta(minutes=5)
+
+
+def recovered_windows(
+    points: list[dict],
+    since: datetime,
+    period: int,
+    count: int,
+    statistic: str,
+    limit: float,
+    comparison: str,
+) -> bool:
+    """Require distinct, consecutive, nonbreaching samples after the provider clearance.
+
+    :param points: CloudWatch metric samples in any order.
+    :return: Whether the latest complete window proves recovery.
+    """
+    samples = {p["Timestamp"]: p[statistic] for p in points if p["Timestamp"] >= since}
+    times = sorted(samples)[-count:]
+    if not times or len(times) != count or comparison not in HEALTHY:
+        return False
+    return all(HEALTHY[comparison](samples[t], limit) for t in times) and all(
+        b - a == timedelta(seconds=period) for a, b in zip(times, times[1:])
+    )
+
+
+def remember(table: Any, name: str, at: datetime, reason: str) -> None:
+    """Claim an original transition before publishing to GitHub."""
+    stamp = at.astimezone(UTC).isoformat()
+    key = "oan-alarm:" + sha256(f"{name}/{stamp}".encode()).hexdigest()
+    try:
+        table.put_item(
+            Item=dict(
+                id=key,
+                lane="oan-incident",
+                due=0,
+                alarm=name,
+                opening=stamp,
+                reason=reason[:1400],
+            ),
+            ConditionExpression="attribute_not_exists(id)",
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+
+
+def collect(cw: Any, table: Any, now: datetime) -> None:
+    """Scan paginated state transitions from a durable watermark, also enrolling current alarms."""
+    key = {"id": "oan-alarm:watermark"}
+    prior = table.get_item(Key=key, ConsistentRead=True).get("Item", {})
+    since = datetime.fromisoformat(
+        prior.get("stamp", os.environ["OAN_START"])
+    ) - timedelta(minutes=2)
+    for page in cw.get_paginator("describe_alarm_history").paginate(
+        HistoryItemType="StateUpdate",
+        StartDate=since,
+        EndDate=now,
+        AlarmTypes=["MetricAlarm", "CompositeAlarm"],
+    ):
+        for row in page["AlarmHistoryItems"]:
+            if row["AlarmName"] in TRACKED:
+                state = json.loads(row["HistoryData"])["newState"]
+                if state["stateValue"] == "ALARM":
+                    remember(
+                        table,
+                        row["AlarmName"],
+                        row["Timestamp"],
+                        state.get("stateReason", ""),
+                    )
+    if not prior:
+        for page in cw.get_paginator("describe_alarms").paginate(
+            StateValue="ALARM", AlarmTypes=["MetricAlarm", "CompositeAlarm"]
+        ):
+            for alarm in page["MetricAlarms"] + page["CompositeAlarms"]:
+                if alarm["AlarmName"] in TRACKED:
+                    remember(
+                        table,
+                        alarm["AlarmName"],
+                        alarm["StateTransitionedTimestamp"],
+                        alarm["StateReason"],
+                    )
+    table.put_item(Item={**key, "stamp": now.isoformat()})
+
+
+def opening(row: dict, alarm: dict, now: datetime) -> str:
+    """Render a bounded operational notice with impact, criterion and next checks."""
+    name = row["alarm"]
+    role = "isolated staging" if name == STAGE else "production"
+    if name == STAGE:
+        impact = "The private staging web journey may be unavailable. Production is observed separately."
+        first = "Check ALB healthy hosts, the bound web container, then authenticated sign-in and dashboard."
+    elif any(
+        word in name
+        for word in (
+            "watcher",
+            "runner",
+            "telemetry",
+            "identity",
+            "deadletter",
+            "monitoring-coverage",
+        )
+    ):
+        impact = "Monitoring or incident delivery coverage is impaired. Customer impact is unconfirmed."
+        first = "Inspect the last heartbeat and delivery receipt, then follow the pending job to its destination."
+    else:
+        impact = "The serving resource or user journey breached its operating criterion. Customer impact awaits verification."
+        first = "Resolve the public serving slot, check the named metric and its dependencies, then exercise the affected path."
+    criterion = (
+        f"{alarm['MetricName']} {alarm['ComparisonOperator']} {alarm['Threshold']} over "
+        f"{alarm.get('DatapointsToAlarm',alarm['EvaluationPeriods'])} of {alarm['EvaluationPeriods']} "
+        f"{alarm['Period']}-second periods"
+        if "MetricName" in alarm
+        else "Composite child alarm rule"
+    )
+    return (
+        f"**{role}** · {name}\n\nFirst observed {row['opening']} UTC. {criterion}.\n\n"
+        f"{impact}\n\nHeimdall owns investigation. {first} Next check by {(now+CHECK).isoformat()}.\n\n"
+        f"[CloudWatch alarm](https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#alarmsV2:alarm/{name})"
+    )
+
+
+def incident_issue(tracker: Tracker, row: dict, alarm: dict, now: datetime) -> dict:
+    """Reconcile the unique authenticated issue marker, including ambiguous previous writes."""
+    marker = f"<!-- {row['id']} -->"
+    if row.get("issue"):
+        result = tracker._read(f"{REPO_URL}/issues/{int(row['issue'])}")
+        if result["user"]["login"] != CLOUD_ACTOR or marker not in (
+            result["body"] or ""
+        ):
+            raise ValueError("Bound incident thread changed")
+        return result
+    matches = [
+        i
+        for i in tracker.pages("issues", state="all", creator=CLOUD_ACTOR)
+        if i["user"]["login"] == CLOUD_ACTOR and marker in (i.get("body") or "")
+    ]
+    if matches:
+        (issue,) = matches
+        return issue
+    data = {
+        "title": f"[Operations] {row['alarm']} · {row['opening']}",
+        "body": opening(row, alarm, now) + "\n\n" + marker,
+    }
+    return tracker._read(f"{REPO_URL}/issues", json.dumps(data).encode())
+
+
+def stage_receipt(ssm: Any, since: datetime, end: datetime) -> str | None:
+    """Match a successful fixed web recovery and journey to this incident interval."""
+    pages = ssm.get_paginator("list_commands").paginate(
+        InstanceId=INSTANCE,
+        Filters=[
+            {"key": "InvokedAfter", "value": since.isoformat()},
+            {"key": "DocumentName", "value": DOCUMENT},
+        ],
+    )
+    for page in pages:
+        for c in page["Commands"]:
+            if not since <= c["RequestedDateTime"] <= end or c["Status"] != "Success":
+                continue
+            r = ssm.get_command_invocation(
+                CommandId=c["CommandId"], InstanceId=INSTANCE
+            )
+            lines = r["StandardOutputContent"].splitlines()
+            if (
+                r["Status"] == "Success"
+                and "private staged sign-in and dashboard passed" in lines
+                and any(
+                    f"revision={EXPECTED_REVISION} database={EXPECTED_DATABASE}" in line
+                    for line in lines
+                )
+            ):
+                return c["CommandId"]
+    return None
+
+
+def verified(aws: Any, row: dict, alarm: dict, now: datetime) -> str | None:
+    """Corroborate this native transition, recovery window and affected workload before closure."""
+    if alarm["StateValue"] != "OK" or row["alarm"] != STAGE:
+        return None
+    start = datetime.fromisoformat(row["opening"])
+    cw = aws.client("cloudwatch")
+    history = [
+        r
+        for p in cw.get_paginator("describe_alarm_history").paginate(
+            AlarmName=STAGE, HistoryItemType="StateUpdate", StartDate=start, EndDate=now
+        )
+        for r in p["AlarmHistoryItems"]
+    ]
+    states = sorted(
+        (r["Timestamp"], json.loads(r["HistoryData"])["newState"]["stateValue"])
+        for r in history
+    )
+    if len(states) != 2 or states[0] != (start, "ALARM") or states[1][1] != "OK":
+        return None
+    cleared = states[1][0]
+    stat = alarm["Statistic"]
+    points = cw.get_metric_statistics(
+        Namespace=alarm["Namespace"],
+        MetricName=alarm["MetricName"],
+        Dimensions=alarm["Dimensions"],
+        StartTime=max(cleared, now - timedelta(minutes=10)),
+        EndTime=now,
+        Period=alarm["Period"],
+        Statistics=[stat],
+    )["Datapoints"]
+    if not recovered_windows(
+        points,
+        cleared,
+        alarm["Period"],
+        alarm["EvaluationPeriods"],
+        stat,
+        alarm["Threshold"],
+        alarm["ComparisonOperator"],
+    ):
+        return None
+    if now - max(p["Timestamp"] for p in points) > timedelta(minutes=4):
+        return None
+    receipt = stage_receipt(aws.client("ssm"), start, cleared)
+    if receipt:
+        return (
+            f"CloudWatch cleared at {cleared.isoformat()}. Two consecutive one-minute healthy-host periods "
+            f"verified at {now.isoformat()}. On the bound isolated host, authenticated sign-in and dashboard "
+            f"passed on revision {EXPECTED_REVISION[:12]} and the approved staging database. SSM receipt {receipt}."
+        )
+    return None
+
+
+def reconcile(aws: Any, table: Any, tracker: Tracker, row: dict, now: datetime) -> None:
+    """Persist original issue, resolution comment and independently read-back closed state."""
+    alarms = aws.client("cloudwatch").describe_alarms(
+        AlarmNames=[row["alarm"]], AlarmTypes=["MetricAlarm", "CompositeAlarm"]
+    )
+    (alarm,) = alarms["MetricAlarms"] + alarms["CompositeAlarms"]
+    issue = incident_issue(tracker, row, alarm, now)
+    number = issue["number"]
+    table.update_item(
+        Key={"id": row["id"]},
+        UpdateExpression="SET issue=:i, tracker_node=:n",
+        ExpressionAttributeValues={":i": number, ":n": issue["node_id"]},
+    )
+    report = verified(aws, row, alarm, now)
+    if not report:
+        return
+    marker = f"<!-- {row['id']}:recovery -->"
+    comments = tracker.pages(f"issues/{number}/comments")
+    receipts = [
+        c["id"]
+        for c in comments
+        if c["user"]["login"] == CLOUD_ACTOR and c["body"].endswith(marker)
+    ]
+    (receipt,) = receipts or [
+        tracker.comment(number, "**Recovery verified**\n\n" + report + "\n\n" + marker)
+    ]
+    url = f"{REPO_URL}/issues/{number}"
+    tracker._read(
+        url,
+        json.dumps({"state": "closed", "state_reason": "completed"}).encode(),
+        method="PATCH",
+    )
+    comment = tracker._read(f"{REPO_URL}/issues/comments/{receipt}")
+    if (
+        tracker._read(url)["state"] != "closed"
+        or comment["user"]["login"] != CLOUD_ACTOR
+        or not comment["body"].endswith(marker)
+    ):
+        raise ValueError("Closure evidence did not read back")
+    table.update_item(
+        Key={"id": row["id"]},
+        UpdateExpression="SET recovery_comment=:c, verified_at=:t REMOVE #lane",
+        ExpressionAttributeNames={"#lane": "lane"},
+        ExpressionAttributeValues={":c": receipt, ":t": now.isoformat()},
+    )
+
+
+def handler(event: dict, context: Any) -> dict:
+    """Resume all open episodes independently of the existing paging and recovery paths."""
+    aws = boto3.Session(region_name="us-east-1")
+    table = aws.resource("dynamodb").Table(TABLE)
+    now = datetime.now(UTC)
+    collect(aws.client("cloudwatch"), table, now)
+    args = dict(
+        IndexName="lane-due", KeyConditionExpression=Key("lane").eq("oan-incident")
+    )
+    tracker = Tracker(aws)
+    failures = []
+    while True:
+        page = table.query(**args)
+        for entry in page["Items"]:
+            try:
+                row = table.get_item(Key={"id": entry["id"]}, ConsistentRead=True)[
+                    "Item"
+                ]
+                if row.get("lane") == "oan-incident":
+                    reconcile(aws, table, tracker, row, now)
+            except Exception:
+                LOG.exception("Episode reconciliation failed for %s", entry["id"])
+                failures.append(entry["id"])
+        if not page.get("LastEvaluatedKey"):
+            break
+        args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    if failures:
+        raise RuntimeError(f"Pending incidents requiring retry: {len(failures)}")
+    return {"observed": now.isoformat()}

@@ -51,6 +51,7 @@ Resources:
     DependsOn: Subscription
     Properties:
       AlarmName: mimir-production-edge-5xx
+      AlarmDescription: Edge 5xx exceeds 5 percent for one minute. Requests may be failing. Compare the serving origin and application response codes, then exercise the affected route.
       Namespace: AWS/CloudFront
       MetricName: 5xxErrorRate
       Dimensions:
@@ -71,6 +72,7 @@ Resources:
     DependsOn: Subscription
     Properties:
       AlarmName: mimir-production-database-cpu
+      AlarmDescription: Database CPU exceeds 80 percent in two five-minute periods. Database-backed requests may slow. Check connections, query duration and public readiness.
       Namespace: AWS/RDS
       MetricName: CPUUtilization
       Dimensions:
@@ -89,6 +91,7 @@ Resources:
     DependsOn: Subscription
     Properties:
       AlarmName: mimir-production-service-health
+      AlarmDescription: ServiceHealthy fell below 1 in ten minutes. The production journey failed. Resolve the active origin, verify release and database health, then retry home and sign-in.
       Namespace: Mimir/Production
       MetricName: ServiceHealthy
       Period: 600
@@ -104,6 +107,7 @@ Resources:
     DependsOn: Subscription
     Properties:
       AlarmName: mimir-production-watcher
+      AlarmDescription: Three ten-minute periods have no healthy watcher heartbeat. Monitoring coverage is impaired. Check observer invocation logs and confirm the public journey independently.
       Namespace: Mimir/Production
       MetricName: WatcherHeartbeat
       Period: 600

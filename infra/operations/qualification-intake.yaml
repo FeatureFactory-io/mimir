@@ -13,7 +13,7 @@ Resources:
     DependsOn: ForwardHealth
     Properties:
       AlarmName: mimir-qualification-healthy-hosts
-      AlarmDescription: No healthy private staging host in two consecutive one-minute windows
+      AlarmDescription: Private staging HealthyHostCount fell below one in two consecutive one-minute windows. The isolated sign-in and dashboard may be unavailable. Check target health, the bound web container and the authenticated journey. Heimdall owns recovery.
       Namespace: AWS/ApplicationELB
       MetricName: HealthyHostCount
       Dimensions:
