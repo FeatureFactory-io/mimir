@@ -37,7 +37,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/126.0/0ffd0fc99db988f967f825aacd840502ca3fbf3aa94581de0791bcb6b1b2fe35.zip
+                Resource: !Sub arn:${AWS::Partition}:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/127.0/e94f81b275da3841e49aca4707c870dac37466aae2ad07a65c4c366622976157.zip
               - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/delivery/verified/e-nqpq6zmmpb/qual-ci-*.json'}
               - Effect: Allow
                 Action: s3:ListBucket
@@ -151,8 +151,8 @@ Resources:
                   git checkout --quiet --detach FETCH_HEAD
                   test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
                   test -r AGENTS.md
-                  packet=0ffd0fc99db988f967f825aacd840502ca3fbf3aa94581de0791bcb6b1b2fe35
-                  aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/126.0/$packet.zip" /tmp/edda.zip >/dev/null
+                  packet=e94f81b275da3841e49aca4707c870dac37466aae2ad07a65c4c366622976157
+                  aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/127.0/$packet.zip" /tmp/edda.zip >/dev/null
                   echo "$packet  /tmp/edda.zip" | sha256sum --check
                   unzip -q /tmp/edda.zip -d .edda
                   test -r .edda/agents/Heimdall.md
