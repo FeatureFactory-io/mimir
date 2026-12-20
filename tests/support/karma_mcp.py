@@ -1191,13 +1191,32 @@ class StdioMCPClient(AbstractContextManager["StdioMCPClient"]):
         """
         if self._database is not None:
             return self._database.environment
-        return {
+        environment = {
             "PATH": os.defpath,
             "PYTHONPATH": str(_PROJECT_ROOT),
             "PYTHONIOENCODING": "utf-8",
             "MIMIR_SERVER_URL": self.server_url,
             "MIMIR_TOKEN": self._token,
         }
+        if self.entrypoint == "facade":
+            parent_setting = os.environ.get("MIMIR_DEV_ROOT")
+            if parent_setting:
+                try:
+                    import stat
+
+                    parent = Path(parent_setting).resolve(strict=True)
+                    root = self.root.resolve(strict=True)
+                    if parent in root.parents and parent.is_dir():
+                        root_stat = root.stat()
+                        if (
+                            stat.S_ISDIR(root_stat.st_mode)
+                            and root_stat.st_uid == os.getuid()
+                            and stat.S_IMODE(root_stat.st_mode) == 0o700
+                        ):
+                            environment["MIMIR_DEV_ROOT"] = str(root)
+                except (OSError, RuntimeError, ValueError, AttributeError):
+                    pass
+        return environment
 
     def _request(
         self, method: str, parameters: Mapping[str, object]

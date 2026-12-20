@@ -160,9 +160,8 @@ def _validate_docker_workspace(path: str, *, purpose: str) -> Path:
             reason=f"{purpose} requested but MIMIR_DEV_ROOT is not set",
         )
         logger.warning(
-            "workspace_mount: rejected %s path=%r reason=no_dev_root",
+            "workspace_mount: rejected %s reason=no_dev_root",
             purpose,
-            path,
         )
         raise ValueError(message)
 
@@ -180,11 +179,8 @@ def _validate_docker_workspace(path: str, *, purpose: str) -> Path:
             dev_root=dev_root,
         )
         logger.warning(
-            "workspace_mount: rejected %s path=%r resolved=%s dev_root=%s",
+            "workspace_mount: rejected %s reason=outside_dev_root",
             purpose,
-            path,
-            resolved,
-            dev_root_path,
         )
         raise ValueError(message) from exc
 
@@ -197,19 +193,14 @@ def _validate_docker_workspace(path: str, *, purpose: str) -> Path:
             dev_root=dev_root,
         )
         logger.warning(
-            "workspace_mount: rejected %s path=%r dev_root=%s reason=not_bind_mount",
+            "workspace_mount: rejected %s reason=not_bind_mount",
             purpose,
-            path,
-            dev_root_path,
         )
         raise ValueError(message)
 
     logger.info(
-        "workspace_mount: validated %s path=%r resolved=%s dev_root=%s",
+        "workspace_mount: validated %s reason=within_bind_mounted_dev_root",
         purpose,
-        path,
-        resolved,
-        dev_root_path,
     )
     return resolved
 
