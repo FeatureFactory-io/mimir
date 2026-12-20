@@ -14,6 +14,7 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 
 import boto3
+from .bpe09_baseline import qualify
 from .bpe09_sources import restore_red
 from .bpe09_workspace import implement
 
@@ -242,7 +243,15 @@ def run_tests(phase: str, args: list[str]) -> tuple[int, list]:
         "-v",
         f"{receipt}:/receipts",
         "-e",
-        "HOME=/tmp/home",
+        "HOME=/home/engineer",
+        "-e",
+        "MIMIR_DEV_ROOT=/workspace",
+        "-e",
+        "TMPDIR=/workspace",
+        "-e",
+        "E2E_LIVE_SERVER_SCOPE=function",
+        "--mount",
+        "type=tmpfs,destination=/workspace,tmpfs-mode=1777",
         "-e",
         "DJANGO_SETTINGS_MODULE=mimir.settings.test",
         "-e",
@@ -384,9 +393,14 @@ def engineer(number: int, result: dict) -> None:
     (OUT / "candidate.patch").write_bytes(
         subprocess.check_output(["git", "diff", "--binary"], cwd=ROOT)
     )
+    suite_gates(result)
+
+
+def suite_gates(result: dict) -> None:
+    """Require passing full regression and applicable browser checks."""
     full, _ = run_tests("full", ["tests/"])
     result["full_exit"] = full
-    if plan["ui"]:
+    if result["ui"]:
         e2e, _ = run_tests(
             "e2e",
             [
@@ -416,7 +430,11 @@ def main() -> None:
         case=case, build=build, state="blocked", accepted=datetime.now(UTC).isoformat()
     )
     try:
-        engineer(int(match[1]), result)
+        issue_report(int(match[1]))
+        if qualify(boto3.Session(region_name="us-east-1"), result, ROOT, OUT, run_tests, red_confirmed):
+            suite_gates(result)
+        else:
+            engineer(int(match[1]), result)
     except Exception as error:
         result["failure"] = str(error)[:500]
         raise

@@ -36,6 +36,13 @@ Resources:
                 Resource:
                   - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/regression.patch
                   - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/result.json
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/result.json
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/candidate.patch
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/regression.patch
+                  - !Sub arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/engineering/bpe09/issue-episode:*/*/e2e.xml
               - {Effect: Allow, Action: s3:GetObject, Resource: !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/131.0/75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e.zip'}
               - Effect: Allow
                 Action: s3:PutObject
@@ -77,7 +84,7 @@ Resources:
                   git fetch --depth=1 https://github.com/FeatureFactory-io/mimir.git "$HEIMDALL_REVISION"
                   git checkout -q --detach FETCH_HEAD
                   test "$(git rev-parse HEAD)" = "$HEIMDALL_REVISION"
-                  git clone --depth=1 https://github.com/FeatureFactory-io/mimir.git /tmp/application
+                  git clone https://github.com/FeatureFactory-io/mimir.git /tmp/application
                   packet=75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e
                   aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/131.0/$packet.zip" /tmp/packet.zip >/dev/null
                   echo "$packet  /tmp/packet.zip" | sha256sum --check

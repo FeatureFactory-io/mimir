@@ -135,6 +135,8 @@ def returned(aws: Any, table: Any, tracker: Any, row: dict, build: dict) -> None
         state = record["state"] if build["buildStatus"] == "SUCCEEDED" else "blocked"
         msg += f" Red: {record.get('red','unverified')}. Green: {record.get('green','unverified')}. "
         msg += f"Full regression exit: {record.get('full_exit','unverified')}. E2E exit: {record.get('e2e_exit','unverified')}. "
+        if record.get("preexisting_failures"):
+            msg += "Independent clean-base and candidate checks both failed: " + ", ".join(record["preexisting_failures"]) + ". Release remains blocked. "
         msg += f"Disposition: {state}. Evidence version `{obj['VersionId']}`."
     set_state(
         table,
@@ -156,11 +158,12 @@ def reconcile_discovery(aws: Any, table: Any, row: dict, handoff: dict) -> None:
     record = json.loads(aws.client("s3").get_object(Bucket=BUCKET, Key=key)["Body"].read())
     if (record.get("case"), record.get("build")) != (row["id"], build):
         return
-    if record.get("failure") not in {"Invalid source requests", "Implementation did not satisfy the frozen regressions: Edit did not match the selected source and activity phase"}:
+    qualification = record.get("failure") == "Regression or E2E gate is open" and bool(record.get("green"))
+    if not qualification and record.get("failure") not in {"Invalid source requests", "Implementation did not satisfy the frozen regressions: Edit did not match the selected source and activity phase"}:
         return
     table.update_item(Key={"id": row["id"]},
         ConditionExpression="bpe09_handoff.#s=:blocked AND bpe09_handoff.build_id=:b",
-        UpdateExpression="SET bpe09_handoff.#s=:pending,bpe09_handoff.retry_revision=:r",
+        UpdateExpression="SET bpe09_handoff.#s=:pending,bpe09_handoff.retry_revision=:r" + (",bpe09_handoff.qualification_build=:b" if qualification else ""),
         ExpressionAttributeNames={"#s":"state"},
         ExpressionAttributeValues={":blocked":"blocked",":pending":"awaiting-receiver",":b":build,":r":revision})
 
