@@ -102,3 +102,75 @@ def test_browser_toggle_stays_fully_visible_and_clickable(page, live_server_url,
     state = _hit(page, BROWSER)
     assert state["insideRoot"], f"toggle is clipped by the browser root (collapsed={collapsed})"
     assert state["reachable"], f"toggle is covered by another element (collapsed={collapsed})"
+
+
+def _sidebar_collapsed(page: Page) -> bool:
+    return page.evaluate(
+        "() => document.documentElement.classList.contains('mm-sidebar-collapsed')"
+    )
+
+
+def _wait_sidebar_settled(page: Page, collapsed: bool) -> None:
+    page.wait_for_function(
+        """(want) => {
+          const collapsed = document.documentElement.classList.contains('mm-sidebar-collapsed');
+          const sidebar = document.querySelector('.mm-app-sidebar');
+          if (!sidebar || collapsed !== want) return false;
+          const width = sidebar.getBoundingClientRect().width;
+          return want ? width <= 1 : width >= 200;
+        }""",
+        arg=collapsed,
+        timeout=3000,
+    )
+
+
+def test_sidebar_click_settles_expanded_and_collapsed_without_hiding_graph_toggle(
+    page, live_server_url, playbook
+):
+    page.set_viewport_size(DESKTOP)
+    login(page, live_server_url, "pat", PASSWORD)
+    page.goto(f"{live_server_url.rstrip('/')}/browser/{playbook.pk}/")
+    page.wait_for_selector(f'[data-testid="{BROWSER}"]')
+    page.evaluate("() => localStorage.removeItem('mm-sidebar-collapsed')")
+    page.reload()
+    page.wait_for_selector(f'[data-testid="{BROWSER}"]')
+    assert not _sidebar_collapsed(page)
+    _wait_sidebar_settled(page, False)
+    page.locator(f'[data-testid="{SIDEBAR}"]').click()
+    _wait_sidebar_settled(page, True)
+    assert _sidebar_collapsed(page)
+    for test_id in (SIDEBAR, BROWSER):
+        state = _hit(page, test_id)
+        assert state["display"] != "none" and state["reachable"], (test_id, state)
+    page.locator(f'[data-testid="{SIDEBAR}"]').click()
+    _wait_sidebar_settled(page, False)
+    assert not _sidebar_collapsed(page)
+
+
+def test_collapsed_graph_toggle_centres_ten_px_from_browser_root(
+    page, live_server_url, playbook
+):
+    page.set_viewport_size(DESKTOP)
+    login(page, live_server_url, "pat", PASSWORD)
+    page.goto(f"{live_server_url.rstrip('/')}/browser/{playbook.pk}/")
+    page.wait_for_selector(f'[data-testid="{BROWSER}"]')
+    page.locator(f'[data-testid="{BROWSER}"]').click()
+    page.wait_for_function(
+        """() => {
+          const panel = document.getElementById('browser-left-panel');
+          return panel && panel.classList.contains('browser-collapsed')
+            && panel.getBoundingClientRect().width <= 1;
+        }""",
+        timeout=3000,
+    )
+    geometry = page.evaluate(
+        """() => {
+          const root = document.getElementById('browser-root').getBoundingClientRect();
+          const toggle = document.querySelector('[data-testid="browser-toggle-left-panel"]')
+            .getBoundingClientRect();
+          return {centre: toggle.left + toggle.width / 2 - root.left, width: toggle.width};
+        }"""
+    )
+    assert abs(geometry["centre"] - 10) <= 1, geometry
+    assert _hit(page, BROWSER)["reachable"]
+    assert _hit(page, SIDEBAR)["reachable"]

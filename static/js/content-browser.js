@@ -1336,6 +1336,9 @@ function _toggleLeftPanel() {
     toggle.textContent = collapsed ? '›' : '‹';
     // Collapsed: centre the 20px circle 10px in, so #browser-root's overflow:hidden never clips it.
     toggle.style.left = collapsed ? '10px' : expandedWidth;
+    // Bootstrap .top-50 uses !important, so collapse must leave that class.
+    toggle.classList.toggle('top-50', !collapsed);
+    toggle.style.top = collapsed ? 'calc(50% + 28px)' : '';
   }
   if (window.cy) window.cy.resize();
 }
