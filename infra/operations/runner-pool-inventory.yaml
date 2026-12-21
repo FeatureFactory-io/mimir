@@ -15,7 +15,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/heads/heimdall-provisioning-v1
+                token.actions.githubusercontent.com:sub: repo:FeatureFactory-io@279359379/mimir@1067951860:ref:refs/heads/heimdall-provisioning-v2
       Policies:
         - PolicyName: RecordValidatedPool
           PolicyDocument:

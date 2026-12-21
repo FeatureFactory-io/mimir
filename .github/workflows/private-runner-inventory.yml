@@ -27,9 +27,9 @@ jobs:
       - name: Dispatch the protected provisioning revision
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run private-runner-inventory.yml --repo FeatureFactory-io/mimir --ref heimdall-provisioning-v1
+        run: gh workflow run private-runner-inventory.yml --repo FeatureFactory-io/mimir --ref heimdall-provisioning-v2
   inventory:
-    if: github.event_name == 'workflow_dispatch' && github.ref_protected && github.ref == 'refs/heads/heimdall-provisioning-v1'
+    if: github.event_name == 'workflow_dispatch' && github.ref_protected && github.ref == 'refs/heads/heimdall-provisioning-v2'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:

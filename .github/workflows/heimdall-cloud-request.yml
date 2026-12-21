@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$REQUEST" in
-            mimir-refresh-runner-inventory) workflow=private-runner-inventory.yml; ref=heimdall-provisioning-v1 ;;
+            mimir-refresh-runner-inventory) workflow=private-runner-inventory.yml; ref=heimdall-provisioning-v2 ;;
             mimir-refresh-workload-grant) workflow=heimdall-cloud-identity.yml; ref=main ;;
             mimir-request-private-staging) workflow=qualify-staging.yml; ref=mimir-cutover-qual-2 ;;
             mimir-wake-pos05) workflow=pos05-offline-driver.yml; ref=main ;;

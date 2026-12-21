@@ -61,7 +61,7 @@ def require_exclusive_delivery(runs: list[Record], original: int) -> None:
     :param original: Run that owns this recovery.
     :raises ValueError: When another run can take the same enrolled listener.
     """
-    protected = {"mimir-cutover-5669da69", "mimir-cutover-qual-2"}
+    protected = {"mimir-cutover-7bec9e93", "mimir-cutover-qual-2"}
     if any(run["id"] != original and run["status"] != "completed" and run["head_branch"] in protected for run in runs):
         raise ValueError("Another private delivery is active; keep the listener unchanged")
 
@@ -88,7 +88,7 @@ def complete_state(state: str, ref: str, token: str, read: Callable[[str, str], 
 
 
 def _exclude_competing_releases(token: str, original: int) -> None:
-    for ref in ("mimir-cutover-qual-2", "mimir-cutover-5669da69"):
+    for ref in ("mimir-cutover-qual-2", "mimir-cutover-7bec9e93"):
         for state in ("queued", "in_progress", "waiting", "pending", "requested"):
             require_exclusive_delivery(complete_state(state, ref, token, _read), original)
 
