@@ -384,6 +384,13 @@ class TestMimirAppCiSsm:
                                 "ssm:SendCommand",
                             ]),
                         }),
+                        assertions.Match.object_like({
+                            "Sid": "S3BackupBucket",
+                            "Action": assertions.Match.array_with([
+                                "s3:GetObject",
+                                "s3:PutObject",
+                            ]),
+                        }),
                     ]),
                 }),
             },

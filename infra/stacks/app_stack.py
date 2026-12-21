@@ -151,7 +151,12 @@ class MimirApp(Stack):
                 ),
                 iam.PolicyStatement(
                     sid="S3BackupBucket",
-                    actions=["s3:ListBucket", "s3:GetObject"],
+                    actions=[
+                        "s3:ListBucket",
+                        "s3:GetObject",
+                        "s3:PutObject",
+                        "s3:AbortMultipartUpload",
+                    ],
                     resources=[
                         f"arn:aws:s3:::mimir-db-backups-{self.account}",
                         f"arn:aws:s3:::mimir-db-backups-{self.account}/*",
