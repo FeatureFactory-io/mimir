@@ -108,9 +108,14 @@
             {% if has_activities %}
                 {% if activities_svg %}
                     <!-- Graphviz SVG Flow Diagram -->
-                    <div class="graph-container" data-testid="activities-graph">
+                    <div class="graph-container{% if activities_svg_mobile %} graph-desktop{% endif %}" data-testid="activities-graph">
                         {{ activities_svg|safe }}
                     </div>
+                    {% if activities_svg_mobile %}
+                    <div class="graph-container graph-mobile" data-testid="activities-graph-mobile">
+                        {{ activities_svg_mobile|safe }}
+                    </div>
+                    {% endif %}
                 {% else %}
                     <!-- Graph generation failed - show message -->
                     <div class="alert alert-warning" role="alert">
@@ -166,11 +171,24 @@
     .graph-container svg a:hover {
         opacity: 0.85;
     }
+
+    .graph-mobile {
+        display: none;
+    }
     
     /* Responsive handling for smaller screens */
     @media (max-width: 768px) {
         .graph-container {
             padding: 0.5rem;
+        }
+        .graph-desktop {
+            display: none;
+        }
+        .graph-mobile {
+            display: block;
+        }
+        .graph-mobile svg {
+            max-width: none;
         }
     }
 </style>

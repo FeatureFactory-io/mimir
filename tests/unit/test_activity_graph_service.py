@@ -154,6 +154,51 @@ class TestActivityGraphService:
         assert 'class="edge"' in svg
         for activity in (first, second):
             assert self.service._get_activity_detail_url(activity, self.playbook, self.workflow) in svg
+
+    def test_vertical_graph_stacks_unconnected_activities_in_a_phase(self, create_test_phases):
+        phase = create_test_phases(self.playbook)["Planning"]
+        for order in range(1, 4):
+            Activity.objects.create(
+                workflow=self.workflow, name=f"Activity {order}", order=order, phase=phase
+            )
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction="TB"
+        )
+        root = ET.fromstring(svg)
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        nodes = root.findall(".//svg:g[@class='node']", ns)
+        ys = [float(node.find(".//svg:text", ns).attrib["y"]) for node in nodes]
+        assert len(ys) == 3
+        assert ys[0] < ys[1] < ys[2]
+        assert 'class="edge"' not in svg
+
+    def test_vertical_graph_respects_predecessor_against_display_order(self):
+        first = Activity.objects.create(workflow=self.workflow, name="First", order=1)
+        second = Activity.objects.create(workflow=self.workflow, name="Second", order=2)
+        first.predecessor = second
+        first.save()
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction="TB"
+        )
+        root = ET.fromstring(svg)
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        nodes = root.findall(".//svg:g[@class='node']", ns)
+        ys = {
+            node.find("svg:title", ns).text: float(node.find(".//svg:text", ns).attrib["y"])
+            for node in nodes
+        }
+        assert ys[f"activity_{second.pk}"] < ys[f"activity_{first.pk}"]
+        assert svg.count('class="edge"') == 1
+
+    def test_vertical_graph_wraps_long_activity_names(self):
+        Activity.objects.create(
+            workflow=self.workflow, name="Define Information Architecture", order=1
+        )
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction="TB"
+        )
+        assert ">Define Information<" in svg
+        assert ">Architecture<" in svg
     
     def test_node_styling_uniform_color(self):
         """Test all activity nodes use uniform color (activities are static)."""

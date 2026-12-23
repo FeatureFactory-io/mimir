@@ -20,6 +20,7 @@ def test_activity_flow_switches_direction_on_resize(page, live_server_url):
     second = Activity.objects.create(
         workflow=workflow, name="Second", order=2, predecessor=first
     )
+    Activity.objects.create(workflow=workflow, name="Third", order=3)
     page.goto(live_server_url + reverse("workflow_detail", args=[playbook.pk, workflow.pk]))
 
     desktop = page.get_by_test_id("activities-graph")
@@ -36,8 +37,11 @@ def test_activity_flow_switches_direction_on_resize(page, live_server_url):
     first_label = mobile.get_by_text("First", exact=True)
     second_label = mobile.get_by_text("Second", exact=True)
     assert first_label.bounding_box()["y"] < second_label.bounding_box()["y"]
-    assert mobile.locator("svg").bounding_box()["width"] <= mobile.bounding_box()["width"]
-    assert mobile.locator(f'a[href$="/activities/{second.pk}/"]').count() == 1
+    assert second_label.bounding_box()["y"] < mobile.get_by_text("Third", exact=True).bounding_box()["y"]
+    assert first_label.bounding_box()["height"] >= 12
+    second_label.click()
+    assert page.url.endswith(f"/activities/{second.pk}/")
+    page.go_back()
 
     page.set_viewport_size({"width": 1280, "height": 720})
     expect(desktop).to_be_visible()
