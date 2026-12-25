@@ -15,6 +15,6 @@ def test_complete_state_with_repeated_incomplete_read_refuses_recovery():
 
 
 def test_complete_state_with_competing_run_preserves_it_for_exclusion():
-    run={"id":123,"head_branch":"mimir-cutover-7bec9e93","status":"pending"}
+    run={"id":123,"head_branch":"mimir-cutover-709a61b6","status":"pending"}
     read=Mock(return_value={"total_count":1,"workflow_runs":[run]})
     assert watcher.complete_state("pending",run["head_branch"],"grant",read)==[run]
