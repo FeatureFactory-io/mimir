@@ -397,32 +397,47 @@ def engineer(number: int, result: dict) -> None:
 
 
 def suite_gates(result: dict) -> None:
-    """Require passing full regression and applicable browser checks."""
+    """Require the whole regression and browser suites to pass before integration."""
     full, _ = run_tests("full", ["tests/"])
     result["full_exit"] = full
-    if result["ui"]:
-        e2e, _ = run_tests(
-            "e2e",
-            [
-                "-p",
-                "scripts.operations.bpe09_browser_cache",
-                "-c",
-                "tests/e2e/pytest.ini",
-                "--ds=mimir.settings.e2e",
-                "tests/e2e/",
-            ],
-        )
-        result["e2e_exit"] = e2e
+    e2e, _ = run_tests(
+        "e2e",
+        [
+            "-p",
+            "scripts.operations.bpe09_browser_cache",
+            "-c",
+            "tests/e2e/pytest.ini",
+            "--ds=mimir.settings.e2e",
+            "tests/e2e/",
+        ],
+    )
+    result["e2e_exit"] = e2e
     if full or result.get("e2e_exit"):
         raise ValueError("Regression or E2E gate is open")
     result["state"] = "awaiting-integration-review"
 
 
+def verify_revision(revision: str, result: dict) -> None:
+    """Prove one exact commit with both suites, without changing any source.
+
+    :param revision: Full commit SHA of the application to verify.
+    :param result: Evidence record updated in place.
+    :raises ValueError: If the revision is not a full SHA or a suite fails.
+    """
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Verification needs a full commit SHA")
+    subprocess.run(["git", "-C", str(ROOT), "checkout", "-q", "--detach", revision], check=True)
+    result.update(source=revision, ui=True)
+    suite_gates(result)
+    result["state"] = "verified"
+
+
 def main() -> None:
     """Persist terminal evidence, including failed gates, using only the engineering role."""
-    case = os.environ["HEIMDALL_CASE"]
+    revision = os.environ.get("HEIMDALL_VERIFY_REVISION", "")
+    case = "verification" if revision else os.environ["HEIMDALL_CASE"]
     match = re.fullmatch(r"issue-episode:([1-9][0-9]*):(opened|reopen-[0-9]+)", case)
-    if not match:
+    if not match and not revision:
         raise ValueError("Unexpected case")
     OUT.mkdir(exist_ok=True)
     build = os.environ["CODEBUILD_BUILD_ID"]
@@ -430,6 +445,9 @@ def main() -> None:
         case=case, build=build, state="blocked", accepted=datetime.now(UTC).isoformat()
     )
     try:
+        if revision:
+            verify_revision(revision, result)
+            return
         issue_report(int(match[1]))
         if qualify(boto3.Session(region_name="us-east-1"), result, ROOT, OUT, run_tests, red_confirmed):
             suite_gates(result)
