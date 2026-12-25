@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Read-only Heimdall investigator for production and staging alarm episodes
+Parameters:
+  PackageDigest: {Type: String, AllowedPattern: '[a-f0-9]{64}'}
+Resources:
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /mimir/operations/heimdall-investigator, RetentionInDays: 30}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: codebuild.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnEquals: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-investigator'}
+      Policies:
+        - PolicyName: InvestigateReadOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt Log.Arn}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource:
+                  - !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packages/incident-investigator/*.zip'
+                  - !Sub 'arn:aws:s3:::mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packets/3/131.0/75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e.zip'
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/mimir/heimdall/github-installation-??????'}
+              - Effect: Allow
+                Action: [cloudwatch:DescribeAlarms, cloudwatch:DescribeAlarmHistory, cloudwatch:GetMetricStatistics, elasticbeanstalk:DescribeEnvironments]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.openai.gpt-6.2-sol'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/openai.gpt-6.2-sol'
+  Investigator:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: mimir-heimdall-investigator
+      ConcurrentBuildLimit: 2
+      TimeoutInMinutes: 15
+      ServiceRole: !GetAtt Role.Arn
+      Artifacts: {Type: NO_ARTIFACTS}
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/standard:7.0
+        PrivilegedMode: false
+      LogsConfig:
+        CloudWatchLogs: {Status: ENABLED, GroupName: !Ref Log}
+      Source:
+        Type: S3
+        Location: !Sub 'mimir-heimdall-operations-${AWS::AccountId}-${AWS::Region}/packages/incident-investigator/${PackageDigest}.zip'
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              runtime-versions:
+                nodejs: 22
+                python: 3.12
+              commands:
+                - npm install --global @openai/codex@0.174.0
+                - pip install --quiet 'boto3>=1.34,<2'
+            build:
+              commands:
+                - |
+                  set -eu
+                  export CODEX_HOME="$(mktemp -d)"
+                  trap 'rm -rf "$CODEX_HOME"' EXIT
+                  packet=75d756441228456e4b9cec593c6ae52b078ee897eee7d9ac53376383e3dcb76e
+                  aws s3api get-object --bucket mimir-heimdall-operations-411113550285-us-east-1 --key "packets/3/131.0/$packet.zip" /tmp/edda.zip >/dev/null
+                  echo "$packet  /tmp/edda.zip" | sha256sum --check
+                  unzip -q /tmp/edda.zip -d .edda
+                  python3 -m scripts.operations.incident_investigation

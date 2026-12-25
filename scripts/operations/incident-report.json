@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "likely_cause", "evidence", "next_action", "confidence", "customer_impact"],
+  "properties": {
+    "summary": {"type": "string"},
+    "likely_cause": {"type": "string"},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "next_action": {"type": "string"},
+    "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+    "customer_impact": {"type": "string"}
+  }
+}

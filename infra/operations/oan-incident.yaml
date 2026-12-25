@@ -24,6 +24,7 @@ Resources:
               - {Effect: Allow, Action: states:StartExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:MimirStagingOwnerDelivery'}
               - {Effect: Allow, Action: states:DescribeExecution, Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:MimirStagingOwnerDelivery:oan-*'}
               - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref GrantArn}
+              - {Effect: Allow, Action: codebuild:StartBuild, Resource: !Sub 'arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/mimir-heimdall-investigator'}
               - Effect: Allow
                 Action: [cloudwatch:DescribeAlarms,cloudwatch:DescribeAlarmHistory,cloudwatch:GetMetricStatistics,ssm:ListCommands,ssm:GetCommandInvocation]
                 Resource: '*'

@@ -21,6 +21,10 @@ DISTRIBUTION = "E327XORZJUU2N2"
 QUEUE = "mimir-production-operations"
 TOPIC = f"arn:aws:sns:{REGION}:{ACCOUNT}:{QUEUE}"
 STATE = Path.home() / ".local/state/mimir-production-operations"
+# The December 2026 database cutover deployed from a mimir-cutover-* tag, so its EB label
+# names that tag while the runtime was bound to the release tag on the same commit.
+# Each entry is one reviewed exception; ordinary releases must use the v-<revision>- form.
+CUTOVER_RELEASES = {"v-mimir-cutover-7bec9e93-7bec9e9-r353": "v0.0.91"}
 ALARMS = (
     accepted("Production")
     | {GROUP}
@@ -37,6 +41,24 @@ ALARMS = (
         )
     }
 )
+
+
+def release_matches(label: str, revision: str | None) -> bool:
+    """Decide whether a deployed EB version label carries the revision the app reports.
+
+    :param label: Elastic Beanstalk version label of the environment.
+    :param revision: Revision reported by the running application.
+    :return: Whether the two identify the same release.
+
+    Example: release_matches("v-v0.0.90-1bc32ef-r340", "v0.0.90") returns True.
+    """
+    if not revision:
+        return False
+    return (
+        label == revision
+        or label.startswith(f"v-{revision}-")
+        or CUTOVER_RELEASES.get(label) == revision
+    )
 
 
 def serving_slot(distribution: dict, environments: list[dict]) -> dict:
@@ -106,7 +128,7 @@ def observe(session: boto3.Session) -> dict:
     ref = f"heimdall-prod-{uuid4().hex[:12]}"
     health = json.loads(fetch("/health/?check=" + ref, ref))
     revision = health["revision"]
-    if not revision or not target["VersionLabel"].startswith(f"v-{revision}-"):
+    if not release_matches(target["VersionLabel"], revision):
         raise ValueError("Public release and EB version label disagree")
     if health["status"] != "healthy" or health["checks"]["database"] != "ok":
         raise ValueError("Production health or database check failed")

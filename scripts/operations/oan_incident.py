@@ -30,6 +30,8 @@ from .monitoring_group import MEMBERS
 
 TRACKED = (set(ALARMS) - MEMBERS) | {STAGE}
 CHECK = timedelta(minutes=5)
+STAGING_PREFIX = "mimir-staging-"
+INVESTIGATOR = "mimir-heimdall-investigator"
 
 
 def recovered_windows(
@@ -53,6 +55,62 @@ def recovered_windows(
     return all(HEALTHY[comparison](samples[t], limit) for t in times) and all(
         b - a == timedelta(seconds=period) for a, b in zip(times, times[1:])
     )
+
+
+def tracked(name: str) -> bool:
+    """Decide whether an alarm opens an incident episode.
+
+    :param name: CloudWatch alarm name.
+    :return: True for production and staging alarms that are more than warnings.
+
+    Example: tracked("mimir-staging-pos-telemetry") returns True.
+    """
+    staging = name.startswith(STAGING_PREFIX) and not name.endswith("-warning")
+    return name in TRACKED or staging
+
+
+def request_investigation(builds: Any, table: Any, row: dict, number: int) -> bool:
+    """Start the read-only investigator once for an incident episode.
+
+    The private qualification alarm is skipped: its own recovery responder owns it.
+
+    :param builds: CodeBuild client.
+    :param table: Event ledger table.
+    :param row: Strongly consistent incident episode.
+    :param number: Incident issue the report belongs on.
+    :return: Whether this call started and recorded a build.
+    """
+    if row["alarm"] == STAGE or row.get("investigation"):
+        return False
+    values = {
+        "HEIMDALL_CASE": row["id"],
+        "HEIMDALL_ALARM": row["alarm"],
+        "HEIMDALL_ISSUE": str(number),
+        "HEIMDALL_OPENED": row["opening"],
+    }
+    try:
+        build = builds.start_build(
+            projectName=INVESTIGATOR,
+            idempotencyToken=sha256(row["id"].encode()).hexdigest(),
+            environmentVariablesOverride=[
+                dict(name=k, value=v, type="PLAINTEXT") for k, v in values.items()
+            ],
+        )["build"]["id"]
+    except ClientError as error:
+        # Dispatch must never block recovery verification; the next cycle retries.
+        LOG.warning(
+            "Investigation not started for %s: %s",
+            row["id"],
+            error.response["Error"]["Code"],
+        )
+        return False
+    table.update_item(
+        Key={"id": row["id"]},
+        UpdateExpression="SET investigation=:b",
+        ExpressionAttributeValues={":b": build},
+    )
+    LOG.info("Investigation %s started for %s", build, row["id"])
+    return True
 
 
 def remember(table: Any, name: str, at: datetime, reason: str) -> None:
@@ -90,7 +148,7 @@ def collect(cw: Any, table: Any, now: datetime) -> None:
         AlarmTypes=["MetricAlarm", "CompositeAlarm"],
     ):
         for row in page["AlarmHistoryItems"]:
-            if row["AlarmName"] in TRACKED:
+            if tracked(row["AlarmName"]):
                 state = json.loads(row["HistoryData"])["newState"]
                 if state["stateValue"] == "ALARM":
                     remember(
@@ -104,7 +162,7 @@ def collect(cw: Any, table: Any, now: datetime) -> None:
             StateValue="ALARM", AlarmTypes=["MetricAlarm", "CompositeAlarm"]
         ):
             for alarm in page["MetricAlarms"] + page["CompositeAlarms"]:
-                if alarm["AlarmName"] in TRACKED:
+                if tracked(alarm["AlarmName"]):
                     remember(
                         table,
                         alarm["AlarmName"],
@@ -117,7 +175,8 @@ def collect(cw: Any, table: Any, now: datetime) -> None:
 def opening(row: dict, alarm: dict, now: datetime) -> str:
     """Render a bounded operational notice with impact, criterion and next checks."""
     name = row["alarm"]
-    role = "isolated staging" if name == STAGE else "production"
+    staging = name == STAGE or name.startswith(STAGING_PREFIX)
+    role = "isolated staging" if staging else "production"
     if name == STAGE:
         impact = "The private staging web journey may be unavailable. Production is observed separately."
         first = "Check ALB healthy hosts, the bound web container, then authenticated sign-in and dashboard."
@@ -450,6 +509,7 @@ def reconcile(aws: Any, table: Any, tracker: Tracker, row: dict, now: datetime) 
                 UpdateExpression="SET opening_message=:m",
                 ExpressionAttributeValues={":m": opened},
             )
+    request_investigation(aws.client("codebuild"), table, row, number)
     report = verified(aws, row, alarm, now)
     if not report:
         return

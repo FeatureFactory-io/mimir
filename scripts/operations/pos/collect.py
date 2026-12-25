@@ -94,10 +94,7 @@ def probe(base: str, version: str) -> dict:
         revision = health.get("revision")
         values.update(
             DatabaseReady=int(health.get("checks", {}).get("database") == "ok"),
-            ReleaseMatches=int(
-                bool(revision)
-                and (version == revision or version.startswith("v-" + revision + "-"))
-            ),
+            ReleaseMatches=int(prod.release_matches(version, revision)),
             EnvironmentMatches=int(health.get("environment") == "prod"),
         )
         values["ReadinessHealthy"] = int(
@@ -388,10 +385,7 @@ def target_samples(session, w: Window, target: dict) -> tuple[bool, int, dict | 
             )
             w.host(instance, h)
             revision = h["revision"]
-            matches = bool(revision) and (
-                target["VersionLabel"] == revision
-                or target["VersionLabel"].startswith(f"v-{revision}-")
-            )
+            matches = prod.release_matches(target["VersionLabel"], revision)
             w.emit(
                 {"HostRevisionMatches": int(matches), "HostBindingMatches": 1},
                 InstanceId=instance,
