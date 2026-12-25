@@ -198,7 +198,12 @@ def diagnose(evidence: dict, root: Path) -> dict:
         return json.loads(output.read_text())
 
 
-def render(case: str, report: dict) -> str:
+def marker(case: str, run: str) -> str:
+    """Identify one investigation run of an episode."""
+    return f"<!-- {case}:investigation{':' + run if run else ''} -->"
+
+
+def render(case: str, report: dict, run: str = "") -> str:
     """Format the report as one issue comment that cannot notify anyone by mention."""
     lines = "\n".join(f"- {item}" for item in report["evidence"])
     body = (
@@ -208,23 +213,25 @@ def render(case: str, report: dict) -> str:
         f"**Next action:** {report['next_action']}\n\nNo resource was changed."
     )
     safe = body.replace("@", "@\u200b").replace("<!--", "&lt;!--")
-    return safe[:COMMENT_LIMIT] + f"\n\n<!-- {case}:investigation -->"
+    return safe[:COMMENT_LIMIT] + "\n\n" + marker(case, run)
 
 
-def publish(tracker: Any, number: int, case: str, report: dict) -> None:
-    """Post the report once on the incident's own issue.
+def publish(
+    tracker: Any, number: int, case: str, report: dict, run: str = ""
+) -> None:
+    """Post the report once per run on the incident's own issue.
 
     :raises ValueError: If the issue is not this episode's incident thread.
     """
     issue = tracker._read(f"{REPO_URL}/issues/{number}")
     if issue["user"]["login"] != CLOUD_ACTOR or f"<!-- {case} -->" not in (issue["body"] or ""):
         raise ValueError("Issue is not bound to this incident")
-    marker = f"<!-- {case}:investigation -->"
+    posted = marker(case, run)
     for comment in tracker.pages(f"issues/{number}/comments"):
-        if comment["user"]["login"] == CLOUD_ACTOR and comment["body"].endswith(marker):
+        if comment["user"]["login"] == CLOUD_ACTOR and comment["body"].endswith(posted):
             LOG.info("Report already published on issue %s", number)
             return
-    tracker.comment(number, render(case, report))
+    tracker.comment(number, render(case, report, run))
     LOG.info("Report published on issue %s", number)
 
 
@@ -236,7 +243,8 @@ def main() -> None:
     LOG.info("Investigating %s for issue %s", alarm, number)
     opened = parse_opening(dict(os.environ))
     evidence = collect_evidence(aws, alarm, datetime.now(UTC), opened=opened)
-    publish(Tracker(aws), number, case, diagnose(evidence, Path.cwd()))
+    run = os.environ.get("CODEBUILD_BUILD_ID", "").rsplit(":", 1)[-1]
+    publish(Tracker(aws), number, case, diagnose(evidence, Path.cwd()), run)
 
 
 if __name__ == "__main__":

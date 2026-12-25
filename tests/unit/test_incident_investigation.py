@@ -148,3 +148,15 @@ def test_diagnose_outside_a_git_checkout_runs_codex_without_stdin(tmp_path, monk
     assert inv.diagnose({}, tmp_path) == {}
     assert "--skip-git-repo-check" in seen["command"]
     assert seen["kwargs"]["stdin"] == inv.subprocess.DEVNULL
+
+
+def test_publish_with_a_new_run_adds_a_report_and_repeats_of_that_run_do_not():
+    tracker = Mock()
+    tracker._read.return_value = {"user": {"login": CLOUD_ACTOR}, "body": f"<!-- {CASE} -->"}
+    tracker.pages.return_value = [
+        {"user": {"login": CLOUD_ACTOR}, "body": f"x <!-- {CASE}:investigation:run-1 -->"}
+    ]
+    inv.publish(tracker, 337, CASE, REPORT, "run-1")
+    tracker.comment.assert_not_called()
+    inv.publish(tracker, 337, CASE, REPORT, "run-2")
+    assert tracker.comment.call_args.args[1].endswith(f"<!-- {CASE}:investigation:run-2 -->")
