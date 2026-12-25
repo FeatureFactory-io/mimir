@@ -98,3 +98,21 @@ def test_observer_summary_with_probe_receipts_counts_states_and_serving_revision
         "healthy: slot=mimir-idle label=v-v0.0.86-1 revision=v0.0.86": 1,
         "KeyError: 'mimir-prod'": 1,
     }
+
+
+def test_application_errors_with_names_in_the_message_report_the_logger_only():
+    lines = [
+        app_line(name="methodology.views", levelname="ERROR",
+                 message="Error loading dashboard for alice: boom"),
+        app_line(name="mimir.middleware", levelname="ERROR",
+                 message="[REQUEST_ERROR] GET /playbooks/3/phases/10/ - Exception: x"),
+        app_line(name="django.request", levelname="ERROR",
+                 message="Internal Server Error: /playbooks/3/phases/10/"),
+    ]
+    found = logs.summarize_application(lines)
+    assert found["errors_by_logger"] == {
+        "methodology.views": 1,
+        "mimir.middleware": 1,
+        "django.request: Internal Server Error": 1,
+    }
+    assert not any(t in json.dumps(found) for t in ("alice", "phases/10"))

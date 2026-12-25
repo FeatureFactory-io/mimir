@@ -103,6 +103,17 @@ def _record(line: str) -> tuple[dict | None, str]:
     return (record, body) if isinstance(record, dict) else (None, body)
 
 
+def _error_label(record: dict) -> str:
+    """Name an error by its logger; application messages can carry user data.
+
+    Django's request logger is the exception: its text before the colon is a fixed phrase.
+    """
+    name = str(record.get("name"))
+    if name != "django.request":
+        return sanitize(name)
+    return sanitize(f"{name}: {str(record.get('message', '')).split(':')[0]}")
+
+
 def summarize_application(lines: list[str]) -> dict:
     """Count application failures by route template, logger and process lifecycle.
 
@@ -118,8 +129,7 @@ def summarize_application(lines: list[str]) -> dict:
             keys = ("status_code", "route", "exception_type", "error_location")
             responses[" ".join(str(record.get(k, "")) for k in keys).strip()] += 1
         elif record.get("levelname") in ("ERROR", "CRITICAL"):
-            reason = str(record.get("message", "")).split(":")[0]
-            loggers[sanitize(f"{record.get('name')}: {reason}")] += 1
+            loggers[_error_label(record)] += 1
     return {
         "server_errors": _top(responses),
         "errors_by_logger": _top(loggers),
