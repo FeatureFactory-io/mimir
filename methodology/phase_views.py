@@ -224,6 +224,27 @@ def _render_create_form(request, playbook, form_data, errors):
 
 # ==================== DETAIL ====================
 
+def _phase_data_or_404(user, playbook, phase_pk):
+    """
+    Load a phase of this playbook, treating every unavailable phase as not found.
+
+    :param user: Requesting user. Example: Maria
+    :param playbook: Playbook named in the address
+    :param phase_pk: Phase primary key. Example: 10
+    :return: Dict from ``PhaseService.get_phase_with_activities``
+    :raises Http404: If the phase is missing, hidden or belongs to another playbook
+    """
+    try:
+        data = PhaseService.get_phase_with_activities(phase_pk, user)
+    except (ValidationError, PermissionDenied):
+        logger.info("Phase %s unavailable in playbook %s", phase_pk, playbook.pk)
+        raise Http404()
+    if data['phase'].playbook_id != playbook.pk:
+        logger.info("Phase %s is not part of playbook %s", phase_pk, playbook.pk)
+        raise Http404()
+    return data
+
+
 @guest_read_or_login_required
 def phase_detail(request, playbook_pk, phase_pk):
     """
@@ -235,10 +256,7 @@ def phase_detail(request, playbook_pk, phase_pk):
     :return: Rendered phase detail template
     """
     playbook = playbook_readable_or_404(request, playbook_pk)
-    try:
-        phase_data = PhaseService.get_phase_with_activities(phase_pk, request.user)
-    except PermissionDenied:
-        raise Http404()
+    phase_data = _phase_data_or_404(request.user, playbook, phase_pk)
 
     user_label = (
         request.user.username if request.user.is_authenticated else "anonymous"

@@ -271,6 +271,30 @@ class TestPhaseDetailView:
 
 
 @pytest.mark.django_db
+class TestPhaseDetailMissingPhase:
+    """Unknown phase addresses are not-found pages, never server errors."""
+
+    def _playbook(self, client, name):
+        user, _ = User.objects.get_or_create(username='testuser')
+        client.force_login(user)
+        return Playbook.objects.create(
+            name=name, description='d', category='development', author=user, status='draft'
+        )
+
+    def test_phase_detail_with_missing_phase_returns_404(self, client):
+        playbook = self._playbook(client, 'Test Playbook')
+        url = reverse('phase_detail', args=[playbook.pk, 999999])
+        assert client.get(url).status_code == 404
+
+    def test_phase_detail_with_phase_of_another_playbook_returns_404(self, client):
+        first = self._playbook(client, 'First')
+        other = self._playbook(client, 'Other')
+        phase = Phase.objects.create(playbook=other, name='Inception', order=1)
+        url = reverse('phase_detail', args=[first.pk, phase.pk])
+        assert client.get(url).status_code == 404
+
+
+@pytest.mark.django_db
 class TestPhaseListView:
     """Test phase_list view (playbook-scoped)."""
     
