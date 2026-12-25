@@ -109,7 +109,8 @@ def _old_episode_aws():
     return aws, client
 
 
-def test_collect_evidence_with_old_episode_reads_around_the_opening():
+def test_collect_evidence_with_old_episode_reads_around_the_opening(monkeypatch):
+    monkeypatch.setattr(inv, "collect_logs", lambda *args: {})
     aws, client = _old_episode_aws()
     opened = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
     now = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)

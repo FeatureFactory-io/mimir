@@ -8,8 +8,14 @@ environment states and (production only) public health, and posts one diagnosis 
 The investigator changes nothing and has no recovery grant. The private
 `mimir-qualification-healthy-hosts` alarm keeps its own recovery responder.
 
+For production it also reads a window from 20 minutes before to 10 minutes after the opening:
+web-tier logs of `mimir-prod` and `mimir-idle`, observer exceptions, Elastic Beanstalk events
+and per-minute CloudFront volume. `incident_logs.py` reduces these to counts before the model
+sees them, because issue comments are public. Staging web logs are not collected.
+
 A build that fails is not retried. Remove the `investigation` attribute from the episode in
-`mimir-heimdall-event-ledger` to run it again.
+`mimir-heimdall-event-ledger` to run it again. Wait five minutes after the failed start:
+CodeBuild's idempotency token returns the old build until then.
 
 ## Deploy
 
