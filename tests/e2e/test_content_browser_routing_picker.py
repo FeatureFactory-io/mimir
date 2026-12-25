@@ -63,15 +63,15 @@ class TestRoutingCatalog:
         btn = cb_graph_page.locator('[data-testid="browser-routing-btn"]')
         expect(btn).to_contain_text("Orthogonal")
 
-    def test_unknown_routing_param_falls_back_to_bezier(
+    def test_unknown_routing_param_falls_back_to_clean_default(
         self, cb_graph_page: Page, live_server, cb_playbook
     ):
-        """?routing=invalid falls back to bezier per _parseRoutingParam."""
+        """?routing=invalid keeps the FOB-63 clean default, which draws straight edges."""
         pk = cb_playbook["pb"].pk
         cb_graph_page.goto(f"{live_server.url}/browser/{pk}/?routing=invalid")
         wait_for_cy_graph(cb_graph_page)
         routing = cb_graph_page.evaluate("() => window._currentRouting")
-        assert routing == "bezier"
+        assert routing == "straight"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -152,7 +152,7 @@ class TestRoutingPickerInteraction:
             '[data-testid="browser-routing-dropdown"]'
         )
         cb_custom_graph_page.click(
-            '[data-testid="browser-canvas"]', position={"x": 10, "y": 10}
+            '[data-testid="browser-canvas"]', position={"x": 10, "y": 200}
         )
         expect(
             cb_custom_graph_page.locator('[data-testid="browser-routing-dropdown"]')

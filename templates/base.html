@@ -350,6 +350,19 @@
     
     <!-- Initialize Bootstrap Tooltips -->
     <script>
+        // Bootstrap overwrites aria-describedby while a tooltip is open and deletes it on close.
+        // Restore the author's own description so screen readers keep it.
+        document.addEventListener('show.bs.tooltip', function (event) {
+            var own = event.target.getAttribute('aria-describedby');
+            if (own && !event.target.dataset.ownDescribedby) {
+                event.target.dataset.ownDescribedby = own;
+            }
+        });
+        document.addEventListener('hidden.bs.tooltip', function (event) {
+            if (event.target.dataset.ownDescribedby) {
+                event.target.setAttribute('aria-describedby', event.target.dataset.ownDescribedby);
+            }
+        });
         document.addEventListener('DOMContentLoaded', function() {
             var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
             tooltipTriggerList.map(function (tooltipTriggerEl) {

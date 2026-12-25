@@ -196,6 +196,20 @@ const _LAYOUT_CATALOG = [
 ];
 
 /**
+ * Group node ids by entity type; CiSE refuses to run without explicit clusters.
+ * Compound parents are left out because CiSE arranges leaf nodes only.
+ * @returns {string[][]} one list of node ids per type
+ */
+function _clustersByNodeType() {
+  const groups = {};
+  window.cy.nodes().filter(n => !n.isParent()).forEach(n => {
+    const type = n.data('type') || 'other';
+    (groups[type] = groups[type] || []).push(n.id());
+  });
+  return Object.values(groups);
+}
+
+/**
  * Return Cytoscape layout options object for the given layout key.
  * Used both for initial cy creation and for re-run via _runLayout().
  *
@@ -227,7 +241,8 @@ function _buildLayoutOptions(key) {
   if (key.startsWith('cy-')) {
     return { name: key.slice(3), padding: 30, animate: false };
   }
-  // Extension layouts: cola, klay, cise, euler, avsdf, cose-bilkent, fcose
+  if (key === 'cise') return { name: 'cise', clusters: _clustersByNodeType(), padding: 30 };
+  // Extension layouts: cola, klay, euler, avsdf, cose-bilkent, fcose
   return { name: key, padding: 30 };
 }
 

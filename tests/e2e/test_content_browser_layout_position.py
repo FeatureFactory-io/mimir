@@ -84,9 +84,7 @@ class TestLayoutPosition:
         page.goto(f"{live_server.url}/browser/{layout_playbook.pk}/")
         wait_for_cy_graph(page)
 
-        left = page.evaluate(
-            "document.getElementById('browser-left-panel').getBoundingClientRect().left"
-        )
+        left = _offset_in_browser(page, "#browser-left-panel")["left"]
         assert left < 20, f"Left panel should start near 0, got {left}px"
 
     def test_canvas_positioned_after_left_panel(
@@ -121,9 +119,7 @@ class TestLayoutPosition:
         wait_for_cy_graph(page)
 
         # The toggle button's centre should be at ~280px (within ±30px tolerance)
-        btn_rect = page.evaluate(
-            "document.querySelector('[data-testid=\"browser-toggle-left-panel\"]').getBoundingClientRect()"
-        )
+        btn_rect = _offset_in_browser(page, '[data-testid="browser-toggle-left-panel"]')
         centre_x = (btn_rect["left"] + btn_rect["right"]) / 2
         assert 250 <= centre_x <= 310, (
             f"Toggle button centre should be ~280px, got {centre_x}"
@@ -187,9 +183,7 @@ class TestLayoutPosition:
         page.locator('[data-testid="browser-toggle-left-panel"]').click()
         page.wait_for_timeout(400)
 
-        btn_rect = page.evaluate(
-            "document.querySelector('[data-testid=\"browser-toggle-left-panel\"]').getBoundingClientRect()"
-        )
+        btn_rect = _offset_in_browser(page, '[data-testid="browser-toggle-left-panel"]')
         centre_x = (btn_rect["left"] + btn_rect["right"]) / 2
         assert centre_x <= 20, (
             f"Collapsed toggle button should be near left, got {centre_x}px"
@@ -405,6 +399,16 @@ class TestLayoutSwitcher:
 # ---------------------------------------------------------------------------
 # S28 — Re-plot button (FOB-29)
 # ---------------------------------------------------------------------------
+
+
+def _offset_in_browser(page: Page, selector: str) -> dict:
+    """Return an element's left, right and width relative to the browser root."""
+    return page.evaluate(
+        "s => { const r = document.querySelector(s).getBoundingClientRect(); "
+        "const root = document.getElementById('browser-root').getBoundingClientRect(); "
+        "return {left: r.left - root.left, right: r.right - root.left, width: r.width}; }",
+        selector,
+    )
 
 
 @pytest.mark.django_db(transaction=True)
