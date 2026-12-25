@@ -25,6 +25,8 @@ SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 
 # --- Database ---
 # Force SQLite for e2e tests regardless of any DATABASE_URL env var.
+import os as _os  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
 from pathlib import Path as _Path  # noqa: E402
 DATABASES = {
     "default": {
@@ -32,6 +34,12 @@ DATABASES = {
         "NAME": _Path(__file__).resolve().parent.parent.parent / "mimir.db",
         "OPTIONS": {
             "timeout": 20,
+        },
+        # A file, not Django's default in-memory database: in memory, the live server's
+        # threads all share one connection and parallel page requests fail at random.
+        # https://docs.djangoproject.com/en/stable/topics/testing/tools/#liveservertestcase
+        "TEST": {
+            "NAME": _Path(_tempfile.gettempdir()) / f"mimir-e2e-{_os.getpid()}.sqlite3",
         },
     }
 }
