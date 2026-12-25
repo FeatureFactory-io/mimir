@@ -131,3 +131,19 @@ def test_parse_opening_with_naive_or_missing_time_raises():
     for env in ({}, {"HEIMDALL_OPENED": "2026-12-20T12:00:00"}):
         with pytest.raises(ValueError):
             inv.parse_opening(env)
+
+
+def test_diagnose_outside_a_git_checkout_runs_codex_without_stdin(tmp_path, monkeypatch):
+    for path in inv.BRIEFING:
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text("brief")
+    seen = {}
+
+    def run(command, **kwargs):
+        seen.update(command=command, kwargs=kwargs)
+        Path(command[command.index("-o") + 1]).write_text("{}")
+
+    monkeypatch.setattr(inv.subprocess, "run", run)
+    assert inv.diagnose({}, tmp_path) == {}
+    assert "--skip-git-repo-check" in seen["command"]
+    assert seen["kwargs"]["stdin"] == inv.subprocess.DEVNULL

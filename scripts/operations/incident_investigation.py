@@ -185,10 +185,12 @@ def diagnose(evidence: dict, root: Path) -> dict:
     )
     with tempfile.TemporaryDirectory() as directory:
         output = Path(directory) / "report.json"
-        command = ["codex", "exec", "--ephemeral", "--sandbox", "read-only",
+        command = ["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
                    "-c", 'model_provider="amazon-bedrock-runtime"', "-m", "us.openai.gpt-6.2-sol",
                    "--output-schema", SCHEMA, "-o", str(output), prompt]
-        subprocess.run(command, check=True, timeout=MODEL_TIMEOUT)
+        subprocess.run(
+            command, check=True, timeout=MODEL_TIMEOUT, stdin=subprocess.DEVNULL
+        )
         return json.loads(output.read_text())
 
 
