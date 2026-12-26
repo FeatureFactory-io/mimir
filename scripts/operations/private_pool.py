@@ -14,8 +14,8 @@ POOL = "mimir-cutover"
 API = "https://api.github.com"
 GROUP_PATH = "/orgs/FeatureFactory-io/actions/runner-groups/3"
 WORKFLOWS = frozenset({
-    REPOSITORY + "/.github/workflows/build-and-deploy.yml@refs/tags/mimir-cutover-709a61b6",
-    REPOSITORY + "/.github/workflows/promote.yml@refs/tags/mimir-cutover-709a61b6",
+    REPOSITORY + "/.github/workflows/build-and-deploy.yml@refs/tags/mimir-cutover-bcabc9bf",
+    REPOSITORY + "/.github/workflows/promote.yml@refs/tags/mimir-cutover-bcabc9bf",
     REPOSITORY + "/.github/workflows/qualify-staging.yml@refs/tags/mimir-cutover-qual-2",
 })
 BUCKET = "mimir-heimdall-operations-411113550285-us-east-1"

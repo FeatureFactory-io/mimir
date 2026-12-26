@@ -83,12 +83,12 @@ def test_original_ticket_with_inventory_before_job_or_wrong_attempt_refuses(inve
 def test_require_exclusive_delivery_with_other_private_release_refuses(state):
     from scripts.operations.queued_listener import require_exclusive_delivery
     with pytest.raises(ValueError):
-        require_exclusive_delivery([{"id": 7, "status": state, "head_branch": "mimir-cutover-709a61b6"}], 42)
+        require_exclusive_delivery([{"id": 7, "status": state, "head_branch": "mimir-cutover-bcabc9bf"}], 42)
 
 
 def test_require_exclusive_delivery_with_finished_or_unrelated_release_accepts():
     from scripts.operations.queued_listener import require_exclusive_delivery
-    require_exclusive_delivery([{"id": 7, "status": "completed", "head_branch": "mimir-cutover-709a61b6"},
+    require_exclusive_delivery([{"id": 7, "status": "completed", "head_branch": "mimir-cutover-bcabc9bf"},
                                 {"id": 8, "status": "queued", "head_branch": "main"}], 42)
 
 
