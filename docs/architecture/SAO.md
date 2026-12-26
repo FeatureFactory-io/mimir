@@ -2329,25 +2329,56 @@ Before a platform-touching deploy: `infra/scripts/diff_eb_live_vs_cdk.py` should
 
 ### Heimdall operations runtime
 
-Mimir uses Codex for Heimdall. The target deployment keeps event intake, checkpoints, worker dispatch, incident response, scheduled maintenance and owner notification available when the operator workstation is offline. The cloud worker runs as an AWS workload identity. Its model requests use Amazon Bedrock, and each additional provider capability requires a grant and a staging qualification receipt. Resource definitions for the CodeBuild worker and its IAM role are in [the operations stack](../../infra/operations/heimdall-worker.yaml).
+Heimdall is Junior Edda's Operations Engineer, run for Mimir by Codex on Amazon Bedrock inside AWS, so it does not depend on the operator's workstation. It watches production and staging, tracks each incident on a GitHub issue, diagnoses alarms, and hands tracker defects to Dr. Dobbs v2 (BPE-09). It never promotes a release to production: that remains the release approver's decision (see *Release Process*).
 
-Heimdall owns the POS-05 staging incident and records the scheduler, worker, provider identities, credential renewal, staging revision and recovered user journey. OAN activation requires that evidence to match the running environment. The [operations alignment record](../operations/edda-alignment.md) tracks the current deployment and qualification status, including first adoption of the fresh-copy release design.
+```mermaid
+flowchart LR
+  A[CloudWatch alarms<br/>production and staging] --> I[mimir-oan-incident<br/>every 2 min]
+  O[Production observer and<br/>POS collector, every 5 min] --> A
+  I --> G[GitHub issue<br/>one per alarm episode]
+  I --> V[mimir-heimdall-investigator<br/>read-only diagnosis]
+  V --> G
+  T[Tracker bug reports] --> C[Issue custody<br/>every 5 min] --> D[MimirBpe09Dispatch]
+  D --> R[mimir-bpe09-receiver<br/>test, repair, merge to main]
+  R --> G
+  S[mimir-heimdall-cloud-supervisor<br/>every 1 min] -. watches .-> I
+```
 
-The cloud intake Lambda consumes the original Mimir GitHub and AWS operations queue. It archives validated envelopes in versioned S3 and conditionally records actionable events in DynamoDB under their original IDs. The ledger retains investigation and notification progress separately. Urgent and ordinary work use separate lane keys in the same due-time index. GitHub wakes retain their source IDs and link to one investigation per issue and reopen episode. The issue intake recovers original owner progress from provider comment IDs. See the [intake stack](../../infra/operations/cloud-event-intake.yaml) and [event ledger](../../infra/operations/event-custody.yaml).
+| Component | Does | Changes | Definition |
+| --- | --- | --- | --- |
+| Event intake and ledger | Archives operations events in versioned S3 and records actionable ones in DynamoDB `mimir-heimdall-event-ledger` under their original IDs | Its own records | [intake](../../infra/operations/cloud-event-intake.yaml), [ledger](../../infra/operations/event-custody.yaml) |
+| Incident tracker `mimir-oan-incident` | Opens one issue per episode for production alarms and non-warning `mimir-staging-*` alarms; verifies recovery | GitHub issues | [stack](../../infra/operations/oan-incident.yaml) |
+| Alarm investigator `mimir-heimdall-investigator` | Starts once per episode; reads alarm history, metrics, environment state and counted log evidence; posts one diagnosis | One issue comment; no recovery grant | [stack](../../infra/operations/incident-investigator.yaml), [notes](../operations/incident-investigator.md) |
+| Issue custody and BPE-09 receiver | Queues tracker defects for Dr. Dobbs v2, who reproduces, repairs and merges in a disposable container | A pull request merged to `main` | [custody](../../infra/operations/cloud-issue-intake.yaml), [receiver](../../infra/operations/bpe09-receiver.yaml) |
+| Production observer and POS collector | Check the serving release, database, home and login; persist host measurements | Their own records and metrics | [observer](../../infra/operations/cloud-production-observer.yaml), [collector](../../infra/operations/cloud-pos-collector.yaml) |
+| Supervisor and monitoring group | Watch the inbox, responders, queue ages and owner receipts; group loss-of-observation alarms | Notifications | [supervisor](../../infra/operations/cloud-supervisor.yaml), [coverage](../operations/monitoring-coverage.md) |
+| Staging recovery responder | Recovers the private `mimir-qualification-healthy-hosts` alarm | Staging only, under its recovery role | [responder](../../infra/operations/qualification-responder.yaml) |
 
-The runtime packet pins Junior Edda 128.0. Incident response, preventive maintenance and operational proposals each require the Operations Activation Record. Their independent incident, schedule and evidence triggers determine when to act. The urgent investigator matches original CloudWatch transitions with their provider history and any independently observed public journey. The GitHub collector updates each original issue episode under concurrency control, reconciles tracked closures, and records quiet build-only outcomes against the exact reviewed workflow and job graph. [OAN guidance correction](https://mimir.featurefactory.io/pips/124/) · [Urgent investigation](../../infra/operations/urgent-alarm-history.yaml) · [GitHub collector](../../infra/operations/cloud-issue-intake.yaml)
+**Instructions and model.** The investigator, BPE-09 receiver and CodeBuild worker download a checksum-pinned Junior Edda 131.0 packet and use Codex on Bedrock under their own workload roles ([worker stack](../../infra/operations/heimdall-worker.yaml)).
 
-The scheduled production observer checks the serving release, database, home and login, and drains the production notification queue into durable custody. The separate POS collector runs the fixed read-only host sampler and persists measurement history in versioned S3. Both use AWS workload roles. [Production watcher](../../infra/operations/cloud-production-observer.yaml) · [Production telemetry](../../infra/operations/cloud-pos-collector.yaml)
+**Test gate.** A repair is integrated only when `tests/` and the browser suite `tests/e2e/` both pass in the receiver's container. The same project can verify one commit without changing source; do this before a release. CI and `make test` leave the browser suite out. See [full-suite verification](../operations/full-suite-verification.md).
 
-The engineering child runs separately from staging recovery and reviewed publication. Its qualification binds an original issue episode to a merged repair and its regression test. The child starts a disposable PostgreSQL instance, reproduces the prior failure, tests the integrated change and records its result on the original case. An engineering pass leaves production recovery and issue closure to their own verification gates. [Engineering environment](../../infra/operations/engineering-child.yaml)
+**Evidence handling.** Issues are public. Log evidence is reduced to counts and fixed vocabulary before the model sees it.
+
+**Updating it.** These stacks are deployed by hand, separately from the application release. Merging to `main` does not update them: each Lambda or build runs the package digest or `SourceRevision` its stack names.
+
+**Current limits.**
+
+- Alarm handling is diagnosis only. Nothing restarts, rolls back or redeploys production.
+- A failed investigation is not retried automatically.
+- Staging web logs are not collected.
+- A merged BPE-09 repair reaches production only through the next release.
+- OAN activation is still pending: it needs the laptop-offline POS-05 exercise with expired operator grants. The [alignment record](../operations/edda-alignment.md) holds its status.
+
+**Qualification evidence (POS-05).**
 
 The release evidence issuer preserves the original verified private deployment before GitHub logs and SSM history expire. The runtime reads the exact certificate for the currently bound EB label through the outer CodeBuild role and verifies current recovery authority through its separately assumed role. The backup observer attaches native RDS and AWS Backup measurements to the original daily review. [Release provenance](../../infra/operations/stage-release-certificate.yaml) · [Daily backup observation](../../infra/operations/daily-backup-evidence.yaml)
+
+The engineering child runs separately from staging recovery and reviewed publication. Its qualification binds an original issue episode to a merged repair and its regression test. The child starts a disposable PostgreSQL instance, reproduces the prior failure, tests the integrated change and records its result on the original case. An engineering pass leaves production recovery and issue closure to their own verification gates. [Engineering environment](../../infra/operations/engineering-child.yaml)
 
 For the POS-05 offline exercise, the workstation sends ordered HTTPS pulses with a trial-specific token. The cloud controller checks the original AWS and GitHub grant expirations against the server-witnessed interval. If the first staging worker is interrupted, the owner route binds escalation and recovery to that same incident. The receiving mail server's delivery receipts and the original replay are required for qualification. [Trial bootstrap](../operations/pos05-trial-bootstrap.md) · [Owner evidence](../../infra/operations/pos05-owner-dispatch.yaml)
 
 CloudWatch staging alarms reach Step Functions through the staging inbox. An incident starts CodeBuild under the staging recovery role. A separate CodeBuild project integrates reviewed repository changes. The private deployment watcher can restart the enrolled listener for the original protected job. POS-05 records who restarted the listener and checks the original job’s private sign-in and dashboard journey. The laptop-offline exercise additionally requires server-witnessed workstation silence and expiration of both original provider grants.
-
-For ordinary tracker defects, the GitHub collector opens a BPE-09 Fix Bug handoff under the original episode and posts its reference on the issue. Dr. Dobbs v2 is the engineering owner. Pending receiver acceptance remains visible in the incident ledger. The collector lacks permission to start the previous AWS patch or verification jobs. Operational closure requires the returned engineering evidence and verification of the affected release. A confirmed Sev 1 follows the separately qualified OAN emergency route.
 
 For OAN activation, record alert recovery, tracker intake and autonomous bug repair separately. A combined POS-05 trial files the enrolled report after the last laptop pulse and expiry of both original grants. Its verdict requires the original staging recovery, production health samples and the new issue's cloud-authored and tested merge during the same offline interval. The workload receipt reader returns the versioned verdict for that trial. [Qualification decision](https://mimir.featurefactory.io/pips/125/)
 
