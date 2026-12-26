@@ -128,6 +128,7 @@ def workflow_detail(request, playbook_pk, pk):
         - workflow: Workflow instance
         - can_edit: Boolean, True if user can edit workflow
         - activities_svg: SVG string from Graphviz or None if no activities
+        - activities_svg_mobile: top-to-bottom SVG for narrow screens, or None
         - activity_count: Integer count of activities in workflow
         - has_activities: Boolean, True if activity_count > 0
     
@@ -147,10 +148,15 @@ def workflow_detail(request, playbook_pk, pk):
     
     # Generate SVG graph if activities exist
     activities_svg = None
+    activities_svg_mobile = None
     if activity_count > 0:
         try:
             graph_service = ActivityGraphService()
             activities_svg = graph_service.generate_activities_graph(workflow, playbook)
+            if request.GET.get('embed') != '1':
+                activities_svg_mobile = graph_service.generate_activities_graph(
+                    workflow, playbook, direction='TB'
+                )
             logger.info(f"Generated activity graph for workflow {pk} with {activity_count} activities")
         except Exception as e:
             logger.error(f"Failed to generate activity graph for workflow {pk}: {str(e)}")
@@ -175,6 +181,7 @@ def workflow_detail(request, playbook_pk, pk):
         'can_edit': workflow.can_edit(request.user) if request.user.is_authenticated else False,
         'can_submit_pip': can_submit_pip,
         'activities_svg': activities_svg,
+        'activities_svg_mobile': activities_svg_mobile,
         'activity_count': activity_count,
         'has_activities': activity_count > 0,
         'activities': activities,

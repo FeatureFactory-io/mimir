@@ -6,6 +6,7 @@ Supports phase grouping, clickable nodes, and status-based styling.
 """
 
 import logging
+import textwrap
 import graphviz
 from django.urls import reverse
 from methodology.models import Activity
@@ -27,7 +28,7 @@ class ActivityGraphService:
     No status tracking - work tracking happens in external systems.
     """
     
-    def generate_activities_graph(self, workflow, playbook):
+    def generate_activities_graph(self, workflow, playbook, direction='LR'):
         """
         Generate Graphviz flow diagram of activities in a workflow.
         
@@ -41,6 +42,8 @@ class ActivityGraphService:
         :type workflow: methodology.models.Workflow
         :param playbook: Playbook instance (parent of workflow, used for URL generation)
         :type playbook: methodology.models.Playbook
+        :param direction: Graphviz layout direction (LR or TB)
+        :type direction: str
         :return: SVG markup as string, or None if no activities exist
         :rtype: str or None
         :raises graphviz.backend.ExecutableNotFound: If Graphviz is not installed on system
@@ -66,7 +69,7 @@ class ActivityGraphService:
         try:
             # Create directed graph
             dot = graphviz.Digraph(comment=f'{workflow.name} Activities')
-            dot.attr(rankdir='LR')  # Left to right layout
+            dot.attr(rankdir=direction, id=f'activities_{direction}')
             dot.attr('node', shape='box', style='filled,rounded', fontname='Arial')
             dot.attr('edge', fontname='Arial')
             
@@ -85,11 +88,11 @@ class ActivityGraphService:
                         
                         # Add activity nodes within this phase
                         for activity in phase_activities:
-                            self._add_activity_node(subg, activity, playbook, workflow)
+                            self._add_activity_node(subg, activity, playbook, workflow, direction == 'TB')
             else:
                 # No phases - add all activities directly
                 for activity in activities:
-                    self._add_activity_node(dot, activity, playbook, workflow)
+                    self._add_activity_node(dot, activity, playbook, workflow, direction == 'TB')
             
             # Add edges based on predecessor relationships (source of truth for flow order).
             # The successor FK is rarely populated; predecessor_id is always set by set_predecessor.
@@ -103,7 +106,10 @@ class ActivityGraphService:
                         penwidth='2.0'
                     )
                     logger.debug(f"Added edge: {activity.predecessor.reference_name} -> {activity.reference_name}")
-            
+
+            if direction == 'TB':
+                self._add_vertical_layout_edges(dot, activities)
+
             # Generate SVG
             svg_bytes = dot.pipe(format='svg')
             svg_str = svg_bytes.decode('utf-8')
@@ -114,7 +120,27 @@ class ActivityGraphService:
         except Exception as e:
             logger.error(f"Error generating activity graph for workflow {workflow.pk}: {str(e)}")
             raise
-    
+
+    def _add_vertical_layout_edges(self, graph, activities):
+        """Stack activities without introducing cycles or visible dependencies."""
+        activities = list(activities)
+        successors = {}
+        for activity in activities:
+            if activity.predecessor_id:
+                successors.setdefault(activity.predecessor_id, set()).add(activity.pk)
+
+        for first, second in zip(activities, activities[1:]):
+            pending = [second.pk]
+            visited = set()
+            while pending:
+                current = pending.pop()
+                if current in visited:
+                    continue
+                visited.add(current)
+                pending.extend(successors.get(current, ()))
+            if first.pk not in visited:
+                graph.edge(f'activity_{first.pk}', f'activity_{second.pk}', style='invis')
+                successors.setdefault(first.pk, set()).add(second.pk)
     
     def _create_activity_node_label(self, activity):
         """
@@ -197,7 +223,7 @@ class ActivityGraphService:
             phase_groups[phase_name].append(activity)
         return phase_groups
     
-    def _add_activity_node(self, graph, activity, playbook, workflow):
+    def _add_activity_node(self, graph, activity, playbook, workflow, wrap_label=False):
         """
         Add activity node to Graphviz graph with styling and href.
         
@@ -208,6 +234,10 @@ class ActivityGraphService:
         """
         node_id = f'activity_{activity.pk}'
         label = self._create_activity_node_label(activity)
+        if wrap_label:
+            label = f"{activity.reference_name}\\n" + "\\n".join(
+                textwrap.wrap(activity.name, width=22)
+            )
         url = self._get_activity_detail_url(activity, playbook, workflow)
         
         # Use uniform color - activities are static reference material

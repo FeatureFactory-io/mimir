@@ -5,6 +5,7 @@ Tests Graphviz SVG generation for activity flow diagrams.
 """
 
 import pytest
+import xml.etree.ElementTree as ET
 from django.contrib.auth import get_user_model
 from methodology.models import Playbook, Workflow, Activity
 from methodology.services.activity_graph_service import ActivityGraphService
@@ -119,6 +120,85 @@ class TestActivityGraphService:
         assert 'Plan Features' in svg
         assert 'Write Code' in svg
         assert 'Deploy' in svg
+
+    @pytest.mark.parametrize("direction", ["LR", "TB"])
+    def test_graph_direction_preserves_phases_edges_and_links(self, create_test_phases, direction):
+        phases = create_test_phases(self.playbook)
+        first = Activity.objects.create(
+            workflow=self.workflow, name="Plan", order=1, phase=phases["Planning"]
+        )
+        second = Activity.objects.create(
+            workflow=self.workflow, name="Build", order=2,
+            phase=phases["Execution"], predecessor=first
+        )
+
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction=direction
+        )
+        root = ET.fromstring(svg)
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        nodes = root.findall(".//svg:g[@class='node']", ns)
+        positions = []
+        for node in nodes:
+            polygon = node.find(".//svg:path", ns)
+            # Graphviz centers the label on each activity node.
+            label = node.find(".//svg:text", ns)
+            assert polygon is not None
+            positions.append((float(label.attrib["x"]), float(label.attrib["y"])))
+        assert len(positions) == 2
+        if direction == "LR":
+            assert positions[0][0] < positions[1][0]
+        else:
+            assert positions[0][1] < positions[1][1]
+        assert "Planning" in svg and "Execution" in svg
+        assert 'class="edge"' in svg
+        for activity in (first, second):
+            assert self.service._get_activity_detail_url(activity, self.playbook, self.workflow) in svg
+
+    def test_vertical_graph_stacks_unconnected_activities_in_a_phase(self, create_test_phases):
+        phase = create_test_phases(self.playbook)["Planning"]
+        for order in range(1, 4):
+            Activity.objects.create(
+                workflow=self.workflow, name=f"Activity {order}", order=order, phase=phase
+            )
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction="TB"
+        )
+        root = ET.fromstring(svg)
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        nodes = root.findall(".//svg:g[@class='node']", ns)
+        ys = [float(node.find(".//svg:text", ns).attrib["y"]) for node in nodes]
+        assert len(ys) == 3
+        assert ys[0] < ys[1] < ys[2]
+        assert 'class="edge"' not in svg
+
+    def test_vertical_graph_respects_predecessor_against_display_order(self):
+        first = Activity.objects.create(workflow=self.workflow, name="First", order=1)
+        second = Activity.objects.create(workflow=self.workflow, name="Second", order=2)
+        first.predecessor = second
+        first.save()
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction="TB"
+        )
+        root = ET.fromstring(svg)
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        nodes = root.findall(".//svg:g[@class='node']", ns)
+        ys = {
+            node.find("svg:title", ns).text: float(node.find(".//svg:text", ns).attrib["y"])
+            for node in nodes
+        }
+        assert ys[f"activity_{second.pk}"] < ys[f"activity_{first.pk}"]
+        assert svg.count('class="edge"') == 1
+
+    def test_vertical_graph_wraps_long_activity_names(self):
+        Activity.objects.create(
+            workflow=self.workflow, name="Define Information Architecture", order=1
+        )
+        svg = self.service.generate_activities_graph(
+            self.workflow, self.playbook, direction="TB"
+        )
+        assert ">Define Information<" in svg
+        assert ">Architecture<" in svg
     
     def test_node_styling_uniform_color(self):
         """Test all activity nodes use uniform color (activities are static)."""
