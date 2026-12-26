@@ -1,0 +1,124 @@
+{
+  "checked": "2026-12-20T18:38:54.762973+00:00",
+  "alarm": "mimir-qualification-healthy-hosts",
+  "stage_issue": {
+    "url": "https://github.com/FeatureFactory-io/mimir/issues/310",
+    "created": "2026-12-20T18:28:42Z",
+    "closed": "2026-12-20T18:36:42Z",
+    "state": "closed"
+  },
+  "native_transitions": [
+    {
+      "utc": "2026-12-20T18:28:38.364000+00:00",
+      "state": "ALARM",
+      "metric_samples": [
+        {
+          "timestamp": "2026-12-20T18:25:00.000+0000",
+          "sampleCount": 2.0,
+          "value": 0.0
+        },
+        {
+          "timestamp": "2026-12-20T18:24:00.000+0000",
+          "sampleCount": 2.0,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "utc": "2026-12-20T18:33:38.361000+00:00",
+      "state": "OK",
+      "metric_samples": [
+        {
+          "timestamp": "2026-12-20T18:30:00.000+0000",
+          "sampleCount": 2.0,
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "case": {
+    "id": "oan-alarm:93367ed68662bad274dfb76c942143b54c0329f51600ee7afb2566e4bafa52a2",
+    "issue": 310,
+    "tracker_node": "I_kwDOP6em9M8AAAABqaJJ_A",
+    "verified_at": "2026-12-20T18:38:39.222185+00:00",
+    "evidence_comment": 7892215237,
+    "opening_message": "010001a294ba4027-00b2147c-ad86-4cc3-b656-4a55ae4bdeab-000000",
+    "recovery_comment": 7892276696,
+    "recovery_message": "010001a294bdeac8-85ea2f1e-87f2-463d-be76-7f14c3355b45-000000"
+  },
+  "stage_commands": [
+    {
+      "id": "0c535637-645e-41f8-aec2-e9dc1de31d95",
+      "document": "MimirRecoverQualificationWeb",
+      "request": "2026-12-20T18:30:02.734000+00:00",
+      "end": "2026-12-20T18:30:30.083Z",
+      "status": "Success",
+      "journey": true,
+      "actor_comment": "Heimdall cloud alarm a10c3cca-50ac-7889-ce9d-6d3598a48466"
+    },
+    {
+      "id": "ed0c3b84-b250-4042-b39f-551446d6244f",
+      "document": "MimirPOS05ExerciseWeb",
+      "request": "2026-12-20T18:23:15.612000+00:00",
+      "end": "2026-12-20T18:23:21.882Z",
+      "status": "Success",
+      "journey": true,
+      "actor_comment": "OAN 131 isolated staging recovery qualification"
+    }
+  ],
+  "production_observations": [
+    {
+      "utc": "2026-12-20T18:26:53.230408+00:00",
+      "state": "healthy",
+      "revision": "v0.0.88",
+      "home": 200,
+      "login": 200,
+      "database": "ok",
+      "observation": "fc87160b-5dde-bedd-99c0-bc34a4ec36d4"
+    },
+    {
+      "utc": "2026-12-20T18:31:53.104666+00:00",
+      "state": "healthy",
+      "revision": "v0.0.88",
+      "home": 200,
+      "login": 200,
+      "database": "ok",
+      "observation": "63324995-bbbf-6862-942a-0d80307e37aa"
+    },
+    {
+      "utc": "2026-12-20T18:36:53.188221+00:00",
+      "state": "healthy",
+      "revision": "v0.0.88",
+      "home": 200,
+      "login": 200,
+      "database": "ok",
+      "observation": "16f6fd72-ea7b-2009-c63a-e27902ab7a57"
+    }
+  ],
+  "bug": {
+    "url": "https://github.com/FeatureFactory-io/mimir/issues/306",
+    "created": "2026-12-20T18:23:47Z",
+    "closed": null,
+    "state": "open"
+  },
+  "engineering": {
+    "activity": "BPE-09",
+    "activity_id": 203,
+    "build_id": "mimir-bpe09-receiver:74d8a80d-66d1-473a-b136-86e6e46e2ab8",
+    "issue_url": "https://github.com/FeatureFactory-io/mimir/issues/306",
+    "owner": "Dr. Dobbs v2",
+    "receipt": 7892284869,
+    "requested_at": "2026-12-20T18:27:16.201104+00:00",
+    "retry_revision": "bc6ebd837e361d65da56599f2a7a008134388399",
+    "state": "awaiting-receiver",
+    "updated_at": "2026-12-20T18:37:14.642032+00:00"
+  },
+  "codebuild": {
+    "id": "mimir-bpe09-receiver:74d8a80d-66d1-473a-b136-86e6e46e2ab8",
+    "buildStatus": "FAILED",
+    "currentPhase": "COMPLETED",
+    "startTime": "2026-12-20T18:32:13.636000+00:00",
+    "endTime": "2026-12-20T18:35:09.137000+00:00",
+    "serviceRole": "arn:aws:iam::411113550285:role/MimirBpe09Receiver-PublisherRole-K1H55jz6ER3W"
+  }
+}

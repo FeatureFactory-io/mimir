@@ -1,0 +1,856 @@
+{
+  "trial": "25ce3c20-cd04-4dd8-9ba2-dc63adfeecee",
+  "version": "6eg56N99FD5aOW2qUVxOtQH4XplLpkOM",
+  "verdict": {
+    "baseline": {
+      "aws_expires": "2026-12-20T14:16:53+00:00",
+      "build": "arn:aws:codebuild:us-east-1:411113550285:build/mimir-heimdall-worker:79c85577-e490-47c5-bc04-2ba8411bb658",
+      "end": "2026-12-20T14:01:59.892000+00:00",
+      "event": "ea5ac6a7-ccf8-53be-9651-8afd1afc5561",
+      "github_expires": "2026-12-20T14:48:32Z",
+      "revision": "3e847992f940e3b98295d121b0e0871692530185",
+      "stream": "79c85577-e490-47c5-bc04-2ba8411bb658",
+      "version": "qual-ci-50563383094"
+    },
+    "checked": "2026-12-20T15:12:37.366147+00:00",
+    "cloud_status": "verified",
+    "last_seen": "2026-12-20T13:57:24+00:00",
+    "original_grants": {
+      "aws_expires": "2026-12-20T14:16:53+00:00",
+      "github_expires": "2026-12-20T14:48:32Z"
+    },
+    "owner": {
+      "deliveries": {
+        "escalated": {
+          "execution": "arn:aws:states:us-east-1:411113550285:execution:MimirStagingOwnerDelivery:stage-0a0a9d3f-e8bf-0989-725c-78b56a8e66bb-escalated",
+          "message_id": "010001a293fbddf7-3953de29-4e47-4852-8df7-3752b00a066a-000000",
+          "receipts": [
+            {
+              "key": "owner/staging/0a0a9d3f-e8bf-0989-725c-78b56a8e66bb/escalated/Delivery/e6b04f112e2d435fe6f6b920ad6fcdc6724a8df7fc024575d8d8fe5cb7041028.json",
+              "sns": "a8ed23ff-0400-57df-a3ed-405ef4d0dd9c",
+              "version": "riXCukV2Zz20p_ZfK5366RSaDo3CHodO"
+            },
+            {
+              "key": "owner/staging/0a0a9d3f-e8bf-0989-725c-78b56a8e66bb/escalated/Send/75435e50d9105350cb8f26a57b86fea0a452f1dd963192b161b36778cd5ee346.json",
+              "sns": "d772e4cf-717a-5bbe-b4a0-876e81b500b1",
+              "version": "pZRjLPe33eb_lLMe1MCFHgytlrcGh.b1"
+            }
+          ]
+        },
+        "recovered": {
+          "execution": "arn:aws:states:us-east-1:411113550285:execution:MimirStagingOwnerDelivery:stage-0a0a9d3f-e8bf-0989-725c-78b56a8e66bb-recovered",
+          "message_id": "010001a293fea856-5c0151df-0964-4098-9f31-f81b8cbb93a0-000000",
+          "receipts": [
+            {
+              "key": "owner/staging/0a0a9d3f-e8bf-0989-725c-78b56a8e66bb/recovered/Delivery/38e12a0be4bdce9f074b0bccf689f749e2a043d6459256c49ad874a9e16ecb55.json",
+              "sns": "9f650086-657d-5e82-b0f7-632794fa06da",
+              "version": "gm3v.PLiPbJA9xbB_PK8q.dmSRVRUcLQ"
+            },
+            {
+              "key": "owner/staging/0a0a9d3f-e8bf-0989-725c-78b56a8e66bb/recovered/Send/16548563a09e91b5fdf5703029a17516e8643587babf1a4c3d84a161e09b9d42.json",
+              "sns": "24e29881-e3f1-5551-8fa2-fb2012741c34",
+              "version": "7TGcGABu7lvQLCyhIGG3yqNhAneBsXxV"
+            }
+          ]
+        }
+      },
+      "event": "0a0a9d3f-e8bf-0989-725c-78b56a8e66bb",
+      "replay": "cd197ec4-99c4-4f7e-ba0f-635f653df0cf"
+    },
+    "physical_disconnect": "awaiting-operator-attestation",
+    "private_deployment": {
+      "automation": "de5bf7bb-0d1a-5ec7-b840-805628741486",
+      "command": "07ae3b07-d0fe-44b4-9105-11c4c3d10e70",
+      "job": 156257425619,
+      "journey": "855e3387-101f-4c21-8456-68a8b881d85e",
+      "run": 50639872342,
+      "start": "1c939281-165d-4681-b64c-5f06801197d8"
+    },
+    "production_requests": [
+      "0d531c95-460b-40fc-9933-0b2ac4e6a5cd",
+      "32e06539-3db6-4f7d-90aa-2bdb10bf9e1b",
+      "21d244c8-5514-426d-8d0f-7ead1f7e434b",
+      "38cc3070-e206-4f5b-9ceb-6a9e521f6b20",
+      "6ff8dff2-a1e7-4f70-b4a4-be88e30ca209",
+      "591969c4-eed2-49ee-a1d7-6f75d3767e32",
+      "f65719f7-cb65-4322-be82-658cf7ddb290",
+      "2bf365b4-7fd3-42c9-af35-b3437ff677c5",
+      "0265b6a0-a328-414c-9905-7ad21249e15a",
+      "0d2a03e9-a4a9-4a5b-b29a-607e1d189036",
+      "6a12f945-b215-4736-9d15-47cabbb0c7aa",
+      "43fe93c4-385e-4f78-a6dc-626bc6828fed",
+      "40c0cbfa-6a96-42db-a15f-1e86a09b0c6c",
+      "7e2dcb89-a50b-40a0-bce1-e939fe1a7972",
+      "be91c920-360b-40d5-9f80-f40b70b32158"
+    ],
+    "pulse_version": "NJrc.8Bhw3U2e2moXrSsdc.MYztKiDaD",
+    "recovery": {
+      "command": "3c2595ff-fc62-47e1-9d77-dcf8b9b3644e",
+      "event": "0a0a9d3f-e8bf-0989-725c-78b56a8e66bb",
+      "execution": "arn:aws:states:us-east-1:411113550285:execution:MimirHeimdallStageIncident:0a0a9d3f-e8bf-0989-725c-78b56a8e66bb",
+      "interrupted": "arn:aws:codebuild:us-east-1:411113550285:build/mimir-heimdall-worker:d5820430-d61b-4ba9-8f17-d3857ce10602",
+      "log_event": "40091817773926599541117314751222534783719984995800711169",
+      "message": "cd197ec4-99c4-4f7e-ba0f-635f653df0cf",
+      "recovered": "arn:aws:codebuild:us-east-1:411113550285:build/mimir-heimdall-worker:0e0d0f6d-bd66-4a61-9888-9c24708ccc9a"
+    },
+    "replacement_grants": {
+      "aws_expires": "2026-12-20T15:21:48+00:00",
+      "github_expires": "2026-12-20T15:50:17Z"
+    },
+    "trial": "25ce3c20-cd04-4dd8-9ba2-dc63adfeecee",
+    "version_ids": {
+      "driver/fault-command.json": "Q0Dx5zs5_2almyAglWYjv08s5NBFXak8",
+      "driver/original-run.json": "qQoc5bwI0h0qivfSlVlLdEz.xdumZ3fY",
+      "interruption/stop.json": "TgB8oNJ.JeMW2TTZWV7fn0qnf8mcgb_h",
+      "owner/verified.json": "IJd61XB3H5VNBWxMrginhTaVJAxhBXAO",
+      "replay/verified.json": "1Lzonh5Dd5TyfrcNdFAdXTwCVI0QasJF",
+      "web/command.json": "HhK_MkSnwXxYO55EfOQQHQ8i5sFZGX2G"
+    }
+  },
+  "builds": {
+    "detected_preflight": {
+      "id": "mimir-heimdall-worker:79c85577-e490-47c5-bc04-2ba8411bb658",
+      "buildStatus": "SUCCEEDED",
+      "startTime": "2026-12-20 09:00:37.841000-05:00",
+      "endTime": "2026-12-20 09:01:59.892000-05:00",
+      "initiator": "MimirPOS05Close-Execution-T9hG1lCgHYtd/mimir-pos05-close",
+      "serviceRole": "arn:aws:iam::411113550285:role/MimirHeimdallCloudRuntime-WorkerRole-rrVoDo5pUCM6"
+    },
+    "interrupted": {
+      "id": "mimir-heimdall-worker:d5820430-d61b-4ba9-8f17-d3857ce10602",
+      "buildStatus": "STOPPED",
+      "startTime": "2026-12-20 10:03:57.724000-05:00",
+      "endTime": "2026-12-20 10:04:02.190000-05:00",
+      "initiator": "states/MimirHeimdallStageIncident",
+      "serviceRole": "arn:aws:iam::411113550285:role/MimirHeimdallCloudRuntime-WorkerRole-rrVoDo5pUCM6"
+    },
+    "recovered": {
+      "id": "mimir-heimdall-worker:0e0d0f6d-bd66-4a61-9888-9c24708ccc9a",
+      "buildStatus": "SUCCEEDED",
+      "startTime": "2026-12-20 10:05:09.924000-05:00",
+      "endTime": "2026-12-20 10:07:27.256000-05:00",
+      "initiator": "states/MimirHeimdallStageIncident",
+      "serviceRole": "arn:aws:iam::411113550285:role/MimirHeimdallCloudRuntime-WorkerRole-rrVoDo5pUCM6"
+    }
+  },
+  "commands": {
+    "web_recovery": {
+      "CommandId": "3c2595ff-fc62-47e1-9d77-dcf8b9b3644e",
+      "DocumentName": "MimirRecoverQualificationWeb",
+      "Status": "Success",
+      "ExecutionStartDateTime": "2026-12-20T15:06:56.563Z",
+      "ExecutionEndDateTime": "2026-12-20T15:07:21.563Z",
+      "journey_lines": [
+        "private staged sign-in and dashboard passed"
+      ]
+    },
+    "web_fault": {
+      "CommandId": "07ae3b07-d0fe-44b4-9105-11c4c3d10e70",
+      "DocumentName": "MimirPOS05ExerciseWeb",
+      "Status": "Success",
+      "ExecutionStartDateTime": "2026-12-20T14:57:40.940Z",
+      "ExecutionEndDateTime": "2026-12-20T14:57:46.940Z",
+      "journey_lines": [
+        "private staged sign-in and dashboard passed"
+      ]
+    },
+    "deployment_journey": {
+      "CommandId": "855e3387-101f-4c21-8456-68a8b881d85e",
+      "DocumentName": "MimirQualificationJourney",
+      "Status": "Success",
+      "ExecutionStartDateTime": "2026-12-20T14:55:21.205Z",
+      "ExecutionEndDateTime": "2026-12-20T14:55:51.205Z",
+      "journey_lines": [
+        "private staged sign-in and dashboard passed",
+        "private staged sign-in and dashboard passed"
+      ]
+    }
+  },
+  "production": [
+    {
+      "observed": "2026-12-20T14:01:53.243757+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-6f430d44e9c0",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "0d531c95-460b-40fc-9933-0b2ac4e6a5cd"
+    },
+    {
+      "observed": "2026-12-20T14:06:53.167905+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-6d8dc96e24e3",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "32e06539-3db6-4f7d-90aa-2bdb10bf9e1b"
+    },
+    {
+      "observed": "2026-12-20T14:11:53.175787+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-c959d03ddda6",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "21d244c8-5514-426d-8d0f-7ead1f7e434b"
+    },
+    {
+      "observed": "2026-12-20T14:16:53.082305+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-85543db23fce",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "38cc3070-e206-4f5b-9ceb-6a9e521f6b20"
+    },
+    {
+      "observed": "2026-12-20T14:21:54.065983+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-b84fff6bdb95",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "6ff8dff2-a1e7-4f70-b4a4-be88e30ca209"
+    },
+    {
+      "observed": "2026-12-20T14:26:53.327089+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-88d1b50316fb",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "591969c4-eed2-49ee-a1d7-6f75d3767e32"
+    },
+    {
+      "observed": "2026-12-20T14:31:53.152944+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-ec7c9d3cee7e",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "f65719f7-cb65-4322-be82-658cf7ddb290"
+    },
+    {
+      "observed": "2026-12-20T14:36:53.396850+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-891e57345c4f",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "2bf365b4-7fd3-42c9-af35-b3437ff677c5"
+    },
+    {
+      "observed": "2026-12-20T14:41:53.400618+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-f2a048b8c8d1",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "0265b6a0-a328-414c-9905-7ad21249e15a"
+    },
+    {
+      "observed": "2026-12-20T14:46:53.171216+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-05bb5ab161b8",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "0d2a03e9-a4a9-4a5b-b29a-607e1d189036"
+    },
+    {
+      "observed": "2026-12-20T14:51:53.111052+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-0b75a0a9cea6",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "6a12f945-b215-4736-9d15-47cabbb0c7aa"
+    },
+    {
+      "observed": "2026-12-20T14:56:53.303388+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-fc00595ff580",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "43fe93c4-385e-4f78-a6dc-626bc6828fed"
+    },
+    {
+      "observed": "2026-12-20T15:01:56.595031+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-14abc69e1d15",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "40c0cbfa-6a96-42db-a15f-1e86a09b0c6c"
+    },
+    {
+      "observed": "2026-12-20T15:06:53.113959+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-57cf90c71860",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "7e2dcb89-a50b-40a0-bce1-e939fe1a7972"
+    },
+    {
+      "observed": "2026-12-20T15:11:53.210462+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-2bca1d9122bd",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "be91c920-360b-40d5-9f80-f40b70b32158"
+    },
+    {
+      "observed": "2026-12-20T15:16:53.235998+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-bf7c11a8dc9c",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "009efae9-9840-406a-9917-da7711cdf1f9"
+    },
+    {
+      "observed": "2026-12-20T15:21:53.187334+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-e5419b3f3c04",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "52e6d9d8-e16f-483a-a1af-ab2bf2dd9101"
+    },
+    {
+      "observed": "2026-12-20T15:26:53.051569+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-83e85bccd2c7",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "62c6528c-80c5-4eaf-a6b1-d1e016d0f6b7"
+    },
+    {
+      "observed": "2026-12-20T15:31:53.356216+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-82ab3a3e01e6",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "efb5f01a-9c20-483b-a99f-8b470a146946"
+    },
+    {
+      "observed": "2026-12-20T15:36:53.276701+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-fa9917e23d32",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "daf5c0db-1b2a-44b9-bf6a-b4e8f8b69f34"
+    },
+    {
+      "observed": "2026-12-20T15:41:53.233503+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-1c16a3b85d53",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "ddf0613d-84f5-4112-bc05-3c6447c689c6"
+    },
+    {
+      "observed": "2026-12-20T15:46:53.199861+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-2f6b4aadf8a5",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "a1182911-4320-450c-8181-20f24f7432d1"
+    },
+    {
+      "observed": "2026-12-20T15:51:55.898283+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-336043705e77",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "c201fdf6-7861-4091-9cd2-051cc67b4775"
+    },
+    {
+      "observed": "2026-12-20T15:54:27.878753+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-001feeeabef5",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "c201fdf6-7861-4091-9cd2-051cc67b4775"
+    },
+    {
+      "observed": "2026-12-20T15:56:53.130536+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-209bfccd4209",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "da2119ce-3edf-41fc-8718-b520aa4891ae"
+    },
+    {
+      "observed": "2026-12-20T16:01:53.208424+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-b3f4de47792f",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "52cf959d-8408-425f-959d-9b217001944d"
+    },
+    {
+      "observed": "2026-12-20T16:06:53.163883+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-bdc2e2ad9e54",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "4ab9bc67-d0a2-4dc4-838b-c4c1653e74e7"
+    },
+    {
+      "observed": "2026-12-20T16:11:53.270735+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-cad3fea9884d",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "cba3b02a-40eb-4d13-87bc-feba2f646f9d"
+    },
+    {
+      "observed": "2026-12-20T16:16:53.158884+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-27d94f31e286",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "6be1317a-6bba-4302-927a-46205c416d7b"
+    },
+    {
+      "observed": "2026-12-20T16:21:53.026385+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-eb5c845f41ca",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "c45c2f83-eabc-4e3d-9fef-d71b9ac07ee5"
+    },
+    {
+      "observed": "2026-12-20T16:26:53.214251+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-8fe4a50582ab",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "911f835d-1bc3-45d4-8480-a96729e14835"
+    },
+    {
+      "observed": "2026-12-20T16:31:56.762388+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-9c1a95ac5468",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "40c6a686-2abc-40a6-9cfd-1cb98545eb5a"
+    },
+    {
+      "observed": "2026-12-20T16:36:54.260462+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-affeff8da4ff",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "bcc4e6b2-484b-4664-bdd6-0ba1a3126711"
+    },
+    {
+      "observed": "2026-12-20T16:41:53.081331+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-c7436b728e63",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "be25380a-682a-460a-83e0-6d927a06914a"
+    },
+    {
+      "observed": "2026-12-20T16:46:53.138859+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-16263d0d3d63",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "eb8bf792-e9f0-4f19-9d1d-59462cd686f5"
+    },
+    {
+      "observed": "2026-12-20T16:51:53.145614+00:00",
+      "state": "impaired",
+      "journey": null,
+      "request": "c3480e41-ed63-4eef-bfcd-78deb5d86181"
+    },
+    {
+      "observed": "2026-12-20T16:56:53.105981+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-42779e0e70f8",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "469129d3-20e5-49ee-a035-375321487849"
+    },
+    {
+      "observed": "2026-12-20T17:01:53.139778+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-35e3d6610ca2",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "b8d89600-d273-43c8-9ad9-37cb57b1185c"
+    },
+    {
+      "observed": "2026-12-20T17:06:53.450707+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-680f90996125",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "3a9598ff-f22d-46fb-a669-8835a440f2a7"
+    },
+    {
+      "observed": "2026-12-20T17:11:53.162511+00:00",
+      "state": "healthy",
+      "journey": {
+        "slot": "mimir-prod",
+        "origin": "mimir-prod.eba-8hqkems3.us-east-1.elasticbeanstalk.com",
+        "version": "v-v0.0.88-972b699-r332-writer-ca",
+        "revision": "v0.0.88",
+        "eb_health": "Green",
+        "reference": "heimdall-prod-743fa7b533c9",
+        "database": "ok",
+        "home": 200,
+        "login": 200
+      },
+      "request": "3956b813-02f0-4349-aa59-7299d100093f"
+    }
+  ],
+  "observed_until": "2026-12-20T17:14:53.786699+00:00",
+  "receipt_readback": {
+    "build": "arn:aws:codebuild:us-east-1:411113550285:build/mimir-heimdall-worker:74af29d1-90ce-47b1-abb3-5e1a0818bc73",
+    "start": "2026-12-20T12:14:41.510000-05:00",
+    "end": "2026-12-20T12:16:10.674000-05:00",
+    "role": "arn:aws:iam::411113550285:role/MimirHeimdallCloudRuntime-WorkerRole-rrVoDo5pUCM6",
+    "result": "SUCCEEDED",
+    "worker_receipts": [
+      {
+        "trial": "25ce3c20-cd04-4dd8-9ba2-dc63adfeecee",
+        "active": false,
+        "mode": null,
+        "deadline": null,
+        "cloud_status": null,
+        "checked": null,
+        "version": "6eg56N99FD5aOW2qUVxOtQH4XplLpkOM"
+      },
+      {
+        "trial": "25ce3c20-cd04-4dd8-9ba2-dc63adfeecee",
+        "cloud_status": "verified",
+        "last_seen": "2026-12-20T13:57:24+00:00",
+        "checked": "2026-12-20T15:12:37.366147+00:00",
+        "original_grants": {
+          "aws_expires": "2026-12-20T14:16:53+00:00",
+          "github_expires": "2026-12-20T14:48:32Z"
+        },
+        "replacement_grants": {
+          "aws_expires": "2026-12-20T15:21:48+00:00",
+          "github_expires": "2026-12-20T15:50:17Z"
+        },
+        "version_ids": {
+          "driver/fault-command.json": "Q0Dx5zs5_2almyAglWYjv08s5NBFXak8",
+          "driver/original-run.json": "qQoc5bwI0h0qivfSlVlLdEz.xdumZ3fY",
+          "interruption/stop.json": "TgB8oNJ.JeMW2TTZWV7fn0qnf8mcgb_h",
+          "owner/verified.json": "IJd61XB3H5VNBWxMrginhTaVJAxhBXAO",
+          "replay/verified.json": "1Lzonh5Dd5TyfrcNdFAdXTwCVI0QasJF",
+          "web/command.json": "HhK_MkSnwXxYO55EfOQQHQ8i5sFZGX2G"
+        }
+      }
+    ]
+  },
+  "cloudtrail_recovery": [
+    {
+      "at": "2026-12-20T15:06:56Z",
+      "actor": "arn:aws:sts::411113550285:assumed-role/MimirHeimdallQualificationRecovery/heimdall-stage-39",
+      "event_id": "b0dd9dc2-cd10-3d3f-98f0-afb68a00f87d",
+      "document": "MimirRecoverQualificationWeb"
+    }
+  ],
+  "operator_report": "Operator reported laptop back online. Exact physical switch times were not provided.",
+  "post_verdict_impaired_check": {
+    "at": "2026-12-20T16:51:53Z",
+    "observer_error": "ValueError",
+    "next_healthy": "2026-12-20T16:56:53Z"
+  }
+}

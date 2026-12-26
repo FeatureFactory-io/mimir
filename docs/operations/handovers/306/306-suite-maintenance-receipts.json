@@ -1,0 +1,874 @@
+{
+  "issue": "https://github.com/FeatureFactory-io/mimir/issues/306",
+  "checked": "2026-12-20T21:55:57.135742+00:00",
+  "builds": [
+    {
+      "purpose": "regression-scoped",
+      "id": "mimir-heimdall-engineering:032d2555-462d-4863-ad8c-ffff602d628b",
+      "status": "FAILED",
+      "start": "2026-12-20T21:30:03.272000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/032d2555-462d-4863-ad8c-ffff602d628b/maintenance-result.json",
+          "version": "JGghZfQkRtCWljrVlaVa.35elEA7.8K8"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/032d2555-462d-4863-ad8c-ffff602d628b/review-1.json",
+          "version": "1HW1EnE690DXiNkHciTRWrg1kYe7vo.l"
+        },
+        {
+          "file": "review-2.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/032d2555-462d-4863-ad8c-ffff602d628b/review-2.json",
+          "version": "GN83.40QMMKh7Fej6BgqYQCHBmpsitI3"
+        },
+        {
+          "file": "review-3.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/032d2555-462d-4863-ad8c-ffff602d628b/review-3.json",
+          "version": "QhBmXFzXUwN078PleRJEdrlgoJTcKmyo"
+        },
+        {
+          "file": "workspace-attestation.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/032d2555-462d-4863-ad8c-ffff602d628b/workspace-attestation.json",
+          "version": "2JgqZMnY4YPfB0ctU0o7VTuKYVERSv8S"
+        }
+      ],
+      "end": "2026-12-20T21:33:47.096000+00:00"
+    },
+    {
+      "purpose": "modal-first",
+      "id": "mimir-heimdall-engineering:495b7808-a5eb-4489-b28e-fac7e60f8440",
+      "status": "FAILED",
+      "start": "2026-12-20T21:33:51.704000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/495b7808-a5eb-4489-b28e-fac7e60f8440/maintenance-result.json",
+          "version": "LymctcSahg4CkVzAXrUeHK4bHMk9YxYp"
+        }
+      ],
+      "end": "2026-12-20T21:36:03.733000+00:00"
+    },
+    {
+      "purpose": "regression-first",
+      "id": "mimir-heimdall-engineering:42359451-9aba-4318-b2c0-9bd9668f69b1",
+      "status": "FAILED",
+      "start": "2026-12-20T21:28:44.106000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/42359451-9aba-4318-b2c0-9bd9668f69b1/maintenance-result.json",
+          "version": "SSxSmrJT3xKhY1.2m6Op91gBu28IwtZ0"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/42359451-9aba-4318-b2c0-9bd9668f69b1/review-1.json",
+          "version": "M5Lpl.a_Dgms6eatGfgAcyGcU0hCy0NZ"
+        },
+        {
+          "file": "review-2.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/42359451-9aba-4318-b2c0-9bd9668f69b1/review-2.json",
+          "version": "agKTBwp7bMZM7F3wHye55nnZ5TjxZ0f7"
+        },
+        {
+          "file": "review-3.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/42359451-9aba-4318-b2c0-9bd9668f69b1/review-3.json",
+          "version": "TZgL1F_VnNTww1T6ULVh846hmH_uQVT6"
+        }
+      ],
+      "end": "2026-12-20T21:29:22.372000+00:00"
+    },
+    {
+      "purpose": "modal-repair",
+      "id": "mimir-heimdall-engineering:b6a5fdee-f9b7-44de-803e-a11ebbc1df7d",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:40:27.429000+00:00",
+      "artifacts": [
+        {
+          "file": "bootstrap-after-events.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b6a5fdee-f9b7-44de-803e-a11ebbc1df7d/bootstrap-after-events.json",
+          "version": "Ux3BCQ4PH3DqYHF9hyw2uklgT4DbfwxY"
+        },
+        {
+          "file": "bootstrap-after.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b6a5fdee-f9b7-44de-803e-a11ebbc1df7d/bootstrap-after.xml",
+          "version": "AHPXyr9xvvwZL9NiI37vrNRQ5L5Qd4zn",
+          "cases": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b6a5fdee-f9b7-44de-803e-a11ebbc1df7d/maintenance-result.json",
+          "version": "NSAC7yUrO5rHV2kn6v14dJMR7Y4a85NY"
+        },
+        {
+          "file": "maintenance.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b6a5fdee-f9b7-44de-803e-a11ebbc1df7d/maintenance.patch",
+          "version": "qQ9xysAX2SHnqm_qHO25D720ciNL5WhQ"
+        },
+        {
+          "file": "review.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b6a5fdee-f9b7-44de-803e-a11ebbc1df7d/review.json",
+          "version": "tnH22FTJJNo8qUIBc1rzl7pPXqLNlisi"
+        },
+        {
+          "file": "tested.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b6a5fdee-f9b7-44de-803e-a11ebbc1df7d/tested.patch",
+          "version": "b2fb5jRswleD5KwK6FnoJagPrBw1jwsm"
+        }
+      ],
+      "end": "2026-12-20T21:41:10.869000+00:00"
+    },
+    {
+      "purpose": "regression",
+      "id": "mimir-heimdall-engineering:04bc9efe-7713-4cf6-bc0a-aef5b71d5044",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:36:18.080000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/04bc9efe-7713-4cf6-bc0a-aef5b71d5044/maintenance-result.json",
+          "version": "Um3cdn5TE3UHwKcEfFvy_a1PluG.3EIj"
+        },
+        {
+          "file": "maintenance.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/04bc9efe-7713-4cf6-bc0a-aef5b71d5044/maintenance.patch",
+          "version": "Rz45HV4Zva7DfqHVFdKymVCXAZqm.y5w"
+        },
+        {
+          "file": "regression-after-1.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/04bc9efe-7713-4cf6-bc0a-aef5b71d5044/regression-after-1.xml",
+          "version": "jIozNhwzIlayzUPk8MjaNs9c_LWmd61N",
+          "cases": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/04bc9efe-7713-4cf6-bc0a-aef5b71d5044/review-1.json",
+          "version": "3m1dMgBuL2qUHnGhXSoY_vvJbs4ZhzfA"
+        },
+        {
+          "file": "workspace-attestation.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/04bc9efe-7713-4cf6-bc0a-aef5b71d5044/workspace-attestation.json",
+          "version": "aXwZHksbdXJDY8RC8UKnJw_WKIyHYPKb"
+        }
+      ],
+      "end": "2026-12-20T21:37:14.131000+00:00"
+    },
+    {
+      "purpose": "standalone-ui",
+      "id": "mimir-heimdall-engineering:68a24ec5-2325-4c85-99b8-651e22811f7e",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:20:50.070000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/68a24ec5-2325-4c85-99b8-651e22811f7e/maintenance-result.json",
+          "version": "8yPkYw4sKPVcYOhM7AXfzaJw4s9Q5Cd7"
+        },
+        {
+          "file": "maintenance.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/68a24ec5-2325-4c85-99b8-651e22811f7e/maintenance.patch",
+          "version": "W8OigNRzygLbF0xzIno_TrxSHHX9_ctZ"
+        },
+        {
+          "file": "review.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/68a24ec5-2325-4c85-99b8-651e22811f7e/review.json",
+          "version": "mgchXUJ4VCA_HvmKgI_nRNyk2uUAwjXl"
+        },
+        {
+          "file": "selected-controls-after.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/68a24ec5-2325-4c85-99b8-651e22811f7e/selected-controls-after.xml",
+          "version": "Ut55vvWy19SZ87Lo89IQqdbxGstCbEWf",
+          "cases": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "selected-controls-before.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/68a24ec5-2325-4c85-99b8-651e22811f7e/selected-controls-before.xml",
+          "version": ".Y.4u7iQaDeFJU0Zn.1jYU4zIPTiGiM1",
+          "cases": 5,
+          "failures": 4,
+          "errors": 0,
+          "skipped": 0
+        }
+      ],
+      "end": "2026-12-20T21:22:30.132000+00:00"
+    },
+    {
+      "purpose": "followup-first",
+      "id": "mimir-heimdall-engineering:edad6818-c1fa-4990-8d14-d7cac18abc4d",
+      "status": "FAILED",
+      "start": "2026-12-20T21:12:05.838000+00:00",
+      "artifacts": [
+        {
+          "file": "contracts-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/edad6818-c1fa-4990-8d14-d7cac18abc4d/contracts-red.xml",
+          "version": "ZqtrtSeMXm0HU76RF8ShFlYOy9KxNVxB",
+          "cases": 14,
+          "failures": 6,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/edad6818-c1fa-4990-8d14-d7cac18abc4d/maintenance-result.json",
+          "version": "bo2lWN1ysJKrsXx9GuYP3cKNyIOmHRss"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/edad6818-c1fa-4990-8d14-d7cac18abc4d/review-1.json",
+          "version": "CZAeFB8_YzRIPAfHXx1htwLRHkqoMsXY"
+        }
+      ],
+      "end": "2026-12-20T21:15:40.786000+00:00"
+    },
+    {
+      "purpose": "reading",
+      "id": "mimir-heimdall-engineering:27b3af55-d869-4bc4-8e1e-4fcca1e40f39",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:23:24.899000+00:00",
+      "artifacts": [
+        {
+          "file": "contracts-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/27b3af55-d869-4bc4-8e1e-4fcca1e40f39/contracts-red.xml",
+          "version": "ycQCle61vZ8YzgOLp6m6E44lz4yFrEzz",
+          "cases": 9,
+          "failures": 3,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "followup-after-1.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/27b3af55-d869-4bc4-8e1e-4fcca1e40f39/followup-after-1.xml",
+          "version": "Oz0T0Xs4zdBv.Jl.bN9dkqn9Gci9w3jN",
+          "cases": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/27b3af55-d869-4bc4-8e1e-4fcca1e40f39/maintenance-result.json",
+          "version": "PGsVPiGO62TEcF7mO3GYROO2mz0uUQSj"
+        },
+        {
+          "file": "maintenance.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/27b3af55-d869-4bc4-8e1e-4fcca1e40f39/maintenance.patch",
+          "version": "Fwbn0vX2fS0.F65hlxwdQuagTxsZ6Obe"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/27b3af55-d869-4bc4-8e1e-4fcca1e40f39/review-1.json",
+          "version": "B4Na4QcINu9s33Dm7VSSWD8a63wJEuVu"
+        },
+        {
+          "file": "reviewed-1.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/27b3af55-d869-4bc4-8e1e-4fcca1e40f39/reviewed-1.patch",
+          "version": "qye5Xcz7kxPDTeT0RBWI.dJKLQKyfPq2"
+        }
+      ],
+      "end": "2026-12-20T21:26:26.539000+00:00"
+    },
+    {
+      "purpose": "modal-events",
+      "id": "mimir-bpe09-receiver:8f61b80f-e1c4-4015-8174-a31dc367083f",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:27:25.012000+00:00",
+      "artifacts": [
+        {
+          "file": "dialog-event-observations.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/dialog-event-observations.json",
+          "version": "wQEs9gkvI6zWiVwXoymSC3QsxaaXbxgU"
+        },
+        {
+          "file": "dialog-event-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/dialog-event-result.json",
+          "version": "reczPKzBHj9jNm.YPNLwNPSWlgMz0FrC"
+        },
+        {
+          "file": "dialog-event.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/dialog-event.xml",
+          "version": "_FF0qQTvpWypOV85FgzDppmhLiurNBVS",
+          "cases": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "menu-event-observations.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/menu-event-observations.json",
+          "version": "ca7RAd22oqunLo3wvrO2rt9zNZEpTW4W"
+        },
+        {
+          "file": "menu-event-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/menu-event-result.json",
+          "version": "W1BhfAZAr8Iu8sLXAJEl92wMCTENtGhz"
+        },
+        {
+          "file": "menu-event.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/menu-event.xml",
+          "version": "G_q50Emr1QpteL88Jw.6wnZHIV9bB1ts",
+          "cases": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "remaining-browser-cases.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/remaining-browser-cases.xml",
+          "version": "YS9T6lzqN1RGSBtsv6wovjhm5YCFZkvB",
+          "cases": 115,
+          "failures": 24,
+          "errors": 5,
+          "skipped": 0
+        },
+        {
+          "file": "remaining-browser-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/remaining-browser-result.json",
+          "version": "Y93rQx9MVn1of13UPNam162FBwiqs3_4"
+        },
+        {
+          "file": "source.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/8f61b80f-e1c4-4015-8174-a31dc367083f/source.json",
+          "version": "FAY_zWeIUZoLwl6p4EfEWNPZY5BAAR7V"
+        }
+      ],
+      "end": "2026-12-20T21:41:06.380000+00:00"
+    },
+    {
+      "purpose": "contracts-second",
+      "id": "mimir-heimdall-engineering:2dc217f8-cebb-4ccd-907a-9ff69fec4612",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:05:27.094000+00:00",
+      "artifacts": [
+        {
+          "file": "contracts-after-3.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/contracts-after-3.xml",
+          "version": "QPsHZQh4non6O.q4mgoHqFIQyGwos.3N",
+          "cases": 4,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "contracts-after-4.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/contracts-after-4.xml",
+          "version": "dSfS.jgWPns1fToJxNg3tP355ZrE.3ea",
+          "cases": 4,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "contracts-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/contracts-red.xml",
+          "version": "lQtOHud7UkgxEDRnR38R2SOUUCJV_Lyo",
+          "cases": 4,
+          "failures": 4,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/maintenance-result.json",
+          "version": "ajkQhlxDTQDLvkfXhxOgrFri7cAiRATO"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/review-1.json",
+          "version": "_2wrrNxDKnFPsSQCjGV4uZxiWMw0enhg"
+        },
+        {
+          "file": "review-2.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/review-2.json",
+          "version": "WZja.Q1S_j3V710LjUplpxnx1ou9Kqnn"
+        },
+        {
+          "file": "review-3.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/review-3.json",
+          "version": "SxxE_vQr1PURA5WIlHQ9r_aFoyu0heRJ"
+        },
+        {
+          "file": "review-4.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/review-4.json",
+          "version": "zM2b8ca0QiuFVzc74teZs4lWnXkQQmqQ"
+        },
+        {
+          "file": "reviewed-3.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/reviewed-3.patch",
+          "version": "LJBC2xezM2m2up0H9V4mwmwxDQoDwriQ"
+        },
+        {
+          "file": "reviewed-4.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/2dc217f8-cebb-4ccd-907a-9ff69fec4612/reviewed-4.patch",
+          "version": "Uk108JSs1WgxZJGmise9u48UvxbTVo8U"
+        }
+      ],
+      "end": "2026-12-20T21:11:59.950000+00:00"
+    },
+    {
+      "purpose": "diagnostic",
+      "id": "mimir-bpe09-receiver:4d39d49b-3a3a-4ab9-8096-6489bd3afda4",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:04:57.205000+00:00",
+      "artifacts": [
+        {
+          "file": "diagnostic-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/4d39d49b-3a3a-4ab9-8096-6489bd3afda4/diagnostic-result.json",
+          "version": "ESVRA_cfmst3_gjwgnHrQWLiZdr65V6p"
+        },
+        {
+          "file": "observations.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/4d39d49b-3a3a-4ab9-8096-6489bd3afda4/observations.json",
+          "version": "B7C87AaURgZWg6QFIIB0WCVoJWETPWht"
+        },
+        {
+          "file": "observed-dialog.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/4d39d49b-3a3a-4ab9-8096-6489bd3afda4/observed-dialog.xml",
+          "version": "iAQsKy4OmvqgHalQWu5qL3DAA1O9mxn5",
+          "cases": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "regression-control.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/4d39d49b-3a3a-4ab9-8096-6489bd3afda4/regression-control.xml",
+          "version": "Ev4l7ghpCW3RU9dDka5oev3mNOWOX_9x",
+          "cases": 4562,
+          "failures": 7,
+          "errors": 0,
+          "skipped": 20
+        }
+      ],
+      "end": "2026-12-20T21:27:15.901000+00:00"
+    },
+    {
+      "purpose": "ui-second",
+      "id": "mimir-bpe09-receiver:39257724-47f2-487c-ba06-dc53aab455db",
+      "status": "FAILED",
+      "start": "2026-12-20T20:52:54.241000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/39257724-47f2-487c-ba06-dc53aab455db/maintenance-red.xml",
+          "version": "Ih9KRUWSmUfB_wiwyiUSw3mfdPEEOB4o",
+          "cases": 10,
+          "failures": 5,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/39257724-47f2-487c-ba06-dc53aab455db/maintenance-result.json",
+          "version": "9McBhqnueYtWgPYwdfbRH6LHsSdtCKEM"
+        }
+      ],
+      "end": "2026-12-20T20:57:23.188000+00:00"
+    },
+    {
+      "purpose": "clipboard-review",
+      "id": "mimir-heimdall-engineering:1b7b8ace-b8e5-4392-9b12-85a8e1d5a586",
+      "status": "FAILED",
+      "start": "2026-12-20T20:51:18.388000+00:00",
+      "artifacts": [
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1b7b8ace-b8e5-4392-9b12-85a8e1d5a586/review-1.json",
+          "version": "dVBVNzpLwo79KQybACoGaYe0qLp9NjcY"
+        }
+      ],
+      "end": "2026-12-20T20:54:38.436000+00:00"
+    },
+    {
+      "purpose": "ui-first",
+      "id": "mimir-bpe09-receiver:7f70fa28-cf45-4dd8-ae12-fc8d1d85b91a",
+      "status": "FAILED",
+      "start": "2026-12-20T20:47:12.101000+00:00",
+      "artifacts": [
+        {
+          "file": "maintenance-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/7f70fa28-cf45-4dd8-ae12-fc8d1d85b91a/maintenance-red.xml",
+          "version": "OPVPY_5B1iefFl2pSrSZLqYizUq.iL23",
+          "cases": 10,
+          "failures": 5,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/7f70fa28-cf45-4dd8-ae12-fc8d1d85b91a/maintenance-result.json",
+          "version": "i8h6TAsOfFge9KjZvL.YHkxwBD8PC_zz"
+        }
+      ],
+      "end": "2026-12-20T20:52:04.784000+00:00"
+    },
+    {
+      "purpose": "clipboard-first",
+      "id": "mimir-heimdall-engineering:7887e2f6-f2ca-4ad7-ae7a-223e9269f204",
+      "status": "FAILED",
+      "start": "2026-12-20T20:48:25.648000+00:00",
+      "artifacts": [],
+      "end": "2026-12-20T20:50:56.402000+00:00"
+    },
+    {
+      "purpose": "fixture",
+      "id": "mimir-bpe09-receiver:ad855ce7-4b5e-45af-8896-d605fd15c8b8",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T20:35:47.864000+00:00",
+      "artifacts": [
+        {
+          "file": "fixture-after.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/ad855ce7-4b5e-45af-8896-d605fd15c8b8/fixture-after.xml",
+          "version": "KFs2bcAppOO7sLuNSmZYtUiunSUsz5Ia",
+          "cases": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "fixture-receipt.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/ad855ce7-4b5e-45af-8896-d605fd15c8b8/fixture-receipt.json",
+          "version": "Aw7av8oATMfPMLqWkwMD8PvdoiNBHLvv"
+        },
+        {
+          "file": "fixture-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/ad855ce7-4b5e-45af-8896-d605fd15c8b8/fixture-red.xml",
+          "version": "uiCfIHgcqyF_CNQ.Ki4zxHcyClgNPAUL",
+          "cases": 3,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "fixture.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/ad855ce7-4b5e-45af-8896-d605fd15c8b8/fixture.patch",
+          "version": "C3IayehixtmCxSYlzlFOz74DcQG5bMJn"
+        }
+      ],
+      "end": "2026-12-20T20:38:27.806000+00:00"
+    },
+    {
+      "purpose": "triage",
+      "id": "mimir-bpe09-receiver:d7d8d565-597f-4846-9114-c195792a3b3c",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T20:38:35.823000+00:00",
+      "artifacts": [
+        {
+          "file": "browser-sample.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/d7d8d565-597f-4846-9114-c195792a3b3c/browser-sample.json",
+          "version": "FXOy6UsOY8AaxuuZO96BuIhChKT2wuRA"
+        },
+        {
+          "file": "browser-sample.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/d7d8d565-597f-4846-9114-c195792a3b3c/browser-sample.xml",
+          "version": "uDcnNms8YbaVSJgh0yp_ormbCIsEUH8.",
+          "cases": 36,
+          "failures": 15,
+          "errors": 3,
+          "skipped": 0
+        },
+        {
+          "file": "regression-sample.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/d7d8d565-597f-4846-9114-c195792a3b3c/regression-sample.json",
+          "version": "dUyXKTl2HWAz7GrPpdKd2J_uj9m1bvvy"
+        },
+        {
+          "file": "regression-sample.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/d7d8d565-597f-4846-9114-c195792a3b3c/regression-sample.xml",
+          "version": "K9yXvEwsPH7JNdIG_4uY71mWHBerNUVT",
+          "cases": 13,
+          "failures": 2,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "triage.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/d7d8d565-597f-4846-9114-c195792a3b3c/triage.json",
+          "version": "oCS5gJ209NlbWxLIkvdmPvB_q.7o.KJR"
+        }
+      ],
+      "end": "2026-12-20T20:47:04.091000+00:00"
+    },
+    {
+      "purpose": "ui",
+      "id": "mimir-bpe09-receiver:b163e8a9-d7ac-4269-adb2-59da444ed6ae",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:00:12.991000+00:00",
+      "artifacts": [
+        {
+          "file": "contracts-after-2.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/b163e8a9-d7ac-4269-adb2-59da444ed6ae/contracts-after-2.xml",
+          "version": "8jswVBZhLl0wVEhBDjR6w4DqP_DgTvi0",
+          "cases": 4,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "contracts-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/b163e8a9-d7ac-4269-adb2-59da444ed6ae/contracts-red.xml",
+          "version": "IRlsrioZv09FQwqdUtjPFrE.GU2HE_2t",
+          "cases": 4,
+          "failures": 4,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/b163e8a9-d7ac-4269-adb2-59da444ed6ae/maintenance-result.json",
+          "version": "_fq.6AU8c9wzTwoLALS0GoXx0NqUoBNs"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/b163e8a9-d7ac-4269-adb2-59da444ed6ae/review-1.json",
+          "version": "7ZsQt85aQRDNTCm.KXB__KdFZYamQCT9"
+        },
+        {
+          "file": "review-2.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/bpe09/issue-episode:306:opened/b163e8a9-d7ac-4269-adb2-59da444ed6ae/review-2.json",
+          "version": "XFEJ2S2CYy3WyY7BSL0MJEHSHcdz6MwT"
+        }
+      ],
+      "end": "2026-12-20T21:04:49.858000+00:00"
+    },
+    {
+      "purpose": "clipboard",
+      "id": "mimir-heimdall-engineering:92edb6e4-5d10-46f6-aa8a-53a1fe059bfc",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T20:56:00.309000+00:00",
+      "artifacts": [
+        {
+          "file": "clipboard-acceptance.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/92edb6e4-5d10-46f6-aa8a-53a1fe059bfc/clipboard-acceptance.xml",
+          "version": "iG41b5aieXfgYF_dvGlJhDY7fFzDSi99",
+          "cases": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/92edb6e4-5d10-46f6-aa8a-53a1fe059bfc/maintenance-result.json",
+          "version": "NrQJv3GSytqC2EP8whZv24gksNwlXQj7"
+        },
+        {
+          "file": "maintenance.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/92edb6e4-5d10-46f6-aa8a-53a1fe059bfc/maintenance.patch",
+          "version": "Ode2YUlUIyKrdH_l8PXk7y3gnW5FZH52"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/92edb6e4-5d10-46f6-aa8a-53a1fe059bfc/review-1.json",
+          "version": "7fURy1w.sk_LBPLeRPXjabPO5n00Hklf"
+        },
+        {
+          "file": "reviewed-candidate.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/92edb6e4-5d10-46f6-aa8a-53a1fe059bfc/reviewed-candidate.patch",
+          "version": "1lUuBuzM.Fc5ph6NAlhAOf_2Jb8ROXUg"
+        }
+      ],
+      "end": "2026-12-20T20:56:38.452000+00:00"
+    },
+    {
+      "purpose": "followup",
+      "id": "mimir-heimdall-engineering:1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7",
+      "status": "FAILED",
+      "start": "2026-12-20T21:16:30.210000+00:00",
+      "artifacts": [
+        {
+          "file": "contracts-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7/contracts-red.xml",
+          "version": "SJqHikyPQ6Rg713jeBBCodEGmLEa7hsM",
+          "cases": 14,
+          "failures": 6,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7/maintenance-result.json",
+          "version": "LvV1cqVSB4GwCq0hz8GzKQ86UlEyS2g0"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7/review-1.json",
+          "version": "gSEVy2wroBkIO1y181k9LI8VQ6n63DLz"
+        },
+        {
+          "file": "review-3.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7/review-3.json",
+          "version": "DZ6OXwbo93LIGtvwPpuUnJVfnZogOEOa"
+        },
+        {
+          "file": "review-4.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7/review-4.json",
+          "version": "hnOmoqOMGyW5zB9vqQGvf9F.SPqE416E"
+        },
+        {
+          "file": "review-5.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/1ff5ef1e-4ff2-4aa6-a22b-93996f1b03d7/review-5.json",
+          "version": "vyzweEoFGQCoW9HDbve0XLzec0_T4Bp9"
+        }
+      ],
+      "end": "2026-12-20T21:19:27.577000+00:00"
+    },
+    {
+      "purpose": "graph-db",
+      "id": "mimir-heimdall-engineering:b2cc20c5-4400-43dd-82ca-e112389cac30",
+      "status": "FAILED",
+      "start": "2026-12-20T21:48:16.700000+00:00",
+      "artifacts": [
+        {
+          "file": "graph-original-exceptions.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b2cc20c5-4400-43dd-82ca-e112389cac30/graph-original-exceptions.json",
+          "version": "KIvwckK0EsTKulZuFdrR2uzascYh5YTk"
+        },
+        {
+          "file": "graph-original.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b2cc20c5-4400-43dd-82ca-e112389cac30/graph-original.xml",
+          "version": "yuNuETpU4n.ssue6MauweeJP8jIqv5Q8",
+          "cases": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/b2cc20c5-4400-43dd-82ca-e112389cac30/maintenance-result.json",
+          "version": "XFHaHFSuMl9Ddu7vXSyU1_GDq3QHy7OO"
+        }
+      ],
+      "end": "2026-12-20T21:51:10.206000+00:00"
+    },
+    {
+      "purpose": "ranking",
+      "id": "mimir-heimdall-engineering:bee5467c-465e-409a-8b46-381ec3045444",
+      "status": "SUCCEEDED",
+      "start": "2026-12-20T21:51:18.865000+00:00",
+      "artifacts": [
+        {
+          "file": "cards-after-1.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/bee5467c-465e-409a-8b46-381ec3045444/cards-after-1.xml",
+          "version": "NHlwnXQZLModl1Lf9mPqfbDouFaODU32",
+          "cases": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "maintenance-result.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/bee5467c-465e-409a-8b46-381ec3045444/maintenance-result.json",
+          "version": "xIbBpvX7Dg0JrhHAhLDWKGXnXr5FTdAn"
+        },
+        {
+          "file": "maintenance.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/bee5467c-465e-409a-8b46-381ec3045444/maintenance.patch",
+          "version": "pMwY877kxaywKDLdSgeKomyXM6Qr6u5h"
+        },
+        {
+          "file": "review-1.json",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/bee5467c-465e-409a-8b46-381ec3045444/review-1.json",
+          "version": "CsGxd_0z4HNdtWsrAhwUZtvaeN0yYtHE"
+        },
+        {
+          "file": "tested-1.patch",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/bee5467c-465e-409a-8b46-381ec3045444/tested-1.patch",
+          "version": "SQqeU2dn13oosBH3jtG0w1H5PsXdfGF3"
+        }
+      ],
+      "end": "2026-12-20T21:52:29.190000+00:00"
+    },
+    {
+      "purpose": "layout",
+      "id": "mimir-heimdall-engineering:afdc56b7-e524-48cb-821c-f515355ad62e",
+      "status": "IN_PROGRESS",
+      "start": "2026-12-20T21:52:42.916000+00:00",
+      "artifacts": [
+        {
+          "file": "contracts-red.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/afdc56b7-e524-48cb-821c-f515355ad62e/contracts-red.xml",
+          "version": "0f6FZhC4EQC1W0aXp.s8uiignDVaOVNw",
+          "cases": 11,
+          "failures": 3,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "layout-after-1.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/afdc56b7-e524-48cb-821c-f515355ad62e/layout-after-1.xml",
+          "version": "GZ3v.XZrZHV9hvq3o4auMMsngu5fJmUU",
+          "cases": 11,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "file": "layout-after-2.xml",
+          "uri": "s3://mimir-heimdall-operations-411113550285-us-east-1/engineering/qualification/issue-episode:306:opened/afdc56b7-e524-48cb-821c-f515355ad62e/layout-after-2.xml",
+          "version": "X.H0OO5x4U1rSi0BzpBUjOQKtkQxTE6L",
+          "cases": 11,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "purpose": "complete-control",
+      "id": "mimir-bpe09-receiver:2832afba-3fe8-4bf7-95a6-e1219f2a10f3",
+      "status": "IN_PROGRESS",
+      "start": "2026-12-20T21:46:31.706000+00:00",
+      "artifacts": []
+    }
+  ],
+  "serving_clipboard_before": {
+    "checked_at": "2026-12-20T20:38:12.441884+00:00",
+    "url": "https://mimir.featurefactory.io/playbooks/3/workflows/173/activities/739/",
+    "actual_clipboard_links": [
+      "http://mimir.featurefactory.io/playbooks/3/workflows/173/activities/739/."
+    ],
+    "relationship_lines": []
+  },
+  "serving_mcp_before": {
+    "activity_id": 739,
+    "workflow_id": 173,
+    "phase_id": 9,
+    "predecessor_id": 738,
+    "agent_id": 75,
+    "skill_ids": [
+      228,
+      250,
+      10,
+      32,
+      33,
+      236,
+      12,
+      265,
+      230,
+      258,
+      227
+    ],
+    "fields_returned": [
+      "id",
+      "workflow_id",
+      "name",
+      "guidance",
+      "phase_id",
+      "order",
+      "predecessor_id",
+      "predecessor_name",
+      "agent_id",
+      "agent_name",
+      "skills"
+    ]
+  }
+}
