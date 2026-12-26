@@ -100,6 +100,12 @@ body {
   padding: 0.85rem 1.5rem;
 }
 
+/* Header action toolbars are flex-shrink-0, so without a cap they take their
+   one-line width and push the page sideways instead of wrapping (issue #339). */
+.hg-page-header [role="toolbar"] {
+  max-width: 100%;
+}
+
 .hg-page-title {
   font-size: 1.75rem;
   font-weight: 600;
