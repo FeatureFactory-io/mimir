@@ -175,7 +175,7 @@ banner and inventory. Ignore the stale PIN-01 ESM-04/old-directory reference.
 
 The original Mimir working tree is preserved. This clean replay starts at
 333c36ded6bf58bdef94049ca0f5bf98c9ce3124. Session setup lives outside the repo at
-`/Users/denispetelin/Desktop/RIPL-Experts-Production/`.
+`$HOME/Desktop/RIPL-Experts-Production/`.
 
 Docker images built, but startup stalled for both demo and an unmounted probe.
 Only those replay-owned containers were removed. The active ESM process is the

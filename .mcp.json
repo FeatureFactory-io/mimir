@@ -1,23 +1,24 @@
 {
   "mcpServers": {
     "mimir": {
-      "command": "/Users/denispetelin/GitHub/mimir/.venv/bin/python",
+      "command": "./.venv/bin/python",
       "args": [
-        "/Users/denispetelin/GitHub/mimir/manage.py",
+        "manage.py",
         "mcp_server",
         "--user=admin"
-      ]
+      ],
+      "cwd": "."
     },
     "mimir-facade": {
-      "command": "/Users/denispetelin/GitHub/mimir/.venv/bin/python",
+      "command": "./.venv/bin/python",
       "args": [
         "-m",
         "mcp_integration.facade.server",
         "--server=http://localhost:8000"
       ],
+      "cwd": ".",
       "env": {
-        "MIMIR_TOKEN": "${MIMIR_TOKEN}",
-        "PYTHONPATH": "/Users/denispetelin/GitHub/mimir"
+        "MIMIR_TOKEN": "${MIMIR_TOKEN}"
       }
     }
   }

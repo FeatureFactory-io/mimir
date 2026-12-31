@@ -1,8 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Read(//Users/denispetelin/.claude/**)",
-      "Read(//Users/denispetelin/.config/claude/**)"
+      "Read(~/.claude/**)",
+      "Read(~/.config/claude/**)"
     ]
   }
 }
